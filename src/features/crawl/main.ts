@@ -12,7 +12,7 @@ import ROUTES from '../../shared/game/crawlRoutes.json'
 import { mapSet } from '../../main/mapSet'
 import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/sources/logHistory'
 import { isCharacterKey } from '../../core/validate'
-import { emptyXpTally, joinXp, readXpLine, type CrawlXpData, type XpTally } from './xp'
+import { aaGained, emptyXpTally, joinXp, readXpLine, type AaReading, type CrawlXpData, type XpRun, type XpTally } from './xp'
 import {
   campMarks,
   crawlCue,
@@ -37,6 +37,8 @@ import {
 // The zone's places to sit go on the game's map too, on a third layer, so neither crowds the other.
 // While a run goes on, the stop to go to next is said aloud ("Move to fierce impaler."), all of it on one
 // switch on the page, kept with the run in crawl.json.
+// Motes › Crawl XP's AA bar readings (the group health watch reads the bar off the screen and hands each
+// one here) are kept by character in crawl-aa.json.
 
 const routes = ROUTES.zones as unknown as CrawlRoutes
 
@@ -59,7 +61,8 @@ const readText = (path: string) => readFile(path, 'latin1').catch(() => null)
 
 /** Each stretch of log's runs in instances and the experience each brought (Motes › Crawl XP), as a LogHistory consumer. */
 const xpConsumer: HistoryConsumer<XpTally> = {
-  version: 1,
+  // 2: AA points gained.
+  version: 2,
   empty: emptyXpTally,
   reader: () => readXpLine
 }
@@ -67,11 +70,23 @@ const xpConsumer: HistoryConsumer<XpTally> = {
 const XP_KEY = 'crawlXp'
 /** Runs the page lists, newest first. */
 const XP_RUNS_SHOWN = 200
+/** AA bar readings kept a character: the newest, and none older than this. */
+const AA_KEPT = 100_000
+const AA_KEPT_MS = 180 * 24 * 3600_000
+/** An unchanged reading is kept again after this long: the heartbeat that shows the bar was read all along. */
+const AA_REPEAT_MS = 25_000
+/** The bar's last reading counts as "now" on the page for this long. */
+const AA_NOW_MS = 120_000
+/** A completion's reward lands a moment after its line: a run's AA is read on for this long after it ends. */
+const AA_AFTER_MS = 5000
+
+type AaReadings = Record<string, AaReading[]>
 
 export class CrawlGuide implements AppFeature {
   readonly id = 'crawl'
   static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = { [XP_KEY]: xpConsumer }
   private readonly file: JsonFile<{ run: CrawlRun | null; cues: boolean }>
+  private readonly aaFile: JsonFile<AaReadings>
   private ctx: AppContext | null = null
   /** The next instance entered is a new one, whatever its name. */
   private fresh = false
@@ -104,10 +119,28 @@ export class CrawlGuide implements AppFeature {
     this.file = new JsonFile(path, { run: sanitizeRun(kept?.run), cues: kept?.cues !== false }, { delayMs: 1000 })
     if (read.state === 'unreadable') this.file.freeze('could not be read at start')
     if (newerBuildWrote(path)) this.file.freeze('written by a newer version')
+    const aaPath = join(dir, 'crawl-aa.json')
+    const aaRead = readJsonFile(aaPath)
+    this.aaFile = new JsonFile(aaPath, aaRead.state === 'ok' ? sanitizeAa(aaRead.value) : {}, { delayMs: 10_000, pretty: false })
+    if (aaRead.state === 'unreadable') this.aaFile.freeze('could not be read at start')
   }
 
-  flush(): Promise<void> {
-    return this.file.flush()
+  async flush(): Promise<void> {
+    await Promise.all([this.file.flush(), this.aaFile.flush()])
+  }
+
+  /** The AA bar read off the screen for `character`: kept when it changed, else only as the heartbeat. */
+  aaRead(character: string, at: number, fill: number): void {
+    if (!isCharacterKey(character) || !Number.isFinite(fill) || fill < 0 || fill > 1) return
+    const all = this.aaFile.get()
+    const list = all[character] ?? []
+    const last = list.at(-1)
+    if (last && last[1] === fill && at - last[0] < AA_REPEAT_MS) return
+    if (last && at <= last[0]) return
+    list.push([at, Math.round(fill * 10_000) / 10_000])
+    const from = list.findIndex(([t]) => t >= at - AA_KEPT_MS)
+    const keep = Math.max(from < 0 ? list.length : from, list.length - AA_KEPT)
+    this.aaFile.set({ ...all, [character]: keep > 0 ? list.slice(keep) : list })
   }
 
   /** The run in hand, when it is of this zone's route. */
@@ -229,12 +262,22 @@ export class CrawlGuide implements AppFeature {
 
   /** Motes › Crawl XP: every run in an instance over the character's logs, and what each level of mob is worth. */
   private async xp(ctx: AppContext, character: string): Promise<CrawlXpData> {
-    if (!this.history) return { runs: [], current: null, level: null, values: {} }
+    const readings = this.aaFile.get()[character] ?? []
+    const last = readings.at(-1)
+    const aaBar = { on: ctx.store.settings.get().groupHealth.readAa, now: last && Date.now() - last[0] < AA_NOW_MS ? last : null }
+    if (!this.history) return { runs: [], current: null, level: null, values: {}, aaBar }
     const slice = await this.history.get<XpTally>(XP_KEY, ctx.historyOf(character))
-    const { runs, values, level } = joinXp(everyStretch(slice))
+    const { runs, values, level, points } = joinXp(everyStretch(slice))
     const live = slice.live
-    const current = live.inside && live.open ? (runs.find((r) => r.zone === live.open?.zone && r.startedAt === live.open.startedAt) ?? live.open) : null
-    return { runs: runs.slice(0, XP_RUNS_SHOWN), current, level, values }
+    const isLive = (r: XpRun) => live.inside && !!live.open && r.zone === live.open.zone && r.startedAt === live.open.startedAt
+    // The run in hand is read up to now; one over, to its end and the reward's moment after it.
+    const withAa = (r: XpRun): XpRun => {
+      const got = aaGained(readings, points, r.startedAt, isLive(r) && !r.doneAt ? Date.now() : (r.doneAt ?? r.lastAt) + AA_AFTER_MS)
+      return got ? { ...r, aa: got.aa, aaSeen: got.seen } : r
+    }
+    const shown = runs.slice(0, XP_RUNS_SHOWN).map(withAa)
+    const current = live.inside && live.open ? (shown.find(isLive) ?? withAa(live.open)) : null
+    return { runs: shown, current, level, values, aaBar }
   }
 
   /** What the page shows: the zone asked for (else the one being played in, else the first with a route), its route, its map and the run in hand. */
@@ -283,6 +326,18 @@ export async function markRoute(installDir: string, short: string, lines: string
 }
 
 /** crawl.json's run as read back: an instance, its start, and times by name. */
+/** crawl-aa.json as read: each character's readings that are [time, fill 0 to 1], in time order. */
+export function sanitizeAa(v: unknown): AaReadings {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  const out: AaReadings = {}
+  for (const [k, list] of Object.entries(v as Record<string, unknown>)) {
+    if (!isCharacterKey(k) || !Array.isArray(list)) continue
+    const ok = list.filter((r): r is AaReading => Array.isArray(r) && r.length === 2 && Number.isFinite(r[0]) && typeof r[1] === 'number' && r[1] >= 0 && r[1] <= 1)
+    out[k] = ok.filter((r, i) => i === 0 || r[0] > ok[i - 1][0]).slice(-AA_KEPT)
+  }
+  return out
+}
+
 export function sanitizeRun(v: unknown): CrawlRun | null {
   const r = v as Partial<CrawlRun> | null
   if (!r || typeof r !== 'object' || typeof r.instance !== 'string' || !r.instance || r.instance.length > 120 || typeof r.startedAt !== 'number') return null

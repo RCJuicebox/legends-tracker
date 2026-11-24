@@ -71,7 +71,8 @@ export function defaultSettings(): AppSettings {
       myManaSpeech: 'Mana at {pct} percent',
       myManaCanniSec: 180,
       myEndPct: 0,
-      myEndSpeech: 'Endurance at {pct} percent'
+      myEndSpeech: 'Endurance at {pct} percent',
+      readAa: false
     },
     factionPlan: { assumptions: {}, choices: {} },
     setup: { hidden: false, accepted: [], arranged: false }

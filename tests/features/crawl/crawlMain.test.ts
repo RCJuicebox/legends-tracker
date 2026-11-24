@@ -16,7 +16,7 @@ vi.mock('electron', () => ({ app: { getPath: () => h.dir }, ipcMain: { handle: (
 
 h.dir = tempDir('lt-crawl-main-')
 process.env['EQL_USER_DATA'] = h.dir
-const { CrawlGuide, markRoute, sanitizeRun } = await import('../../../src/features/crawl/main')
+const { CrawlGuide, markRoute, sanitizeAa, sanitizeRun } = await import('../../../src/features/crawl/main')
 const { rendererUrl } = await import('../../../src/main/push')
 const OWN = { senderFrame: { url: rendererUrl() + 'index.html' } }
 const call = <T>(channel: string, ...args: unknown[]) => Promise.resolve(h.handlers.get(channel)!(OWN, ...args)) as Promise<T>
@@ -224,6 +224,36 @@ describe('the route on the game’s map', () => {
     await markRoute(game, 'kedge', [])
     expect(readFileSync(join(set, 'kedge_2.txt'), 'latin1')).toBe('P 1, 2, 3, 0, 0, 0, 2, Safe_Den')
     await expect(markRoute('', 'kedge', [])).rejects.toThrow('game folder')
+  })
+})
+
+describe('the AA bar’s readings (Motes › Crawl XP)', () => {
+  it('keeps each change by character, an unchanged one only as the half-minute heartbeat, in crawl-aa.json', async () => {
+    guide.aaRead('Kelwyn_neriak', 1000, 0.5)
+    guide.aaRead('Kelwyn_neriak', 1200, 0.5)
+    guide.aaRead('Kelwyn_neriak', 1400, 0.5123456)
+    guide.aaRead('Kelwyn_neriak', 30_000, 0.5123)
+    guide.aaRead('Kelwyn_neriak', 900, 0.7)
+    guide.aaRead('Kelwyn_neriak', 40_000, 1.5)
+    guide.aaRead('../x', 40_000, 0.5)
+    await guide.flush()
+    expect(JSON.parse(readFileSync(join(h.dir, 'crawl-aa.json'), 'utf8'))).toEqual({
+      Kelwyn_neriak: [
+        [1000, 0.5],
+        [1400, 0.5123],
+        [30_000, 0.5123]
+      ]
+    })
+  })
+
+  it('reads back only readings of [time, fill 0 to 1] in time order, by character', () => {
+    expect(sanitizeAa({ Kelwyn_neriak: [[1, 0.2], [0, 0.3], [2, 2], 'x', [3, 0.4]], 'bad/key': [[1, 0.1]] })).toEqual({
+      Kelwyn_neriak: [
+        [1, 0.2],
+        [3, 0.4]
+      ]
+    })
+    expect(sanitizeAa([1])).toEqual({})
   })
 })
 

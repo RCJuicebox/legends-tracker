@@ -234,6 +234,8 @@ export interface GroupHealthSettings {
   myEndPct: number
   /** What is said for your endurance: {pct}. */
   myEndSpeech: string
+  /** The Player window's AA bar read off the screen, for the AA each run brought (Motes › Crawl XP). */
+  readAa: boolean
 }
 
 /** Other PCs' Logs folders the settings hold at most. */

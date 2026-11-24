@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Motes › Crawl XP: the AA each run brought.** The log never says how much AA a kill gave, only when a whole point fills, so with **Read the AA bar** switched on (on the Runs card) the app reads the Player window's AA bar off the screen while the game is in front, and each run gets an AA column and AA an hour: how far the bar moved over it, a point for each time it went round. A run the bar was not seen for all of (a window over it, the game or app closed) is marked ≈. It needs the JBUI skin's Player window, the same one the own-mana cue reads.
+
 ## 2.28.0 (2026-11-23)
 
 - **Motes › Crawl route: the shortest way past a zone's rares, Kedge Keep first.** A crawl ends when every rare is dead, and in Kedge Keep the hard part is the way between them. The new tab shows the zone's map a floor at a time (or every floor, or from the side) with the rares as numbered stops in the order that makes the shortest swim from the zone-in, along real paths read from the zone's own geometry, so no leg crosses a wall. The route can go on the game's map (layer 2, with "up" and "down" where the way climbs or drops), the achievements overlay shows the next stop during a crawl, and the app says it aloud ("Move to fierce impaler."; one switch, "Say the next stop"). A crawl in a base instance is followed too. A second view, **Places to sit**, lists rooms where four or more spawn spots are in sight, lettered on the map and on the game's map (layer 3), rooms of mobs under level 50 first.

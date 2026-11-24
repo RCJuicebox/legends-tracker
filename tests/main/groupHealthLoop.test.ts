@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GONE_MS, GroupHealthLoop, SEARCH_MS } from '../../src/main/groupHealthLoop'
+import { AA_HEARTBEAT_MS, GONE_MS, GroupHealthLoop, SEARCH_MS } from '../../src/main/groupHealthLoop'
 import type { GroupHealthFromWorker } from '../../src/main/groupHealth'
 import { JUICEBOX_PROFILE, type Frame, type GroupBar, type GroupHealthProfile } from '../../src/core/groupHealth'
 
@@ -21,6 +21,7 @@ function loop(
     player?: () => GroupBar | null
     myMana?: () => number | null
     myEnd?: () => number | null
+    aa?: () => number | null
   } = {}
 ) {
   const posted: GroupHealthFromWorker[] = []
@@ -48,6 +49,8 @@ function loop(
     },
     playerFill: () => o.myMana?.() ?? null,
     playerEnd: () => o.myEnd?.() ?? null,
+    findAa: (_, mana) => ({ left: mana.left + 127, right: mana.right, top: mana.top + 43, inner: 12 }),
+    aaFill: () => o.aa?.() ?? null,
     fill: (_, b) => (o.fills?.() ?? [0.9, 0.9])[ROWS.findIndex((r) => r.top === b.top)],
     mana: (_, b) => (o.manas?.() ?? [0.9, 0.9])[ROWS.findIndex((r) => r.top === b.top)]
   })
@@ -183,6 +186,47 @@ describe('your own mana (FEAT-043)', () => {
     expect(posted.filter((m) => m.kind === 'low')).toEqual([{ kind: 'low', slot: 1, pct: 17, what: 'myMana' }])
     tick(200)
     expect(posted.filter((m) => m.kind === 'low')).toHaveLength(1)
+  })
+
+  it('reads the AA bar under your mana bar once switched on: posted when two samples agree, and again every half minute (Crawl XP)', () => {
+    let aa: number | null = 0.5
+    const { l, posted, captured, tick } = loop({ player: () => MANA, aa: () => aa })
+    const aas = () => posted.filter((m) => m.kind === 'aa')
+    l.message({ kind: 'config', on: true, areas: [AREA], belowPct: 25, rearmPct: 35, front: true, group: false, aa: true })
+    expect(posted).toEqual([{ kind: 'player', bar: MANA }])
+    tick(200)
+    // The piece sampled reaches down to the AA bar.
+    expect(captured.at(-1)).toEqual({ x: 29, y: 59, width: 268, height: 59 })
+    expect(aas()).toEqual([])
+    tick(200)
+    expect(aas()).toEqual([{ kind: 'aa', fill: 0.5 }])
+    tick(200)
+    aa = 0.55
+    tick(200)
+    expect(aas()).toHaveLength(1)
+    tick(200)
+    expect(aas().at(-1)).toEqual({ kind: 'aa', fill: 0.55 })
+    // Unreadable for a moment, then the same again: nothing new to post.
+    aa = null
+    tick(200)
+    aa = 0.55
+    tick(200)
+    tick(200)
+    expect(aas()).toHaveLength(2)
+    // Half a minute on (a search for the window in between), the same fill posted again.
+    tick(AA_HEARTBEAT_MS)
+    tick(200)
+    expect(aas()).toEqual([
+      { kind: 'aa', fill: 0.5 },
+      { kind: 'aa', fill: 0.55 },
+      { kind: 'aa', fill: 0.55 }
+    ])
+    // Switched off: no more readings.
+    l.message({ kind: 'config', on: true, areas: [AREA], belowPct: 25, rearmPct: 35, front: true, group: false, aa: false })
+    aa = 0.9
+    tick(200)
+    tick(200)
+    expect(aas()).toHaveLength(3)
   })
 
   it('reads no mana while paused for Cannibalization, and says it again once back if still low', () => {

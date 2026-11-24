@@ -2,13 +2,16 @@ import {
   barFill,
   barsArea,
   findGroupBars,
+  findPlayerAa,
   findPlayerMana,
   GroupHealthAlarm,
   JUICEBOX_PROFILE,
   manaFill,
   playerArea,
   playerEndFill,
+  playerAaFill,
   playerManaFill,
+  type AaBar,
   type Frame,
   type GroupBar,
   type GroupHealthProfile
@@ -22,7 +25,9 @@ import type { GroupHealthFromWorker, GroupHealthToWorker, ScreenArea } from './g
 // second and each member going low is posted to say. With your own mana cue on (FEAT-043), each search
 // also looks for the Player window's mana bar, which is sampled with the rows, or alone when solo; it is
 // not read while the main process says your Cannibalization is recasting. Your own endurance cue reads
-// the endurance bar under it, found the same way, and is never paused.
+// the endurance bar under it, found the same way, and is never paused. Reading the AA bar (Motes › Crawl
+// XP) finds it under those and posts how full it is whenever that changes, and every half minute while
+// it can be read, so the main process knows which stretches it saw whole.
 
 /** Between samples of the bars once found. */
 const SAMPLE_MS = 200
@@ -35,6 +40,8 @@ const RECHECK_MS = 15_000
 const LOST_SAMPLES = 5
 /** Unreadable for this long before the rows are given up: a spell book over the window for a moment keeps what was said (LT-550). */
 export const GONE_MS = 10_000
+/** The AA bar's fill posted again unchanged this often, so a stretch read whole shows as one. */
+export const AA_HEARTBEAT_MS = 30_000
 
 export interface LoopDeps {
   /** A piece of the screen, in physical pixels. */
@@ -50,6 +57,8 @@ export interface LoopDeps {
   findPlayer?: (f: Frame, p: GroupHealthProfile) => GroupBar | null
   playerFill?: (f: Frame, b: GroupBar, p: GroupHealthProfile) => number | null
   playerEnd?: (f: Frame, b: GroupBar, p: GroupHealthProfile) => number | null
+  findAa?: (f: Frame, mana: GroupBar, p: GroupHealthProfile) => AaBar | null
+  aaFill?: (f: Frame, b: AaBar, p: GroupHealthProfile) => number | null
 }
 
 const same = (a: GroupBar[], b: GroupBar[]) => a.length === b.length && a.every((x, i) => x.left === b[i].left && x.right === b[i].right && x.top === b[i].top)
@@ -83,6 +92,13 @@ export class GroupHealthLoop {
   private myManaPaused = false
   readonly myEndAlarm = new GroupHealthAlarm(0, 10)
   private myEndOn = false
+  /** The AA bar is read (Motes › Crawl XP), and where it was found under your mana bar. */
+  private aaOn = false
+  aaBar: AaBar | null = null
+  /** The AA bar's last two samples' fill, and what was last posted and when: a fill is posted once two samples agree on it. */
+  private aaLast: number | null = null
+  private aaPosted: number | null = null
+  private aaPostedAt = 0
   /** The Group window is watched: off while only your own mana cue is on. */
   private groupOn = true
   private readonly find: NonNullable<LoopDeps['find']>
@@ -91,6 +107,8 @@ export class GroupHealthLoop {
   private readonly findPlayer: NonNullable<LoopDeps['findPlayer']>
   private readonly playerFill: NonNullable<LoopDeps['playerFill']>
   private readonly playerEnd: NonNullable<LoopDeps['playerEnd']>
+  private readonly findAa: NonNullable<LoopDeps['findAa']>
+  private readonly aaFill: NonNullable<LoopDeps['aaFill']>
 
   constructor(private readonly deps: LoopDeps) {
     this.find = deps.find ?? findGroupBars
@@ -99,11 +117,13 @@ export class GroupHealthLoop {
     this.findPlayer = deps.findPlayer ?? findPlayerMana
     this.playerFill = deps.playerFill ?? playerManaFill
     this.playerEnd = deps.playerEnd ?? playerEndFill
+    this.findAa = deps.findAa ?? findPlayerAa
+    this.aaFill = deps.aaFill ?? playerAaFill
   }
 
-  /** Either of your own bars' cues on: the Player window is looked for. */
+  /** Either of your own bars' cues on, or the AA bar read: the Player window is looked for. */
   private get playerOn(): boolean {
-    return this.myManaOn || this.myEndOn
+    return this.myManaOn || this.myEndOn || this.aaOn
   }
 
   /** Something to sample: the Group window's rows or your mana bar. */
@@ -116,6 +136,8 @@ export class GroupHealthLoop {
     const was = this.player
     if (was === bar || (was && bar && same([was], [bar]))) return
     this.player = bar
+    this.aaBar = null
+    this.aaLast = null
     this.myManaAlarm.reset()
     this.myEndAlarm.reset()
     this.deps.post({ kind: 'player', bar })
@@ -130,6 +152,7 @@ export class GroupHealthLoop {
     const frame = this.deps.capture(a.x, a.y, a.width, a.height)
     const found = this.groupOn ? this.find(frame, this.profile) : []
     this.setPlayer(this.playerOn ? this.findPlayer(frame, this.profile) : null)
+    if (this.player && this.aaOn) this.aaBar = this.findAa(frame, this.player, this.profile)
     if (this.player) {
       this.nextArea = i
       this.searchWait = SEARCH_MS
@@ -157,10 +180,12 @@ export class GroupHealthLoop {
   private sample(): void {
     if (this.bars.length) this.sampleRows()
     const readMana = this.myManaOn && !this.myManaPaused
-    if (!this.player || (!readMana && !this.myEndOn)) return
+    const readAa = this.aaOn && this.aaBar !== null
+    if (!this.player || (!readMana && !this.myEndOn && !readAa)) return
     // Read alone, a small piece of its own: the Player window is seldom near the Group window.
-    const a = playerArea(this.player, this.profile)
+    const a = playerArea(this.player, this.profile, readAa ? this.aaBar : null)
     const frame = this.deps.capture(a.x, a.y, a.width, a.height)
+    if (readAa) this.sampleAa(frame)
     if (readMana) {
       const fill = this.playerFill(frame, this.player, this.profile)
       for (const low of this.myManaAlarm.update([fill], [this.player.top])) this.deps.post({ kind: 'low', ...low, what: 'myMana' })
@@ -169,6 +194,19 @@ export class GroupHealthLoop {
       const fill = this.playerEnd(frame, this.player, this.profile)
       for (const low of this.myEndAlarm.update([fill], [this.player.top])) this.deps.post({ kind: 'low', ...low, what: 'myEnd' })
     }
+  }
+
+  /** The AA bar's fill, posted when two samples in a row agree on a new one, and every half minute while it reads. */
+  private sampleAa(frame: Frame): void {
+    const fill = this.aaFill(frame, this.aaBar!, this.profile)
+    const steady = fill !== null && fill === this.aaLast
+    this.aaLast = fill
+    if (!steady) return
+    const now = this.deps.now()
+    if (fill === this.aaPosted && now - this.aaPostedAt < AA_HEARTBEAT_MS) return
+    this.aaPosted = fill
+    this.aaPostedAt = now
+    this.deps.post({ kind: 'aa', fill })
   }
 
   private sampleRows(): void {
@@ -238,6 +276,9 @@ export class GroupHealthLoop {
       const wasPlayerOn = this.playerOn
       this.myManaOn = myMana > 0
       this.myEndOn = myEnd > 0
+      const wasAa = this.aaOn
+      this.aaOn = m.aa ?? false
+      if (!this.aaOn) this.aaBar = null
       // Paused or back: said afresh from here, so mana still low when Cannibalization is ready again is said.
       const paused = m.myManaPaused ?? false
       if (paused !== this.myManaPaused) this.myManaAlarm.reset()
@@ -245,7 +286,7 @@ export class GroupHealthLoop {
       if (!this.playerOn) this.setPlayer(null)
       // Another skin's bars, or one of your own bars' cues just on: looked for afresh.
       const newProfile = JSON.stringify(profile) !== JSON.stringify(this.profile)
-      const fresh = newProfile || (this.playerOn && !wasPlayerOn)
+      const fresh = newProfile || (this.playerOn && !wasPlayerOn) || (this.aaOn && !wasAa)
       if (newProfile) {
         this.profile = profile
         this.alarm.reset()

@@ -44,11 +44,13 @@ const d1: XpRun = {
   xp: 18.422,
   xpDone: 18.422,
   level: 49,
-  levels: 0
+  levels: 0,
+  aa: 0.89,
+  aaSeen: 1
 }
 const sitting: XpRun = { zone: "Nagafen's Lair", tier: 0, startedAt: T - 9_000_000, lastAt: T - 3_000_000, kills: 120, xp: 150.5, level: 46, levels: 2 }
 const now: XpRun = { zone: "Nagafen's Lair 4 (Refined)", tier: 4, startedAt: T + 1_300_000, lastAt: T + 1_900_000, kills: 20, xp: 7.5 }
-const answer: CrawlXpData = { runs: [now, d1, sitting], current: now, level: 49, values: { 49: { 44: 0.4871, 36: 0.1121 }, 48: { 36: 0.123 } } }
+const answer: CrawlXpData = { runs: [now, d1, sitting], current: now, level: 49, values: { 49: { 44: 0.4871, 36: 0.1121 }, 48: { 36: 0.123 } }, aaBar: { on: false, now: null } }
 
 const invoke = vi.fn((channel: string) => {
   switch (channel) {
@@ -101,6 +103,8 @@ it('shows the run in hand, the completed crawls with their reward and rate, and 
   expect(seen(rows[0])).toContain("Nagafen's Lair 1 (Awakened) D1 completed")
   expect(seen(rows[0])).toContain('18.422%3.684%22.106%')
   expect(seen(rows[0])).toContain('18:12')
+  // The AA the bar moved over it, and per hour.
+  expect(seen(rows[0])).toContain('0.892.93')
   // Every run once the switch is off: the evening sat in the base instance, two levels gained.
   const chip = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Completed crawls only'))!
   await act(async () => chip.click())

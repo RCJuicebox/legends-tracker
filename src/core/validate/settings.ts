@@ -361,7 +361,8 @@ export function sanitizeSettings(v: unknown, fb: AppSettings): AppSettings | nul
     myManaSpeech: str(gh.myManaSpeech, fb.groupHealth.myManaSpeech ?? 'Mana at {pct} percent').slice(0, 200),
     myManaCanniSec: Math.round(num(gh.myManaCanniSec, fb.groupHealth.myManaCanniSec ?? 180, 0, 1200)),
     myEndPct: Math.round(num(gh.myEndPct, fb.groupHealth.myEndPct ?? 0, 0, 80)),
-    myEndSpeech: str(gh.myEndSpeech, fb.groupHealth.myEndSpeech ?? 'Endurance at {pct} percent').slice(0, 200)
+    myEndSpeech: str(gh.myEndSpeech, fb.groupHealth.myEndSpeech ?? 'Endurance at {pct} percent').slice(0, 200),
+    readAa: bool(gh.readAa, fb.groupHealth.readAa ?? false)
   })
 
   let overlays = fb.overlays

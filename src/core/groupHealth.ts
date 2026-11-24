@@ -53,6 +53,8 @@ export interface GroupHealthProfile {
   /** The Player window's bars' inside height, and from one bar's inside top to the next's. */
   playerInner: number
   playerStep: number
+  /** The Player window's AA bar's fill (Motes › Crawl XP): under the endurance bar, its right edge the other bars'. */
+  aa: Rgb
 }
 
 /** JuiceboxUI's colours, as the game draws them (measured off the Player window, 2026-10-04). */
@@ -74,7 +76,9 @@ export const JUICEBOX_PROFILE: GroupHealthProfile = {
   ],
   minWidth: 80,
   playerInner: 14,
-  playerStep: 20
+  playerStep: 20,
+  // Its theme's #b48cf0 taken a fifth of the way to the well, as Interface/bars.py deepens every bar.
+  aa: [146, 115, 195]
 }
 
 /** How far a channel may be off and still count: a little for a window fading, none of text's blends. */
@@ -112,7 +116,8 @@ export function parseGroupHealthProfile(v: unknown): GroupHealthProfile | undefi
     below: below.length ? below : base.below,
     minWidth: wholeIn(v.minWidth, 20, 1000, base.minWidth),
     playerInner: wholeIn(v.playerInner, 4, 40, base.playerInner),
-    playerStep: wholeIn(v.playerStep, 6, 80, base.playerStep)
+    playerStep: wholeIn(v.playerStep, 6, 80, base.playerStep),
+    aa: rgbOf(v.aa) ?? base.aa
   }
 }
 
@@ -262,6 +267,42 @@ export function playerEndFill(f: Frame, bar: GroupBar, p: GroupHealthProfile = J
   return inkFill(f, bar, p.playerStep, p.playerInner, p.colours.end, p.colours)
 }
 
+/** The Player window's AA bar: its inside's columns and top row as a GroupBar's, and its inside's height. */
+export interface AaBar extends GroupBar {
+  inner: number
+}
+
+/** How far under the mana bar's inside top the AA bar's may start, past the endurance bar. */
+const AA_BELOW = 40
+
+/**
+ * Your AA experience bar (Motes › Crawl XP): the first bar under the endurance bar, filled with the AA
+ * colour or empty, whose right edge is the mana bar's. JBUI draws it beside the Exp bar, sharing an
+ * outline with it, so it is found from its right end leftwards. Null when it is not there.
+ */
+export function findPlayerAa(f: Frame, mana: GroupBar, p: GroupHealthProfile = JUICEBOX_PROFILE): AaBar | null {
+  const c = p.colours
+  const inkOrEmpty = (x: number, y: number) => isInk(f, x, y, p.aa) || isEmpty(f, x, y, c.empty)
+  const right = mana.right - f.x
+  const from = mana.top - f.y + p.playerStep + p.playerInner + 1
+  for (let y = from; y < from + AA_BELOW; y++) {
+    if (!is(f, right + 1, y, c.outline) || !is(f, right, y - 1, c.outline) || !inkOrEmpty(right, y)) continue
+    let x = right
+    while (x > 0 && inkOrEmpty(x - 1, y)) x--
+    if (right - x + 1 < 20 || !is(f, x - 1, y, c.outline)) continue
+    let h = 1
+    while (inkOrEmpty(x, y + h)) h++
+    if (h < 4 || !is(f, x, y + h, c.outline)) continue
+    return { left: x + f.x, right: right + f.x, top: y + f.y, inner: h }
+  }
+  return null
+}
+
+/** How full your AA bar is, 0 to 1 (findPlayerAa); null while it cannot be read. */
+export function playerAaFill(f: Frame, bar: AaBar, p: GroupHealthProfile = JUICEBOX_PROFILE): number | null {
+  return inkFill(f, bar, 0, bar.inner, p.aa, p.colours)
+}
+
 /** How full one of a row's bars is: the one `offset` under the health bar's inside top, `height` tall inside, filled with `ink`. */
 function inkFill(f: Frame, bar: GroupBar, offset: number, height: number, ink: Rgb, c: GroupColours): number | null {
   const left = bar.left - f.x
@@ -299,9 +340,10 @@ export function barsArea(bars: GroupBar[], p: GroupHealthProfile = JUICEBOX_PROF
   return { x, y, width: Math.max(...bars.map((b) => b.right)) + 3 - x, height: Math.max(...bars.map((b) => b.top)) + under + 2 - y }
 }
 
-/** The screen area your mana and endurance bars cover, their outlines and a pixel more: what a sample of them captures. */
-export function playerArea(bar: GroupBar, p: GroupHealthProfile = JUICEBOX_PROFILE): Area {
-  return { x: bar.left - 2, y: bar.top - 2, width: bar.right - bar.left + 5, height: p.playerStep + p.playerInner + 4 }
+/** The screen area your mana and endurance bars cover (and the AA bar under them, when it is read), their outlines and a pixel more: what a sample of them captures. */
+export function playerArea(bar: GroupBar, p: GroupHealthProfile = JUICEBOX_PROFILE, aa: AaBar | null = null): Area {
+  const bottom = Math.max(bar.top + p.playerStep + p.playerInner, aa ? aa.top + aa.inner : 0) + 2
+  return { x: bar.left - 2, y: bar.top - 2, width: bar.right - bar.left + 5, height: bottom - bar.top + 2 }
 }
 
 /** What sampling the colours off the screen found (FEAT-040): the colours, which of them were seen there (the rest kept), and the rows read. */

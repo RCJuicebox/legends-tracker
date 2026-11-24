@@ -13,6 +13,11 @@ import { CRAWL_DONE, createdInstance, isInstance } from './core'
 // A kill /con'd just before it also says what a mob of that level is worth at the player's level: kept
 // as the value at difficulty 0, since each step of difficulty adds a tenth (D1 ×1.1, D4 ×1.4, measured
 // the same day), so the page can show what each level of mob is worth.
+//
+// The AA share of a kill is never in the log either: the only line is a whole point gained ("You have
+// gained an ability point!"). So the Player window's AA bar is read off the screen (src/main/
+// groupHealthLoop.ts), each change and a heartbeat kept with its time (AaReading), and a run's AA is how
+// far the bar moved over it, a whole point added each time it went round.
 
 /** What the completion pays, as a share of the experience the run's kills gave until then (measured, docs/formulas.md). */
 export const CRAWL_REWARD_SHARE = 0.2
@@ -30,6 +35,8 @@ const CREATOR = /^Player (\S+) creating instance /
 const WHO_LEVEL = /^\[(\d+) [A-Z]{3}(?:\/[A-Z]{3})*\] (\S+) \(/
 /** A reincarnation's race rank (one a reincarnation): every class and the race start again at level 1. */
 const REINCARNATED = /^You have (?:gained the ability "|improved )Race Reincarnation: /
+/** "You have gained an ability point!  You now have 46 ability points.", "You have gained 2 ability point(s)!": how many. */
+const AA_POINTS = /^You have gained (an|\d+) ability point/
 /** "Nagafen's Lair 4 (Refined)", "Kedge Keep - Solo 1 (Awakened)": the difficulty is the number before the name in brackets. */
 const TIER = / (\d+) \(\w+\)$/
 
@@ -57,6 +64,10 @@ export interface XpRun {
   levels?: number
   /** The player's level on entering, when a log has said it (joinXp). */
   level?: number
+  /** AA points the AA bar showed gained over the run, when it was read (aaGained). */
+  aa?: number
+  /** The share of the run's time the bar was read, 0 to 1. */
+  aaSeen?: number
 }
 
 /** A level the log said, and when: gained ("Welcome to level"), else seen (the player's own /who, 1 on reincarnating). */
@@ -89,9 +100,24 @@ export interface XpTally {
   cons: Record<string, [number, number]>
   /** The kills /con'd just before, in order: what each level of mob is worth (joinXp puts the player's level to them). */
   kills: XpKill[]
+  /** AA points gained, as the log said them: when, and how many. */
+  points: [at: number, points: number][]
 }
 
-export const emptyXpTally = (): XpTally => ({ runs: [], open: null, inside: false, zone: '', fresh: false, created: '', levels: [], self: '', pending: null, cons: {}, kills: [] })
+export const emptyXpTally = (): XpTally => ({
+  runs: [],
+  open: null,
+  inside: false,
+  zone: '',
+  fresh: false,
+  created: '',
+  levels: [],
+  self: '',
+  pending: null,
+  cons: {},
+  kills: [],
+  points: []
+})
 
 const newRun = (zone: string, at: number): XpRun => ({ zone, tier: tierOf(zone), startedAt: at, lastAt: at, kills: 0, xp: 0 })
 
@@ -146,6 +172,11 @@ export function readXpLine(line: LogLine, t: XpTally): void {
       run.xp = round3(run.xp + pct)
       run.lastAt = at
     }
+    return
+  }
+  if (text.startsWith('You have gained ') && text.includes(' ability point')) {
+    const m = AA_POINTS.exec(text)
+    if (m) (t.points ??= []).push([at, m[1] === 'an' ? 1 : Number(m[1])])
     return
   }
   if (text.startsWith('You have gained a level')) {
@@ -214,7 +245,7 @@ function levelAt(levels: XpLevel[], at: number): number | undefined {
  * of the player's levels, the newest kill of each kept (a reincarnation since changes it). Another
  * PC's copy of a run or a line (both PCs' logs hold the same lines) is kept once.
  */
-export function joinXp(tallies: XpTally[]): { runs: XpRun[]; values: XpValues; level: number | null } {
+export function joinXp(tallies: XpTally[]): { runs: XpRun[]; values: XpValues; level: number | null; points: [number, number][] } {
   const levels = tallies.flatMap((t) => t.levels).sort((a, b) => a[0] - b[0])
   const gained = levels.filter((l) => l[2])
   const seen = new Set<string>()
@@ -244,7 +275,59 @@ export function joinXp(tallies: XpTally[]): { runs: XpRun[]; values: XpValues; l
       when[k] = at
       ;(values[pl] ??= {})[ml] = worth
     }
-  return { runs, values, level: levels.at(-1)?.[1] ?? null }
+  // Both PCs' logs hold the same point lines: one of each second.
+  const points = [...new Map(tallies.flatMap((t) => t.points ?? []).map((p) => [p[0], p] as const)).values()].sort((a, b) => a[0] - b[0])
+  return { runs, values, level: levels.at(-1)?.[1] ?? null, points }
+}
+
+/** The AA bar read off the screen: when, and how full, 0 to 1. Kept when it changes, and every half minute while it reads. */
+export type AaReading = [at: number, fill: number]
+
+/** Two readings further apart than this have a stretch between them the bar was not read (the heartbeat is half a minute). */
+export const AA_GAP_MS = 75_000
+/** The bar dropping this much went round: a point gained, not a misreading. */
+const AA_WRAP = 0.3
+/** With no point line to say so, the bar went round only from this full or more to this empty or less (1 − it). */
+const AA_FULLISH = 0.6
+
+/**
+ * The AA points the bar showed gained from `from` to `to`, and the share of that time it was read; null
+ * when it was not read at all. Each pair of readings close enough together adds how far the bar moved, so
+ * a misread that comes right again adds nothing; a drop of 0.3 or more with the log's point line beside it
+ * (or from most of the way full to near empty) is the bar going round, a point (or as many as the line
+ * said) added. `readings` in time order.
+ */
+export function aaGained(readings: AaReading[], points: [number, number][], from: number, to: number): { aa: number; seen: number } | null {
+  let lo = 0
+  let hi = readings.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (readings[mid][0] < from - AA_GAP_MS) lo = mid + 1
+    else hi = mid
+  }
+  let aa = 0
+  let seen = 0
+  for (let i = lo; i + 1 < readings.length && readings[i][0] < to; i++) {
+    const [t1, f1] = readings[i]
+    const [t2, f2] = readings[i + 1]
+    if (t2 <= from || t2 - t1 > AA_GAP_MS) continue
+    let moved = f2 - f1
+    if (moved < -AA_WRAP) {
+      // A point line's time is its whole second: it may be up to a second after the reading before it.
+      // Without one (another PC's log, not read here), only a full bar to a near-empty one went round.
+      const said = points.filter(([at]) => at > t1 - 1000 && at <= t2 + 1000).reduce((n, [, p]) => n + p, 0)
+      if (said || (f1 >= AA_FULLISH && f2 <= 1 - AA_FULLISH)) moved += Math.max(1, said)
+    }
+    aa += moved
+    seen += Math.min(t2, to) - Math.max(t1, from)
+  }
+  return seen > 0 ? { aa: Math.round(aa * 1000) / 1000, seen: Math.min(1, seen / Math.max(1, to - from)) } : null
+}
+
+/** A run's AA per hour of it; null for a run too short to say or whose bar was not read. */
+export function runAaPerHour(run: XpRun): number | null {
+  const ms = runTime(run)
+  return run.aa === undefined || ms < 60_000 ? null : (run.aa * 3_600_000) / ms
 }
 
 /** What Motes › Crawl XP shows. */
@@ -256,4 +339,6 @@ export interface CrawlXpData {
   /** The player's level, as the logs last said it; null before one did. */
   level: number | null
   values: XpValues
+  /** The AA bar: whether it is read (the setting), and its last reading in the last couple of minutes. */
+  aaBar: { on: boolean; now: AaReading | null }
 }

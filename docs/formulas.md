@@ -369,4 +369,6 @@ Read 2026-11-23, live with the player over four Nagafen's Lair crawls (D0 at lev
 
 - **Mobs' health by difficulty** (not used by the app): the damage each mob took until it died, less the heals it took, on kills whose last hit was under 8% of the total, the same mob kinds compared: D1 1.11 times D0's, D2 1.21, D3 about 1.6 (kinds from 1.30 to 1.76), D4 2.02 (eight or nine kinds each, D1, D2 and D4 mostly within 0.05). Experience per point of damage is so the same through D2 and 0.7 of D0's at D4.
 
-Implemented in `src/features/crawl/xp.ts` (`readXpLine`, `joinXp`, `CRAWL_REWARD_SHARE`, `TIER_STEP`), shown on Motes › Crawl XP.
+- **AA experience is not in the log** (seen 2026-11-23, after a reincarnation with the AA share below the point cap): "You gain experience! (8.995%)" is the regular share alone, and the only AA line is a whole point filling ("You have gained an ability point!  You now have 46 ability points."); at the point cap and a full level 50 a kill prints "You gain experience!" with no percent. So the app reads JBUI's Player-window AA bar off the screen instead: 129 pixels wide, under 0.8% of a point a pixel, its inside 43 rows under the mana bar's and ending where it ends.
+
+Implemented in `src/features/crawl/xp.ts` (`readXpLine`, `joinXp`, `aaGained`, `CRAWL_REWARD_SHARE`, `TIER_STEP`), the AA bar in `src/core/groupHealth.ts` (`findPlayerAa`), shown on Motes › Crawl XP.

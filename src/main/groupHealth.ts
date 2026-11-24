@@ -66,6 +66,8 @@ export type GroupHealthToWorker =
       group?: boolean
       /** Your own mana is not read for now: Cannibalization is recasting. */
       myManaPaused?: boolean
+      /** The Player window's AA bar is read, for Motes › Crawl XP. */
+      aa?: boolean
     }
   | { kind: 'search' }
   | { kind: 'ping' }
@@ -74,6 +76,8 @@ export type GroupHealthToWorker =
 export type GroupHealthFromWorker =
   | { kind: 'bars'; bars: GroupBar[] }
   | { kind: 'player'; bar: GroupBar | null }
+  /** How full the AA bar is, 0 to 1: once it changes, and every half minute while it can be read. */
+  | { kind: 'aa'; fill: number }
   | ({ kind: 'low' } & LowHealth)
   | { kind: 'error'; message: string }
   | { kind: 'pong'; koffi: boolean; error?: string }
@@ -132,7 +136,7 @@ export class GroupHealth implements AppFeature {
     sources.add('groupHealth', {
       label: 'Group health',
       kind: 'screen',
-      what: "Your group's health bars in the skin's Group window, and your own mana in its Player window when that cue is on, watched on the screen while the game runs, for the Triggers page's group health alert."
+      what: "Your group's health bars in the skin's Group window, and your own mana in its Player window when that cue is on, watched on the screen while the game runs, for the Triggers page's group health alert; and the Player window's AA bar when Motes › Crawl XP reads it."
     })
     handle('groupHealth:selfTest', () => this.selfTest())
     handle('groupHealth:calibrate', () => this.calibrate())
@@ -168,11 +172,11 @@ export class GroupHealth implements AppFeature {
   private apply(force = false): void {
     if (!app.isReady()) return
     const s = this.ctx.store.settings.get().groupHealth
-    const wanted = s.enabled || s.myManaPct > 0 || s.myEndPct > 0
+    const wanted = s.enabled || s.myManaPct > 0 || s.myEndPct > 0 || s.readAa
     const on = wanted && this.ctx.watcher.gameRunning === true
     if (!on) {
       if (this.worker) this.stop()
-      const why = wanted ? 'Waiting for the game.' : 'Off: switch it on on the Triggers page.'
+      const why = wanted ? 'Waiting for the game.' : 'Off: switch it on on the Triggers page, or the AA bar on Motes › Crawl XP.'
       if (why !== this.lastConfig) sources.missing('groupHealth', why)
       this.lastConfig = why
       return
@@ -187,7 +191,7 @@ export class GroupHealth implements AppFeature {
     const rowLines = this.rowLines(s.watchNames, s.watchPct)
     const profile = this.profile()
     const myManaPaused = s.myManaCanniSec > 0 && Date.now() < this.canniReadyAt
-    const key = `${myManaPaused}|${s.enabled}|${s.belowPct}|${s.manaPct}|${s.myManaPct}|${s.myEndPct}|${JSON.stringify(rowLines)}|${front}|${areas.map((a) => `${a.x},${a.y}`).join(';')}|${JSON.stringify(profile)}`
+    const key = `${myManaPaused}|${s.readAa}|${s.enabled}|${s.belowPct}|${s.manaPct}|${s.myManaPct}|${s.myEndPct}|${JSON.stringify(rowLines)}|${front}|${areas.map((a) => `${a.x},${a.y}`).join(';')}|${JSON.stringify(profile)}`
     if (this.worker && !force && key === this.lastConfig) return
     // A watch that ended badly is started again, but not more than twice a minute.
     if (!this.worker && Date.now() < this.retryAt) return
@@ -206,7 +210,8 @@ export class GroupHealth implements AppFeature {
       myManaPct: s.myManaPct,
       myEndPct: s.myEndPct,
       group: s.enabled,
-      myManaPaused
+      myManaPaused,
+      aa: s.readAa
     } satisfies GroupHealthToWorker)
   }
 
@@ -358,6 +363,7 @@ export class GroupHealth implements AppFeature {
 
   private message(m: GroupHealthFromWorker): void {
     if (m.kind === 'error') sources.fail('groupHealth', new Error(m.message))
+    else if (m.kind === 'aa') this.ctx.crawl?.aaRead(this.ctx.characterKey(), Date.now(), m.fill)
     else if (m.kind === 'player') {
       this.playerSeen = m.bar !== null
       if (!this.bars.length) sources.ok('groupHealth', this.nobody())
@@ -381,7 +387,7 @@ export class GroupHealth implements AppFeature {
   private nobody(): string {
     if (!this.playerSeen) return 'No group members in the Group window, or it is not on the screen.'
     const s = this.ctx.store.settings.get().groupHealth
-    const own = [s.myManaPct > 0 && 'mana', s.myEndPct > 0 && 'endurance'].filter(Boolean).join(' and ')
+    const own = [s.myManaPct > 0 && 'mana', s.myEndPct > 0 && 'endurance', s.readAa && 'AA bar'].filter(Boolean).join(' and ')
     return `Watching your ${own || 'Player window'}; no group members in the Group window.`
   }
 

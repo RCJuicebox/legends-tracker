@@ -4,6 +4,7 @@ import {
   barsArea,
   calibrateColours,
   findGroupBars,
+  findPlayerAa,
   findPlayerMana,
   GROUP_COLOURS,
   GroupHealthAlarm,
@@ -13,6 +14,7 @@ import {
   namesFromWords,
   parseColours,
   parseGroupHealthProfile,
+  playerAaFill,
   playerArea,
   playerEndFill,
   playerManaFill,
@@ -290,6 +292,18 @@ function playerWindow(f: Frame, x: number, t: number, mana: number, o: { end?: b
   fill(f, x + 200, t + 24, 50, 8, WHITE)
 }
 
+/**
+ * JBUI's Exp and AA bars under the Player window's three (Interface/playerwindow.py), as the game draws
+ * them (seen on the screen 2026-11-23): side by side in one outline, 14 tall, the AA bar's inside 43
+ * under the mana bar's and ending where it ends; each bar's words and numbers over its middle rows.
+ */
+function expAa(f: Frame, x: number, t: number, exp: number, aa: number, shaded = false): void {
+  bar(f, x, t + 63, 128, 14, [53, 158, 144], exp, shaded)
+  bar(f, x + 127, t + 63, 139, 14, JUICEBOX_PROFILE.aa, aa, shaded)
+  fill(f, x + 6, t + 66, 40, 8, WHITE)
+  fill(f, x + 133, t + 66, 60, 8, WHITE)
+}
+
 describe('parseGroupHealthProfile', () => {
   it("reads a skin's section, colours as [r, g, b] or #rrggbb, and takes JuiceboxUI's for whatever it leaves out or gets wrong", () => {
     expect(parseGroupHealthProfile(undefined)).toBeUndefined()
@@ -301,7 +315,8 @@ describe('parseGroupHealthProfile', () => {
       below: [{ at: 16, height: 8, ink: 'mana' }, { at: 0, height: 8, ink: 'end' }, { at: 30, height: 8, ink: 'pet' }, 'x'],
       minWidth: 5,
       playerInner: 12,
-      playerStep: 18
+      playerStep: 18,
+      aa: '#c86432'
     })
     expect(p).toEqual({
       colours: { ...GROUP_COLOURS, outline: [60, 40, 90], hp: [220, 60, 110] },
@@ -309,7 +324,8 @@ describe('parseGroupHealthProfile', () => {
       below: [{ at: 16, height: 8, ink: 'mana' }],
       minWidth: 80,
       playerInner: 12,
-      playerStep: 18
+      playerStep: 18,
+      aa: [200, 100, 50]
     })
     // No bar under it worth keeping: JuiceboxUI's.
     expect(parseGroupHealthProfile({ below: [{ at: 1, height: 8, ink: 'mana' }] })!.below).toEqual(JUICEBOX_PROFILE.below)
@@ -365,6 +381,47 @@ describe("another skin's profile (FEAT-040)", () => {
     const words = [{ text: 'Kelwyn', x: 105, y: 62, w: 40, h: 8 }]
     expect(namesFromWords(bars, words)).toEqual(['Kelwyn'])
     expect(namesFromWords(bars, words, { ...JUICEBOX_PROFILE, hpInner: 8 })).toEqual([''])
+  })
+})
+
+describe('findPlayerAa (Motes › Crawl XP)', () => {
+  it('finds the AA bar beside the Exp bar under your endurance bar, and reads it past its words, shaded or flat', () => {
+    const f = frame(400, 200, 2000, 100)
+    playerWindow(f, 30, 40, 0.6, { shaded: true })
+    expAa(f, 30, 40, 0.18, 0.51, true)
+    const mana = findPlayerMana(f)!
+    const aa = findPlayerAa(f, mana)
+    expect(aa).toEqual({ left: 2158, right: 2294, top: 204, inner: 12 })
+    expect(playerAaFill(f, aa!)).toBe(Math.floor(137 * 0.51) / 137)
+    expAa(f, 30, 40, 0.18, 0)
+    expect(playerAaFill(f, aa!)).toBe(0)
+    expAa(f, 30, 40, 0.9, 1)
+    expect(playerAaFill(f, aa!)).toBe(1)
+  })
+
+  it('reads it from a sample of the piece around your bars, which reaches down to it', () => {
+    const f = frame(400, 200, 2000, 100)
+    playerWindow(f, 30, 40, 0.6)
+    expAa(f, 30, 40, 0.18, 0.37)
+    const mana = findPlayerMana(f)!
+    const aa = findPlayerAa(f, mana)!
+    const a = playerArea(mana, JUICEBOX_PROFILE, aa)
+    expect(a).toEqual({ x: 2029, y: 159, width: 268, height: 59 })
+    const piece = frame(a.width, a.height, a.x, a.y)
+    playerWindow(piece, 2030 - a.x, 140 - a.y, 0.6)
+    expAa(piece, 2030 - a.x, 140 - a.y, 0.18, 0.37)
+    expect(playerAaFill(piece, aa)).toBe(Math.floor(137 * 0.37) / 137)
+    // Something over it: no reading.
+    fill(piece, 0, aa.top - a.y - 1, a.width, 3, [90, 90, 90])
+    expect(playerAaFill(piece, aa)).toBeNull()
+  })
+
+  it('finds none without the bar, or in another colour', () => {
+    const f = frame(400, 200)
+    playerWindow(f, 30, 40, 0.6)
+    expect(findPlayerAa(f, findPlayerMana(f)!)).toBeNull()
+    expAa(f, 30, 40, 0.18, 0.5)
+    expect(findPlayerAa(f, findPlayerMana(f)!, { ...JUICEBOX_PROFILE, aa: [40, 200, 40] })).toBeNull()
   })
 })
 

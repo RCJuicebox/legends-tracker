@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyXpTally, joinXp, readXpLine, runPerHour, runReward, runTime, tierOf, type XpTally } from '../../../src/features/crawl/xp'
+import { aaGained, emptyXpTally, joinXp, readXpLine, runAaPerHour, runPerHour, runReward, runTime, tierOf, type AaReading, type XpTally } from '../../../src/features/crawl/xp'
 
 // Motes › Crawl XP read from the log: a run from entering an instance on, its kills' experience added
 // up, the completion's reward worked out, and what each level of mob is worth from a /con just before
@@ -173,6 +173,54 @@ describe('what a kill is worth', () => {
       [40, 'You have gained a level! Welcome to level 48!']
     ])
     expect(joinXp([here, other, other]).runs[0]).toMatchObject({ level: 47, levels: 1 })
+  })
+})
+
+describe('AA from the bar read off the screen', () => {
+  const at = (s: number) => T0 + s * 1000
+  const r = (s: number, fill: number): AaReading => [at(s), fill]
+
+  it('takes the AA points the log says were gained, once each though two logs hold them', () => {
+    const t = read([
+      [10, 'You have gained an ability point!  You now have 46 ability points.'],
+      [20, 'You have gained 2 ability point(s)!  You now have 48 ability point(s).']
+    ])
+    expect(t.points).toEqual([
+      [at(10), 1],
+      [at(20), 2]
+    ])
+    expect(joinXp([t, t]).points).toEqual(t.points)
+  })
+
+  it('adds up how far the bar moved, a point for each time it went round, and says how much of the run it saw', () => {
+    // As on 2026-11-23: 51% of a point, then round once (the log saying so), to 9%.
+    const readings = [r(-100, 0.2), r(-20, 0.2), r(10, 0.25), r(40, 0.25), r(60, 0.51), r(80, 0.97), r(81, 0.09), r(110, 0.09)]
+    const points: [number, number][] = [[at(80), 1]]
+    const got = aaGained(readings, points, at(0), at(100))!
+    // 0.2 → 0.97 is 0.77, round to 0.09 is 0.12 more: 0.89 of a point.
+    expect(got.aa).toBe(0.89)
+    expect(got.seen).toBe(1)
+    // Round with no line said (another PC's log not read): still one point.
+    expect(aaGained(readings, [], at(0), at(100))!.aa).toBe(0.89)
+    // A misread that comes right again adds nothing.
+    const misread = [r(0, 0.4), r(10, 0.05), r(20, 0.4), r(30, 0.45)]
+    expect(aaGained(misread, [], at(0), at(30))!.aa).toBe(0.05)
+  })
+
+  it('counts only the stretches the bar was read, and nothing for a run it never saw', () => {
+    const readings = [r(0, 0.1), r(30, 0.2), r(200, 0.6), r(230, 0.7)]
+    // Read for 0–30 and 200–230 of 0–300: the gap between is not counted, a fifth of the run seen.
+    const got = aaGained(readings, [], at(0), at(300))!
+    expect(got.aa).toBe(0.2)
+    expect(got.seen).toBeCloseTo(0.2, 6)
+    expect(aaGained(readings, [], at(1000), at(2000))).toBeNull()
+    expect(aaGained([], [], at(0), at(100))).toBeNull()
+  })
+
+  it('says a run’s AA per hour, and none for a run without it', () => {
+    const run = read([[-60, 'You have gained a level! Welcome to level 48!'], ...crawl]).open!
+    expect(runAaPerHour({ ...run, aa: 0.5 })).toBeCloseTo((0.5 * 3600) / 1479, 6)
+    expect(runAaPerHour(run)).toBeNull()
   })
 })
 

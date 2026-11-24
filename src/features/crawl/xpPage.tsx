@@ -4,8 +4,9 @@ import { useCharacterChoice } from '../../renderer/src/character'
 import { CharacterPicker } from '../../renderer/src/components/CharacterPicker'
 import { FilterBox, Info, Pending, ShowingSome, type Sort, sortRows, SortTh, ToggleChip } from '../../renderer/src/components/ui'
 import { useRemembered } from '../../renderer/src/remember'
+import { useActions, useSettled } from '../../renderer/src/state'
 import { clock, levelPct, num1, when, who } from '../../core/format'
-import { CRAWL_REWARD_SHARE, TIER_STEP, runPerHour, runReward, runTime, type XpRun, type XpValues } from './xp'
+import { CRAWL_REWARD_SHARE, TIER_STEP, runAaPerHour, runPerHour, runReward, runTime, type CrawlXpData, type XpRun, type XpValues } from './xp'
 
 // Motes › Crawl XP: what each run in an instance brought, from the experience lines of the log (xp.ts),
 // with the completion's reward worked out; and what a kill of each level is worth at the player's
@@ -24,6 +25,11 @@ const HOW = (
     <div>
       <b>Difficulty</b> adds a tenth to every kill per step: D1 ×1.1, D4 ×1.4. A run across a level gained adds percentages of two levels, so its total is a little off.
     </div>
+    <div>
+      <b>AA</b> never shows in the log but as a whole point gained, so with “Read the AA bar” on, the app reads the Player window’s AA bar off the screen (the JBUI skin’s, the game
+      in front) and a run’s AA is how far it moved, a point for each time it went round. ≈ marks a run the bar was not seen for all of: covered by a window, or the app or game
+      closed for part of it.
+    </div>
   </>
 )
 
@@ -37,10 +43,44 @@ const VALUES_HOW = (
   </>
 )
 
-type RunKey = 'when' | 'where' | 'time' | 'kills' | 'xp' | 'total' | 'perHour'
+type RunKey = 'when' | 'where' | 'time' | 'kills' | 'xp' | 'total' | 'perHour' | 'aa' | 'aaPerHour'
 const RUNS_SHOWN = 50
 const tierText = (tier: number) => `D${tier}`
 const total = (r: XpRun) => r.xp + runReward(r)
+/** A run read for less than this much of its time shows no AA: too little of it was seen. */
+const AA_SEEN_MIN = 0.5
+const aaShown = (r: XpRun) => r.aa !== undefined && (r.aaSeen ?? 0) >= AA_SEEN_MIN
+/** A run's AA as the table shows it: ≈ when the bar was not read for all of it. */
+const aaText = (r: XpRun, v: number | null = r.aa ?? null) => (v === null || !aaShown(r) ? '–' : `${(r.aaSeen ?? 0) < 0.95 ? '≈' : ''}${v.toFixed(2)}`)
+
+/** The switch that reads the AA bar off the screen, and what it reads now. */
+function AaSwitch({ aaBar }: { aaBar: CrawlXpData['aaBar'] }) {
+  const on = useSettled((s) => s.settings.groupHealth.readAa)
+  const { patchSettings } = useActions()
+  const set = (v: boolean) => patchSettings((s) => ({ ...s, groupHealth: { ...s.groupHealth, readAa: v } }))
+  return (
+    <>
+      <ToggleChip
+        on={on}
+        onChange={(v) => void set(v)}
+        title="Read the Player window’s AA bar off the screen (the JBUI skin’s) while the game is in front: the AA each run brought"
+      >
+        Read the AA bar
+      </ToggleChip>
+      {on && (
+        <span className="small faint">
+          {aaBar.now ? (
+            <>
+              AA bar at <b className="mono">{(aaBar.now[1] * 100).toFixed(1)}%</b>
+            </>
+          ) : (
+            'AA bar not seen yet: it needs the Player window on the screen with the game in front.'
+          )}
+        </span>
+      )}
+    </>
+  )
+}
 
 function CurrentRun({ run }: { run: XpRun }) {
   const h = runPerHour(run)
@@ -63,6 +103,12 @@ function CurrentRun({ run }: { run: XpRun }) {
             <span className="faint"> (+ a fifth on completing)</span>
           )}{' '}
           in <span className="mono">{clock(runTime(run) / 1000)}</span>
+          {aaShown(run) && (
+            <>
+              {' '}
+              · <b className="mono">{aaText(run)}</b> AA
+            </>
+          )}
           {h !== null && (
             <>
               {' '}
@@ -75,7 +121,7 @@ function CurrentRun({ run }: { run: XpRun }) {
   )
 }
 
-function RunTable({ runs }: { runs: XpRun[] }) {
+function RunTable({ runs, aaBar }: { runs: XpRun[]; aaBar: CrawlXpData['aaBar'] }) {
   const [sort, setSort] = useRemembered<Sort<RunKey>>('crawl.xp.sort', { key: 'when', dir: -1 })
   const [filter, setFilter] = useState('')
   const [all, setAll] = useState(false)
@@ -89,8 +135,11 @@ function RunTable({ runs }: { runs: XpRun[] }) {
     kills: (r) => r.kills,
     xp: (r) => r.xp,
     total,
-    perHour: (r) => runPerHour(r) ?? -1
+    perHour: (r) => runPerHour(r) ?? -1,
+    aa: (r) => (aaShown(r) ? r.aa! : -1),
+    aaPerHour: (r) => (aaShown(r) ? (runAaPerHour(r) ?? -1) : -1)
   })
+  const anyAa = runs.some(aaShown)
   return (
     <div className="card mb-16">
       <h2>
@@ -106,6 +155,7 @@ function RunTable({ runs }: { runs: XpRun[] }) {
           >
             Completed crawls only
           </ToggleChip>
+          <AaSwitch aaBar={aaBar} />
         </div>
       )}
       {!runs.length ? (
@@ -144,6 +194,16 @@ function RunTable({ runs }: { runs: XpRun[] }) {
                 <SortTh k="perHour" sort={sort} onSort={setSort} title="Total per hour of the run's time">
                   Per hour
                 </SortTh>
+                {anyAa && (
+                  <>
+                    <SortTh k="aa" sort={sort} onSort={setSort} title="AA points the AA bar moved over the run, read off the screen (≈: not seen for all of it)">
+                      AA
+                    </SortTh>
+                    <SortTh k="aaPerHour" sort={sort} onSort={setSort} title="AA points per hour of the run's time">
+                      AA an hour
+                    </SortTh>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -162,6 +222,12 @@ function RunTable({ runs }: { runs: XpRun[] }) {
                     <td className="mono">{r.doneAt ? levelPct(runReward(r)) : '–'}</td>
                     <td className="mono">{levelPct(total(r))}</td>
                     <td className="mono">{h === null ? '–' : `${num1(h)}%`}</td>
+                    {anyAa && (
+                      <>
+                        <td className="mono">{aaText(r)}</td>
+                        <td className="mono">{aaText(r, runAaPerHour(r))}</td>
+                      </>
+                    )}
                   </tr>
                 )
               })}
@@ -268,7 +334,7 @@ export function CrawlXpPage() {
       ) : (
         <>
           {d.current && <CurrentRun run={d.current} />}
-          <RunTable runs={d.runs} />
+          <RunTable runs={d.runs} aaBar={d.aaBar} />
           <KillValues values={d.values} level={d.level} />
         </>
       )}
