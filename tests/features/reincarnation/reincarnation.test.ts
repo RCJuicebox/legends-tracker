@@ -256,11 +256,12 @@ describe('the plan', () => {
   })
 
   it('levels the main classes first, and never leaves one at level 1 for the next reincarnation (the player, 2026-11-30)', () => {
-    // Cleric, Ranger and two older classes waited longer than Monk, but Monk is a main class.
+    // Five classes waited as long; Monk is a main class.
     const times = { 'class:rog': 3, 'class:shd': 3, 'class:wiz': 3, 'race:Erudite': 3, 'class:clr': 1, 'class:mnk': 1, 'class:rng': 1, 'race:Ogre': 1 }
     const waiting = { ber: false, nec: false, clr: false, mnk: false, rng: false }
     const base = input({ times, capped: waiting, race: 'Ogre', raceCapped: false, lastRace: 'Ogre' })
-    expect([...makePlan(base)[0].runs[0].levels].sort()).toEqual(['ber', 'nec'])
+    // Without mains: Ranger for its stance, Berserker first in the game's order.
+    expect([...makePlan(base)[0].runs[0].levels].sort()).toEqual(['ber', 'rng'])
     const mains = makePlan({ ...base, mains: ['mnk', 'shd', 'shm'] })
     expect(mains[0].runs).toHaveLength(1)
     expect(mains[0].runs[0].levels).toContain('mnk')
@@ -276,6 +277,14 @@ describe('the plan', () => {
       const levelled = st.runs.flatMap((r) => r.levels)
       for (const c of reincarnatedBefore) expect(levelled).toContain(c)
     }
+  })
+
+  it('levels a class with a stance before one that waited longer (the player, 2026-11-30)', () => {
+    // Necromancer and Cleric wait at level 1 already; then Warrior, Paladin and Shadow Knight are reincarnated.
+    const stages = makePlan(input({ times: { 'class:wiz': 3 }, capped: { nec: false, clr: false }, race: 'Gnome', raceCapped: true, lastRace: 'Gnome' }))
+    expect([...stages[0].reinc!.classes].sort()).toEqual(['pal', 'shd', 'war'])
+    // Waiting longest alone would level Necromancer and Cleric, with no stance; Warrior goes instead of one.
+    expect([...stages[1].runs[0].levels].sort()).toEqual(['clr', 'war'])
   })
 
   it('spends one class with a stance on a trio, keeping the other for the next (the player, 2026-11-30)', () => {
@@ -313,8 +322,9 @@ describe('the plan', () => {
       for (const c of r.classes) times[c]++
       if (r.classes.includes('wiz')) expect(times.wiz).toBeLessThanOrEqual(Math.max(...REINC_CLASSES.filter((c) => c.id !== 'wiz').map((c) => times[c.id])))
     }
+    // Within two: a class with a stance may level before one that waited longer, which can miss a turn.
     const counts = Object.values(times)
-    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1)
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(2)
   })
 
   it('ends with every class back at the cap, the anchor in each trio', () => {

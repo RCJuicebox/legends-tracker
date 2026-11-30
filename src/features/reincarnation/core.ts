@@ -594,15 +594,17 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * reincarnations as classes, so classes are reincarnated past rank 3 on the way, still in turn. Last,
  * levelling trios (as the last race) bring every class still below the cap back to it.
  *
- * A levelling trio's two places go to the classes that have waited at level 1 longest (the player's
+ * A levelling trio's two places go first to a stance, evasive or defensive, from one class, not two
+ * (the second adds nothing and leaves the next trio without one), and from a class that adds no XP
+ * penalty to the anchor's and race's (the player, 2026-11-30: stance matters while levelling, not for
+ * reincarnating, so a class with one may level before a class that waited longer). Then they go to the
+ * classes that have waited at level 1 longest (the player's
  * example: reincarnate Monk, Ranger and Berserker as Ogre, level Ranger and Berserker; reincarnate
  * Necromancer, Shaman and Paladin as Gnome, level Monk and Shaman; reincarnate Druid, Warrior and
  * Magician as Kerran, level Necromancer and Paladin). Between classes that have waited as long, the
  * pair that: has the most classes still below rank 3, carries the least XP penalty (10% for each
- * reincarnation of the most-reincarnated of the trio and race), has evasive stance (else defensive),
- * has one class with a stance, not two (the second adds nothing and leaves the next trio without one:
- * the player, 2026-11-30, Monk + Enchanter now, Bard for the next trio, rather than Monk + Bard), has
- * been reincarnated least, and comes highest in the player's order.
+ * reincarnation of the most-reincarnated of the trio and race), has evasive stance rather than
+ * defensive, has been reincarnated least, and comes highest in the player's order.
  *
  * The player's main classes come before all of that (the player, 2026-11-30: a main class can't wait at
  * level 1 for a reincarnation or two): a levelling trio takes every main below the cap it has room for,
@@ -641,16 +643,21 @@ export function makePlan(input: PlanInput): PlanStage[] {
     const score = (pick: ClassId[]): number[] => {
       const trio = [...fixed, ...pick]
       const waited = pick.map((c) => since[c] ?? -1)
+      // The stance a class brings counts only when it adds no XP penalty to what the anchor, race and mains carry.
+      const floor = penalty([...fixed, ...pick.filter(isMain)])
       return [
         -pick.filter(isMain).length,
+        // Stance matters while levelling, not for reincarnating (the player, 2026-11-30): it beats waiting longest.
+        // Any stance, evasive or defensive: preferring evasive here would keep the defensive classes waiting.
+        -Math.min(1, stanceOf(trio.filter((c) => fixed.includes(c) || isMain(c) || tc(c) <= floor))),
+        // A second class with a stance adds nothing to the trio, and the trio after may lack one (the player, 2026-11-30).
+        Math.max(0, trio.filter((c) => hasStance(c, 'evasive') || hasStance(c, 'defensive')).length - 1),
         Math.max(-1, ...waited),
         waited.reduce((n, w) => n + w, 0),
         -pick.filter(needs).length,
         penalty(trio),
         Math.max(0, ...pick.map(tc)),
         -stanceOf(trio),
-        // A second class with a stance adds nothing to the trio, and the trio after may lack one (the player, 2026-11-30).
-        Math.max(0, trio.filter((c) => hasStance(c, 'evasive') || hasStance(c, 'defensive')).length - 1),
         pick.reduce((n, c) => n + tc(c), 0),
         pick.reduce((n, c) => n + pos(c), 0)
       ]
