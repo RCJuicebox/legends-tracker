@@ -542,6 +542,8 @@ export interface Invokes {
   'reincarnation:capped': (character: string, id: string, capped: boolean | null) => ReincState
   /** Sets the class every levelling trio keeps (a class id, or '' for none); the state after. */
   'reincarnation:anchor': (character: string, id: string) => ReincState
+  /** Sets the main classes (up to three class ids), levelled first after a reincarnation; the state after. */
+  'reincarnation:mains': (character: string, ids: string[]) => ReincState
   /** Says the character reincarnated as this trio and race ('' when not known): a rank in each of their AAs; the state after. */
   'reincarnation:done': (character: string, classes: string[], race: string) => ReincState
   /** A levelling trio the player has levelled: its classes, and its race unless '', at the level cap. */
@@ -808,6 +810,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'reincarnation:priority': true,
   'reincarnation:capped': true,
   'reincarnation:anchor': true,
+  'reincarnation:mains': true,
   'reincarnation:done': true,
   'reincarnation:levelled': true,
   'achievements:track': true,

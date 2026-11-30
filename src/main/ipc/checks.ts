@@ -184,6 +184,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'reincarnation:priority': args(str, list),
   'reincarnation:capped': args(str, str, nullable(bool)),
   'reincarnation:anchor': args(str, str),
+  'reincarnation:mains': args(str, strs),
   'reincarnation:done': args(str, strs, str),
   'reincarnation:levelled': args(str, strs, str),
   'achievements:track': args(opt(bool)),

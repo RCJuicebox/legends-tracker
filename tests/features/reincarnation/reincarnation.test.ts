@@ -255,6 +255,28 @@ describe('the plan', () => {
     expect(done[0].reinc!.race).toBe('Ogre')
   })
 
+  it('levels the main classes first, and never leaves one at level 1 for the next reincarnation (the player, 2026-11-30)', () => {
+    // Cleric, Ranger and two older classes waited longer than Monk, but Monk is a main class.
+    const times = { 'class:rog': 3, 'class:shd': 3, 'class:wiz': 3, 'race:Erudite': 3, 'class:clr': 1, 'class:mnk': 1, 'class:rng': 1, 'race:Ogre': 1 }
+    const waiting = { ber: false, nec: false, clr: false, mnk: false, rng: false }
+    const base = input({ times, capped: waiting, race: 'Ogre', raceCapped: false, lastRace: 'Ogre' })
+    expect([...makePlan(base)[0].runs[0].levels].sort()).toEqual(['ber', 'nec'])
+    const mains = makePlan({ ...base, mains: ['mnk', 'shd', 'shm'] })
+    expect(mains[0].runs).toHaveLength(1)
+    expect(mains[0].runs[0].levels).toContain('mnk')
+
+    // All three mains reincarnated together: a second trio levels the third before the next reincarnation.
+    const all = makePlan(input({ times: {}, capped: { mnk: false, shd: false, shm: false }, race: 'Ogre', raceCapped: false, mains: ['mnk', 'shd', 'shm'] }))
+    expect(all[0].runs.map((r) => [...r.levels].sort().join('/'))).toEqual(['mnk/shd', 'shm'])
+    // After every reincarnation, no main class is below the cap when the next comes.
+    for (const st of all.slice(1)) {
+      if (!st.reinc) continue
+      const reincarnatedBefore = all[all.indexOf(st) - 1].reinc!.classes.filter((c) => ['mnk', 'shd', 'shm'].includes(c))
+      const levelled = st.runs.flatMap((r) => r.levels)
+      for (const c of reincarnatedBefore) expect(levelled).toContain(c)
+    }
+  })
+
   it('levels again first when too few classes are at the cap', () => {
     const below = Object.fromEntries(REINC_CLASSES.map((c) => [c.id, false]))
     const stages = makePlan(input({ times: {}, capped: { ...below, mnk: true, brd: true }, race: 'Human', raceCapped: true }))
@@ -343,6 +365,7 @@ describe('what is kept', () => {
       levels: { mnk: { capped: true, at: T, by: 'hand' }, nope: { capped: true, at: T, by: 'hand' }, war: { capped: 'yes', at: T, by: 'who' } },
       races: { Ogre: { capped: true, at: T }, 'Race 18': { capped: true, at: T }, Gnome: { capped: 1, at: T } },
       anchor: 'wiz',
+      mains: ['mnk', 'nope', 'shd', 'mnk'],
       done: [{ at: T, classes: ['rog', 'shd', 'wiz'], race: 'Dark Elf' }, { at: 'then' }]
     })
     expect(got).toEqual({
@@ -351,9 +374,10 @@ describe('what is kept', () => {
       levels: { mnk: { capped: true, at: T, by: 'hand' } },
       races: { Ogre: { capped: true, at: T } },
       anchor: 'wiz',
+      mains: ['mnk', 'shd'],
       done: [{ at: T, classes: ['rog', 'shd', 'wiz'], race: 'Dark Elf', by: 'hand' }]
     })
-    expect(sanitizeReincCharacter(null)).toEqual({ hand: {}, priority: [], levels: {}, races: {}, anchor: '', done: [] })
+    expect(sanitizeReincCharacter(null)).toEqual({ hand: {}, priority: [], levels: {}, races: {}, anchor: '', mains: [], done: [] })
   })
 
   it('turns the trios an older file planned into a priority list', () => {

@@ -7,6 +7,7 @@ import type { ClassId } from '../../shared/game/classes'
 import type { AppContext } from '../../main/context'
 import type { AppFeature, FeatureDeps } from '../../main/appFeature'
 import {
+  MAX_MAINS,
   REINC_CLASSES,
   REINC_KEYS,
   REINC_RACES,
@@ -114,6 +115,13 @@ export class ReincarnationTracker implements AppFeature {
       this.keep(c, { ...this.kept(c), anchor: id === '' ? '' : classOf(id) })
       return this.state(ctx, c)
     })
+    // The player's main classes (at most three), levelled first after a reincarnation.
+    handle('reincarnation:mains', async (character, ids) => {
+      const c = check(character)
+      if (!Array.isArray(ids) || ids.length > MAX_MAINS || new Set(ids).size !== ids.length) throw new Error(`Main classes are up to ${MAX_MAINS} different classes.`)
+      this.keep(c, { ...this.kept(c), mains: ids.map(classOf) })
+      return this.state(ctx, c)
+    })
     // A levelling trio the player says is done: its classes, and its race when it levelled too, are at the cap.
     handle('reincarnation:levelled', async (character, classes, race) => {
       const c = check(character)
@@ -171,6 +179,7 @@ export class ReincarnationTracker implements AppFeature {
       levels: classLevels(kept.levels, reincs),
       race: { name: race, capped: raceAtCap(race, kept.races, reincs) },
       anchor: kept.anchor,
+      mains: kept.mains,
       history,
       tokens: inv ? { count: tokenCount(inv.inventory), modified: inv.modified } : null,
       logFrom: from

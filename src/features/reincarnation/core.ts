@@ -273,10 +273,15 @@ export interface ReincCharacter {
   races: Partial<Record<string, RaceSeen>>
   /** The class every levelling trio keeps; '' for none. */
   anchor: ClassId | ''
+  /** The player's main classes: levelled first after a reincarnation sets one to level 1. */
+  mains: ClassId[]
   done: ReincDone[]
 }
 
-export const emptyReincCharacter = (): ReincCharacter => ({ hand: {}, priority: [], levels: {}, races: {}, anchor: '', done: [] })
+/** The most main classes: a trio. */
+export const MAX_MAINS = 3
+
+export const emptyReincCharacter = (): ReincCharacter => ({ hand: {}, priority: [], levels: {}, races: {}, anchor: '', mains: [], done: [] })
 
 const isClassId = (v: unknown): v is ClassId => typeof v === 'string' && CLASS_TABLE.some((c) => c.id === v)
 const isRace = (v: unknown): v is string => typeof v === 'string' && REINC_RACES.some((r) => r.race === v)
@@ -354,7 +359,8 @@ export function sanitizeReincCharacter(v: unknown): ReincCharacter {
         return classes && isTime(x.at) && (x.race === '' || isRace(x.race)) ? [{ at: x.at, classes, race: x.race as string, by: 'hand' }] : []
       })
     : []
-  return { hand, priority: priority.slice(0, MAX_PRIORITY), levels, races, anchor: isClassId(o.anchor) ? o.anchor : '', done }
+  const mains = Array.isArray(o.mains) ? [...new Set(o.mains.filter(isClassId))].slice(0, MAX_MAINS) : []
+  return { hand, priority: priority.slice(0, MAX_PRIORITY), levels, races, anchor: isClassId(o.anchor) ? o.anchor : '', mains, done }
 }
 
 // ---- Ranks ----
@@ -523,6 +529,8 @@ export interface PlanInput {
   capped: Partial<Record<ClassId, boolean | null>>
   /** The class every levelling trio keeps; '' for none. */
   anchor: ClassId | ''
+  /** The player's main classes: one below the cap is levelled before any other, and none is left at level 1 until the next reincarnation. */
+  mains?: readonly ClassId[]
   /** The race played now, and whether it is at the cap (every other race is taken as at it). */
   race: string
   raceCapped: boolean
@@ -593,6 +601,10 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * pair that: has the most classes still below rank 3, carries the least XP penalty (10% for each
  * reincarnation of the most-reincarnated of the trio and race), has evasive stance (else defensive),
  * has been reincarnated least, and comes highest in the player's order.
+ *
+ * The player's main classes come before all of that (the player, 2026-11-30: a main class can't wait at
+ * level 1 for a reincarnation or two): a levelling trio takes every main below the cap it has room for,
+ * and while one is still below the cap another levelling trio comes before the next reincarnation.
  */
 export function makePlan(input: PlanInput): PlanStage[] {
   const order = rankedLines(input.priority)
@@ -613,6 +625,9 @@ export function makePlan(input: PlanInput): PlanStage[] {
   /** When each class below the cap went to level 1: the number of the reincarnation, -1 for before the plan. */
   const since: Partial<Record<ClassId, number>> = {}
   for (const c of CLASS_ORDER) if (!atCap[c]) since[c] = -1
+  const mains = (input.mains ?? []).filter((c) => c !== anchor)
+  const isMain = (c: ClassId) => mains.includes(c)
+  const mainWaiting = () => mains.some((c) => !atCap[c])
   const stanceOf = (cs: readonly ClassId[]) => (cs.some((c) => hasStance(c, 'evasive')) ? 2 : cs.some((c) => hasStance(c, 'defensive')) ? 1 : 0)
 
   /** One levelling trio as `as`: the anchor and the best classes below the cap; at the cap after it. */
@@ -625,6 +640,7 @@ export function makePlan(input: PlanInput): PlanStage[] {
       const trio = [...fixed, ...pick]
       const waited = pick.map((c) => since[c] ?? -1)
       return [
+        -pick.filter(isMain).length,
         Math.max(-1, ...waited),
         waited.reduce((n, w) => n + w, 0),
         -pick.filter(needs).length,
@@ -682,8 +698,13 @@ export function makePlan(input: PlanInput): PlanStage[] {
 
   const unfinished = () => order.classes.some(needs) || order.races.some((r) => tr(r) < REINC_RANKS)
   const stages: PlanStage[] = []
-  // Levelling under way now (the race played is below the cap): finished first.
-  let runs: LevelRun[] = race && raceAtCap[race] === false ? [levelRun(race)] : []
+  /** Levelling trios until no main class is below the cap (two at most: a trio holds at least one). */
+  const levelMains = (into: LevelRun[]) => {
+    for (let n = 0; mainWaiting() && n < MAX_MAINS; n++) into.push(levelRun(race))
+    return into
+  }
+  // Levelling under way now (the race played is below the cap, or a main class is): finished first.
+  let runs: LevelRun[] = levelMains(race && raceAtCap[race] === false ? [levelRun(race)] : [])
   while (stages.length < MAX_REINCS && unfinished()) {
     let reinc = nextReinc()
     for (let n = 0; !reinc && n < CLASS_ORDER.length; n++) {
@@ -698,7 +719,7 @@ export function makePlan(input: PlanInput): PlanStage[] {
     raceAtCap[reinc.race] = false
     race = lastRace = reinc.race
     stages.push({ runs, reinc })
-    runs = [levelRun(race)]
+    runs = levelMains([levelRun(race)])
   }
   // Then every class back to the cap: the plan ends with all of them at 50, the anchor in each trio still.
   for (let n = 0; CLASS_ORDER.some((c) => !atCap[c]) && n < CLASS_ORDER.length; n++) runs.push(levelRun(race))
@@ -748,6 +769,8 @@ export interface ReincState {
   race: { name: string; capped: boolean }
   /** The class every levelling trio keeps; '' for none. */
   anchor: ClassId | ''
+  /** The player's main classes, levelled first. */
+  mains: ClassId[]
   /** Reincarnations made, newest first. */
   history: ReincDone[]
   /** Tokens of Reincarnation in the inventory export; null without one. */
