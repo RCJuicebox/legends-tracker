@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useActions, useSettled } from '../state'
+import { act } from '../toast'
 import { useInvoke } from '../hooks'
 import { useCharacterChoice } from '../character'
 import { who } from '../../../core/format'
@@ -40,11 +41,65 @@ export function UiSkins() {
               </span>
             </div>
             {rebuild.result?.skin === b.skin && <SkinBuildOutcome build={rebuild} character={character} />}
+            {b.loadoutNames && <LoadoutNames build={b} rebuild={rebuild} />}
             {b.onGameStart && <GameStart build={b} />}
           </div>
         ))}
       </div>
     </>
+  )
+}
+
+/**
+ * The names a skin draws over the Loadouts tab's rows (src/core/skinBuild.ts): the game keeps none, so the
+ * skin labels each row by its number. Saving keeps them in the skin's folder and runs the rebuild.
+ */
+function LoadoutNames({ build, rebuild }: { build: SkinBuild; rebuild: ReturnType<typeof useSkinBuild> }) {
+  const spec = build.loadoutNames!
+  const saved = useInvoke('skins:loadoutNames', [build.skin])
+  const [edits, setEdits] = useState<Record<string, string> | null>(null)
+  const [saving, setSaving] = useState(false)
+  if (!saved.data) return saved.error ? <ErrorText>Could not read the loadout names: {saved.error}</ErrorText> : null
+  const names = edits ?? saved.data
+  const rows = Array.from({ length: spec.rows }, (_, i) => String(i + 1))
+  const changed = edits !== null && rows.some((r) => (edits[r] ?? '').trim() !== (saved.data![r] ?? ''))
+  const save = async () => {
+    setSaving(true)
+    // act() says what went wrong itself; names that were not saved are not rebuilt.
+    const kept = await act('skins:saveLoadoutNames', build.skin, names)
+    if (kept) {
+      setEdits(null)
+      saved.reload()
+      await rebuild.run(build.skin)
+    }
+    setSaving(false)
+  }
+  return (
+    <div className="stack gap-8">
+      <h3>Loadout names</h3>
+      <span className="faint small">
+        The game keeps no name for a loadout, so the skin writes these beside the rows of the Inventory window&apos;s Loadouts tab, by row number: a loadout deleted or added in the
+        middle moves the others&apos; rows.
+      </span>
+      <div className="stack gap-4">
+        {rows.map((r) => (
+          <label key={r} className="row">
+            <span className="mono faint" style={{ width: '1.5em' }}>
+              {r}
+            </span>
+            <input className="grow" maxLength={spec.maxLength} value={names[r] ?? ''} placeholder="No name" onChange={(e) => setEdits({ ...names, [r]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <div className="row">
+        <button className="btn primary" disabled={!changed || saving || !!rebuild.busy} onClick={() => void save()}>
+          {saving || rebuild.busy === build.skin ? 'Rebuilding…' : 'Save and rebuild'}
+        </button>
+        <button className="btn ghost" disabled={!changed || saving} onClick={() => setEdits(null)}>
+          Undo changes
+        </button>
+      </div>
+    </div>
   )
 }
 

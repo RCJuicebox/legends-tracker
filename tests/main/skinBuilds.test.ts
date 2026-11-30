@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { listSkinBuilds, listSkins, readBagLayout, readSkinGroupHealth, runGameStart, runSkinBuild, saveBagLayout } from '../../src/main/skinBuilds'
-import { BAG_LAYOUT_FILE, SKIN_BUILD_FILE, startKey } from '../../src/core/skinBuild'
+import {
+  listSkinBuilds,
+  listSkins,
+  readBagLayout,
+  readLoadoutNames,
+  readSkinGroupHealth,
+  runGameStart,
+  runSkinBuild,
+  saveBagLayout,
+  saveLoadoutNames
+} from '../../src/main/skinBuilds'
+import { BAG_LAYOUT_FILE, LOADOUT_NAMES_FILE, SKIN_BUILD_FILE, startKey } from '../../src/core/skinBuild'
 import { tempDir } from '../tempDir'
 
 // Skins in the game's uifiles folder that ask for a rebuild button, and running one: the command
@@ -94,6 +104,24 @@ describe('bag layout files', () => {
     expect((await readBagLayout(dir, 'Mine', ''))?.error).toBe('No character chosen.')
     expect(await readBagLayout(dir, 'Plain', '')).toBeNull()
     await expect(saveBagLayout(dir, 'Plain', {})).rejects.toThrow(/does not keep a bag layout/)
+  })
+})
+
+describe('loadout names files', () => {
+  const loadoutNames = { rows: 6, maxLength: 28 }
+
+  it("keeps the names in the skin's folder and reads them back", async () => {
+    const dir = gameFolder({ Mine: { command: [node], loadoutNames } })
+    expect(await readLoadoutNames(dir, 'Mine')).toEqual({})
+    expect(await saveLoadoutNames(dir, 'Mine', { '1': 'Slayer / pet AFK', '2': '', '9': 'gone' })).toEqual({ '1': 'Slayer / pet AFK' })
+    expect(JSON.parse(readFileSync(join(dir, 'uifiles', 'Mine', LOADOUT_NAMES_FILE), 'utf8'))).toEqual({ version: 1, names: { '1': 'Slayer / pet AFK' } })
+    expect(await readLoadoutNames(dir, 'Mine')).toEqual({ '1': 'Slayer / pet AFK' })
+  })
+
+  it('keeps nothing for a skin that draws no names', async () => {
+    const dir = gameFolder({ Plain: { command: [node] } })
+    expect(await readLoadoutNames(dir, 'Plain')).toEqual({})
+    await expect(saveLoadoutNames(dir, 'Plain', { '1': 'x' })).rejects.toThrow(/does not draw loadout names/)
   })
 })
 

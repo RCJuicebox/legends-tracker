@@ -591,6 +591,10 @@ export interface Invokes {
   'skins:layout': (skin: string, character: string) => BagLayoutView | null
   /** Keeps a skin's bag layout (cells per line, by the export's bag slot names); returns what was kept. */
   'skins:saveLayout': (skin: string, columns: Record<string, number>) => Record<string, number>
+  /** The names a skin draws over the Loadouts tab's rows, by row ('1', '2', …), for Settings › UI. */
+  'skins:loadoutNames': (skin: string) => Record<string, string>
+  /** Keeps those names in the skin's folder (held to its rows and length); returns what was kept. */
+  'skins:saveLoadoutNames': (skin: string, names: Record<string, string>) => Record<string, string>
   'dialog:folder': () => string | null
 
   'sources:list': () => SourceView[]
@@ -838,6 +842,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'skins:build': true,
   'skins:layout': true,
   'skins:saveLayout': true,
+  'skins:loadoutNames': true,
+  'skins:saveLoadoutNames': true,
   'dialog:folder': true,
   'sources:list': true,
   'sources:refresh': true,

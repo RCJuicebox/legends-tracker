@@ -35,6 +35,8 @@ export interface SkinBuild {
   bagLayout?: BagLayoutSpec
   /** A command to run each time the game starts, once the player switches it on. */
   onGameStart?: SkinCommand
+  /** The skin labels the rows of the Loadouts tab with names the player gives (Settings › UI). */
+  loadoutNames?: LoadoutNamesSpec
   /** How that command last went, this session (added by the app, not read from the file). */
   lastStart?: SkinStartRun
 }
@@ -165,6 +167,49 @@ export function readBagSlots(exportText: string, spec: BagLayoutSpec): BagSlot[]
   )
 }
 
+// A skin can label the rows of the Inventory window's Loadouts tab: the game keeps no name for a loadout,
+// so the skin draws a name over each row, by row number, from LOADOUT_NAMES_FILE in its folder, which
+// Settings › UI writes before it runs the rebuild:
+//
+//   "loadoutNames": { "rows": 6, "maxLength": 28 }        in the skin's file
+//   { "version": 1, "names": { "1": "Slayer / pet AFK" } }  in LOADOUT_NAMES_FILE
+
+/** The file in a skin's folder that keeps the Loadouts tab's names. */
+export const LOADOUT_NAMES_FILE = 'loadout-names.json'
+
+/** What a skin's file says about the names it draws on the Loadouts tab. */
+export interface LoadoutNamesSpec {
+  /** Rows it labels, from 1. */
+  rows: number
+  /** Characters a name may have. */
+  maxLength: number
+}
+
+function parseLoadoutNamesSpec(v: unknown): LoadoutNamesSpec | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const { rows, maxLength } = v as Record<string, unknown>
+  if (!wholeIn(rows, 1, 20)) return undefined
+  return { rows, maxLength: wholeIn(maxLength, 1, 80) ? maxLength : 28 }
+}
+
+/** Saved names held to what the skin draws: rows it has, plain text (no control characters), cut to its length; blank ones left out. */
+export function sanitizeLoadoutNames(v: unknown, spec: LoadoutNamesSpec): Record<string, string> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  const out: Record<string, string> = {}
+  for (const [k, name] of Object.entries(v as Record<string, unknown>)) {
+    const row = /^[1-9]\d?$/.test(k) ? Number(k) : 0
+    if (row < 1 || row > spec.rows || typeof name !== 'string') continue
+    const text = [...name]
+      .filter((c) => c.charCodeAt(0) >= 32)
+      .join('')
+      .trim()
+      .slice(0, spec.maxLength)
+      .trim()
+    if (text) out[String(row)] = text
+  }
+  return out
+}
+
 /** What a rebuild printed, and whether it finished well. */
 export interface SkinBuildResult {
   skin: string
@@ -195,12 +240,26 @@ export function parseSkinBuild(skin: string, text: string): SkinBuild | null {
     return null
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
-  const { label, command, bagLayout, onGameStart } = data as { label?: unknown; command?: unknown; bagLayout?: unknown; onGameStart?: unknown }
+  const { label, command, bagLayout, onGameStart, loadoutNames } = data as {
+    label?: unknown
+    command?: unknown
+    bagLayout?: unknown
+    onGameStart?: unknown
+    loadoutNames?: unknown
+  }
   if (!isCommand(command)) return null
   const named = typeof label === 'string' ? label.trim().slice(0, 60) : ''
   const layout = parseBagLayoutSpec(bagLayout)
   const start = parseStartCommand(skin, onGameStart)
-  return { skin, label: named || `Rebuild ${skin}`, command, ...(layout ? { bagLayout: layout } : {}), ...(start ? { onGameStart: start } : {}) }
+  const names = parseLoadoutNamesSpec(loadoutNames)
+  return {
+    skin,
+    label: named || `Rebuild ${skin}`,
+    command,
+    ...(layout ? { bagLayout: layout } : {}),
+    ...(start ? { onGameStart: start } : {}),
+    ...(names ? { loadoutNames: names } : {})
+  }
 }
 
 /** A program named by its full path (an .exe) and its arguments, each a short string with no control characters. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bagCells, bagGrid, bagKindOf, isSkinName, parseSkinBuild, readBagSlots, sanitizeColumns, startKey, tailOutput } from '../../src/core/skinBuild'
+import { bagCells, bagGrid, bagKindOf, isSkinName, parseSkinBuild, readBagSlots, sanitizeColumns, sanitizeLoadoutNames, startKey, tailOutput } from '../../src/core/skinBuild'
 
 // A UI skin asks for a rebuild button with a file in its folder; only a well-formed one, naming a
 // program by its full path, gets a button.
@@ -126,5 +126,24 @@ describe('bag layout', () => {
       { location: 'Bank1', kind: 'Bank', name: 'Light Burlap Sack', slots: 8 },
       { location: 'SharedBank1', kind: 'SharedBank', name: '', slots: 0 }
     ])
+  })
+})
+
+describe('loadout names', () => {
+  it("reads which rows a skin labels, and leaves it out when the file's numbers are not whole", () => {
+    expect(parseSkinBuild('S', file({ command: [PY], loadoutNames: { rows: 6, maxLength: 28 } }))?.loadoutNames).toEqual({ rows: 6, maxLength: 28 })
+    expect(parseSkinBuild('S', file({ command: [PY], loadoutNames: { rows: 6 } }))?.loadoutNames).toEqual({ rows: 6, maxLength: 28 })
+    expect(parseSkinBuild('S', file({ command: [PY], loadoutNames: { rows: 0 } }))?.loadoutNames).toBeUndefined()
+    expect(parseSkinBuild('S', file({ command: [PY] }))?.loadoutNames).toBeUndefined()
+  })
+
+  it('keeps names for rows the skin has, as plain text cut to its length, and drops blank ones', () => {
+    const spec = { rows: 3, maxLength: 8 }
+    expect(sanitizeLoadoutNames({ '1': '  Slayer ', '2': '   ', '3': 'Reincarnation', '4': 'Too far', '01': 'x', a: 'x', '0': 'x' }, spec)).toEqual({
+      '1': 'Slayer',
+      '3': 'Reincarn'
+    })
+    expect(sanitizeLoadoutNames({ '1': 'Main\ngroup', '2': 7 }, spec)).toEqual({ '1': 'Maingrou' })
+    expect(sanitizeLoadoutNames(['x'], spec)).toEqual({})
   })
 })

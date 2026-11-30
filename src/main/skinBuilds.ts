@@ -6,12 +6,14 @@ import { isCharacterKey } from '../core/validate'
 import { parseJson } from '../core/json'
 import {
   BAG_LAYOUT_FILE,
+  LOADOUT_NAMES_FILE,
   SKIN_BUILD_FILE,
   isSkinName,
   parseSkinBuild,
   parseSkinGroupHealth,
   readBagSlots,
   sanitizeColumns,
+  sanitizeLoadoutNames,
   startKey,
   tailOutput,
   type BagLayoutView,
@@ -208,5 +210,28 @@ export async function saveBagLayout(gameDir: string, skin: string, columns: unkn
   if (!build) throw new Error(`The ${String(skin)} skin does not keep a bag layout.`)
   const kept = sanitizeColumns(columns, build.bagLayout)
   await writeFileAtomic(join(gameDir, 'uifiles', build.skin, BAG_LAYOUT_FILE), JSON.stringify({ version: 1, columns: kept }, null, 2))
+  return kept
+}
+
+/** A skin that draws loadout names, as its own file says now; null for any other. */
+async function namesSkin(gameDir: string, skin: unknown): Promise<(SkinBuild & Required<Pick<SkinBuild, 'loadoutNames'>>) | null> {
+  const build = isSkinName(skin) && gameDir ? await readSkinBuild(join(gameDir, 'uifiles'), skin) : null
+  return build?.loadoutNames ? { ...build, loadoutNames: build.loadoutNames } : null
+}
+
+/** The Loadouts tab's names kept in a skin's folder, by row ('1', '2', …); empty for none or a skin that draws none. */
+export async function readLoadoutNames(gameDir: string, skin: string): Promise<Record<string, string>> {
+  const build = await namesSkin(gameDir, skin)
+  if (!build) return {}
+  const saved = await readSkinJson(join(gameDir, 'uifiles', build.skin, LOADOUT_NAMES_FILE))
+  return saved && typeof saved === 'object' ? sanitizeLoadoutNames((saved as { names?: unknown }).names, build.loadoutNames) : {}
+}
+
+/** Keeps the Loadouts tab's names in a skin's folder, held to what the skin draws; returns what was kept. */
+export async function saveLoadoutNames(gameDir: string, skin: string, names: unknown): Promise<Record<string, string>> {
+  const build = await namesSkin(gameDir, skin)
+  if (!build) throw new Error(`The ${String(skin)} skin does not draw loadout names.`)
+  const kept = sanitizeLoadoutNames(names, build.loadoutNames)
+  await writeFileAtomic(join(gameDir, 'uifiles', build.skin, LOADOUT_NAMES_FILE), JSON.stringify({ version: 1, names: kept }, null, 2))
   return kept
 }
