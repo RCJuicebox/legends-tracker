@@ -2,9 +2,11 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.29.0 (2026-11-30)
 
 - **Loadout names, on the Inventory window's Loadouts tab.** The game keeps no name for a loadout, so you could not tell at a glance what each one is for. **Settings › UI › Loadout names** has a box for each row: type what each loadout is for ("Pet Kills", "Main"), press Save, and type the `/loadskin` line it shows in game once. The Loadouts tab then has a **Use** column with your names. They go into a copy of your skin (`default_LT` for the stock one), so your own skin folder is never changed; the copy is made again when the game starts after a patch. The race and class columns are widened so the longest combination ("Shadow-Knight, Necromancer") never runs into the names, and the stock skins' Inventory window is made a little wider to fit them. Names follow row numbers, not loadouts: delete or add a loadout in the middle and the names below it need moving. Every character on that skin sees the same names.
+
+- **Reincarnation: main classes and stances come first when levelling.** Setup › Levelling takes up to three main classes, and a levelling trio now takes your mains below the cap before the classes that have waited longest; while a main is still at level 1, another levelling trio comes before the next reincarnation. Each levelling trio also gets one class with a stance (evasive or defensive) ahead of a class that waited longer, as long as it adds no XP penalty, and the second such class levels in the next trio, so fewer trios level with no stance at all.
 
 - **Motes › Crawl XP: the AA each run brought.** The log never says how much AA a kill gave, only when a whole point fills, so with **Read the AA bar** switched on (on the Runs card) the app reads the Player window's AA bar off the screen while the game is in front, and each run gets an AA column and AA an hour: how far the bar moved over it, a point for each time it went round. A run the bar was not seen for all of (a window over it, the game or app closed) is marked ≈. It needs the JBUI skin's Player window, the same one the own-mana cue reads.
 
