@@ -8,7 +8,8 @@ import { setupHandlers } from './setup'
 import { sources } from '../sources/registry'
 import { jobs } from '../sources/jobs'
 import { checkGameFolder, findInstall, isGameFolder, resolveGameFolder } from '../game'
-import { approvedCommands, listSkinBuilds, listSkins, readBagLayout, readLoadoutNames, runSkinBuild, saveBagLayout, saveLoadoutNames } from '../skinBuilds'
+import { approvedCommands, listSkinBuilds, listSkins, readBagLayout, runSkinBuild, saveBagLayout } from '../skinBuilds'
+import { loadoutNamesStore, loadoutNamesView, saveLoadoutNamesTo } from '../loadoutNames'
 import { liveModelsStatus } from '../liveModels'
 import { join } from 'node:path'
 import { assertCharacterKey, isCharacterKey, meterOptions, sanitizeCharacter, sanitizeSettings, textArg } from '../../core/validate'
@@ -124,8 +125,9 @@ export function registerAppIpc(ctx: AppContext): void {
   handle('skins:build', (skin, character, approve) => runSkinBuild(ctx.installDir(), skin, character, approved, approve === true))
   handle('skins:layout', (skin, character) => readBagLayout(ctx.installDir(), skin, isCharacterKey(character) ? ctx.inventoryFiles.exportPath(character) : ''))
   handle('skins:saveLayout', (skin, columns) => saveBagLayout(ctx.installDir(), skin, columns))
-  handle('skins:loadoutNames', (skin) => readLoadoutNames(ctx.installDir(), skin))
-  handle('skins:saveLoadoutNames', (skin, names) => saveLoadoutNames(ctx.installDir(), skin, names))
+  const loadoutNames = loadoutNamesStore(join(app.getPath('userData'), 'loadout-names.json'))
+  handle('skins:loadoutNames', () => loadoutNamesView(ctx.installDir(), ctx.characterKey(), loadoutNames))
+  handle('skins:saveLoadoutNames', (skin, names) => saveLoadoutNamesTo(ctx.installDir(), skin, names, loadoutNames))
   handle('game:find', async () => {
     const dir = await findInstall()
     if (dir) ctx.saveSettings({ ...store.settings.get(), installDir: dir })

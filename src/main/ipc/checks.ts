@@ -212,7 +212,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'skins:build': args(str, str, opt(bool)),
   'skins:layout': args(str, str),
   'skins:saveLayout': args(str, obj),
-  'skins:loadoutNames': args(str),
+  'skins:loadoutNames': none,
   'skins:saveLoadoutNames': args(str, obj),
   'dialog:folder': none,
   'sources:list': none,

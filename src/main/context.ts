@@ -16,6 +16,7 @@ import kokoroWorkerPath from './kokoroWorker?modulePath'
 import { VoiceRouter } from './voiceRouter'
 import { IconSource, characterSkin } from './icons'
 import { runGameStart } from './skinBuilds'
+import { refreshNamesSkins } from './loadoutNames'
 import { setLiveModels } from './liveModels'
 import { OverlayManager } from './overlays'
 import { GameWatcher } from './gameWatcher'
@@ -318,6 +319,8 @@ export function createContext(): AppContext {
       void runGameStart(dir, ctx.characterKey(), store.settings.get().skinStartCommands).then(() => {
         if (store.settings.get().liveModels) void setLiveModels(dir, true)
       })
+      // Loadout names' skin copies, made again if a game patch changed what they were made from.
+      void refreshNamesSkins(dir)
     }
     ctx.refreshOverlayVisibility()
     ctx.overlays.setGameInFront(state.foregroundName === 'eqgame')

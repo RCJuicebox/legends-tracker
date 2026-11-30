@@ -5,11 +5,12 @@ import { useInvoke } from '../hooks'
 import { useCharacterChoice } from '../character'
 import { who } from '../../../core/format'
 import { startKey, type SkinBuild } from '../../../core/skinBuild'
-import { Ago, ErrorText, Switch } from '../components/ui'
+import { NAMES_SKIN_SUFFIX, type LoadoutNamesSaved } from '../../../core/loadoutNames'
+import { Ago, ErrorText, GameCommand, Switch } from '../components/ui'
 import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
 
 /**
- * Settings › UI: Live's player models, for anyone (src/core/liveModels.ts), then what the UI skins in the game folder offer through a legends-tracker.json in their folder
+ * Settings › UI: Live's player models and loadout names, for anyone (src/core/liveModels.ts, src/core/loadoutNames.ts), then what the UI skins in the game folder offer through a legends-tracker.json in their folder
  * (src/core/skinBuild.ts): a rebuild, run after a game patch or a bag swap, and a command to run each time
  * the game starts, which runs only once switched on here, with the whole command in view.
  */
@@ -21,12 +22,14 @@ export function UiSkins() {
     <>
       <div className="page-head">
         <p>
-          How the game looks: Live&apos;s player models, and your UI skins (rebuilding them, and what runs each time the game starts). A skin offers its part in a
-          legends-tracker.json in its folder; one without the file shows nothing here.
+          How the game looks: Live&apos;s player models, names for your loadouts on the Inventory window&apos;s Loadouts tab (any skin), and your UI skins&apos; own options
+          (rebuilding them, and what runs each time the game starts). A skin offers its own options in a legends-tracker.json in its folder; one without the file gets no card of
+          its own below.
         </p>
       </div>
       <div className="stack">
         <LiveModels />
+        <LoadoutNames rebuild={rebuild} />
         {builds.error && <ErrorText>Could not look at the skins: {builds.error}</ErrorText>}
         {builds.data && !builds.data.length && <div className="card muted">No UI skin in the game folder offers anything here.</div>}
         {builds.data?.map((b) => (
@@ -41,7 +44,6 @@ export function UiSkins() {
               </span>
             </div>
             {rebuild.result?.skin === b.skin && <SkinBuildOutcome build={rebuild} character={character} />}
-            {b.loadoutNames && <LoadoutNames build={b} rebuild={rebuild} />}
             {b.onGameStart && <GameStart build={b} />}
           </div>
         ))}
@@ -51,54 +53,103 @@ export function UiSkins() {
 }
 
 /**
- * The names a skin draws over the Loadouts tab's rows (src/core/skinBuild.ts): the game keeps none, so the
- * skin labels each row by its number. Saving keeps them in the skin's folder and runs the rebuild.
+ * Loadout names (src/core/loadoutNames.ts): the game keeps no name for a loadout, so Legends Tracker writes them
+ * beside the rows of the Inventory window's Loadouts tab, into a copy of the chosen skin (`<skin>_LT`), or into
+ * a skin that draws them itself, which is then rebuilt.
  */
-function LoadoutNames({ build, rebuild }: { build: SkinBuild; rebuild: ReturnType<typeof useSkinBuild> }) {
-  const spec = build.loadoutNames!
-  const saved = useInvoke('skins:loadoutNames', [build.skin])
+function LoadoutNames({ rebuild }: { rebuild: ReturnType<typeof useSkinBuild> }) {
+  const view = useInvoke('skins:loadoutNames')
   const [edits, setEdits] = useState<Record<string, string> | null>(null)
+  const [skinChoice, setSkinChoice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  if (!saved.data) return saved.error ? <ErrorText>Could not read the loadout names: {saved.error}</ErrorText> : null
-  const names = edits ?? saved.data
-  const rows = Array.from({ length: spec.rows }, (_, i) => String(i + 1))
-  const changed = edits !== null && rows.some((r) => (edits[r] ?? '').trim() !== (saved.data![r] ?? ''))
+  const [saved, setSaved] = useState<LoadoutNamesSaved | null>(null)
+  const v = view.data
+  if (!v) return view.error ? <ErrorText>Could not read the loadout names: {view.error}</ErrorText> : null
+  const names = edits ?? v.names
+  const skin = skinChoice ?? v.skin
+  const chosen = v.skins.find((s) => s.skin === skin)
+  /** The skin to /loadskin: the chosen one when it draws the names, else its copy. */
+  const target = chosen?.draws ? skin : `${skin}${NAMES_SKIN_SUFFIX}`
+  const rows = Array.from({ length: v.rows }, (_, i) => String(i + 1))
+  const changed = (edits !== null && rows.some((r) => (edits[r] ?? '').trim() !== (v.names[r] ?? ''))) || skin !== v.skin
   const save = async () => {
     setSaving(true)
-    // act() says what went wrong itself; names that were not saved are not rebuilt.
-    const kept = await act('skins:saveLoadoutNames', build.skin, names)
-    if (kept) {
+    setSaved(null)
+    // act() says what went wrong itself; names that were not written are not rebuilt.
+    const r = await act('skins:saveLoadoutNames', skin, names)
+    if (r) {
       setEdits(null)
-      saved.reload()
-      await rebuild.run(build.skin)
+      setSkinChoice(null)
+      view.reload()
+      setSaved(r)
+      if (r.draws) await rebuild.run(r.skin)
     }
     setSaving(false)
   }
+  const busy = saving || (!!chosen?.draws && rebuild.busy === skin)
   return (
-    <div className="stack gap-8">
-      <h3>Loadout names</h3>
+    <div className="card stack gap-8">
+      <h2>Loadout names</h2>
       <span className="faint small">
-        The game keeps no name for a loadout, so the skin writes these beside the rows of the Inventory window&apos;s Loadouts tab, by row number: a loadout deleted or added in the
-        middle moves the others&apos; rows.
+        The game keeps no name for a loadout, so Legends Tracker writes these beside the rows of the Inventory window&apos;s Loadouts tab, by row number: a loadout deleted or added
+        in the middle moves the others&apos; rows. Every character playing that skin sees the same names.
       </span>
-      <div className="stack gap-4">
-        {rows.map((r) => (
-          <label key={r} className="row">
-            <span className="mono faint" style={{ width: '1.5em' }}>
-              {r}
+      <ol className="steps">
+        <li>Pick the skin you play with (it starts on your character&apos;s).</li>
+        <li>Open the Inventory window&apos;s Loadouts tab in game and type a name beside each row number here, in the same order. Leave a row empty for no name.</li>
+        <li>Press {chosen?.draws ? 'Save and rebuild' : 'Save'}.</li>
+        <li>
+          In game, type {chosen ? <GameCommand cmd={`/loadskin ${target} 1`} /> : 'the /loadskin line'} once (or copy it with its button and paste it into the chat box)
+          {chosen && !chosen.draws ? `: it switches you to ${target}, your skin with the names` : ''}. After that the names show each time you log in.
+        </li>
+      </ol>
+      <span className="faint small">To change a name later: edit it here, save, and type the /loadskin line again.</span>
+      {!v.skins.length ? (
+        <span className="muted">No UI skins in the game folder.</span>
+      ) : (
+        <>
+          <label className="row">
+            Skin
+            <select value={skin} onChange={(e) => setSkinChoice(e.target.value)}>
+              {v.skins.map((s) => (
+                <option key={s.skin} value={s.skin}>
+                  {s.skin}
+                </option>
+              ))}
+            </select>
+            <span className="faint small">
+              {chosen?.draws
+                ? 'This skin draws the names itself: saving rebuilds it.'
+                : `Saving makes ${skin}${NAMES_SKIN_SUFFIX}: a copy of ${skin} with the names (and the Inventory window widened if it is too narrow), made again when the game starts after a patch. Your ${skin} folder is not changed.`}
             </span>
-            <input className="grow" maxLength={spec.maxLength} value={names[r] ?? ''} placeholder="No name" onChange={(e) => setEdits({ ...names, [r]: e.target.value })} />
           </label>
-        ))}
-      </div>
-      <div className="row">
-        <button className="btn primary" disabled={!changed || saving || !!rebuild.busy} onClick={() => void save()}>
-          {saving || rebuild.busy === build.skin ? 'Rebuilding…' : 'Save and rebuild'}
-        </button>
-        <button className="btn ghost" disabled={!changed || saving} onClick={() => setEdits(null)}>
-          Undo changes
-        </button>
-      </div>
+          <div className="stack gap-4">
+            {rows.map((r) => (
+              <label key={r} className="row">
+                <span className="mono faint" style={{ width: '1.5em' }}>
+                  {r}
+                </span>
+                <input className="grow" maxLength={v.max} value={names[r] ?? ''} placeholder="No name" onChange={(e) => setEdits({ ...names, [r]: e.target.value })} />
+              </label>
+            ))}
+          </div>
+          <div className="row">
+            <button className="btn primary" disabled={!changed || busy} onClick={() => void save()}>
+              {busy ? 'Saving…' : chosen?.draws ? 'Save and rebuild' : 'Save'}
+            </button>
+            <button className="btn ghost" disabled={!changed || busy} onClick={() => (setEdits(null), setSkinChoice(null))}>
+              Undo changes
+            </button>
+          </div>
+          {saved?.draws && rebuild.result?.skin === saved.skin && <SkinBuildOutcome build={rebuild} character="" />}
+          {saved && !saved.draws && (
+            <span>
+              Made {saved.target}
+              {saved.widened ? `, its Inventory window ${saved.widened} pixels wider` : ''}. In game: <GameCommand cmd={`/loadskin ${saved.target} 1`} />
+            </span>
+          )}
+        </>
+      )}
     </div>
   )
 }

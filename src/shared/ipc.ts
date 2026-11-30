@@ -31,6 +31,7 @@ import type { PetGearReading, PetProfile, PetSpellOption } from '../core/pets'
 import type { RespawnTimerSpec, RespawnView, SpawnLink } from '../core/respawns'
 import type { MyClass, SpellCastRow } from '../core/spellMotes'
 import type { BagLayoutView, SkinBuild, SkinBuildResult } from '../core/skinBuild'
+import type { LoadoutNamesSaved, LoadoutNamesView } from '../core/loadoutNames'
 import type { LiveModelsStatus } from '../core/liveModels'
 import type { Calibration } from '../core/groupHealth'
 import type { Offer, Purchase, Recipe } from '../core/tradeskills'
@@ -591,10 +592,10 @@ export interface Invokes {
   'skins:layout': (skin: string, character: string) => BagLayoutView | null
   /** Keeps a skin's bag layout (cells per line, by the export's bag slot names); returns what was kept. */
   'skins:saveLayout': (skin: string, columns: Record<string, number>) => Record<string, number>
-  /** The names a skin draws over the Loadouts tab's rows, by row ('1', '2', …), for Settings › UI. */
-  'skins:loadoutNames': (skin: string) => Record<string, string>
-  /** Keeps those names in the skin's folder (held to its rows and length); returns what was kept. */
-  'skins:saveLoadoutNames': (skin: string, names: Record<string, string>) => Record<string, string>
+  /** Settings › UI's Loadout names: the names kept, the skin they go to and the skins there are (src/core/loadoutNames.ts). */
+  'skins:loadoutNames': () => LoadoutNamesView
+  /** Keeps the names and writes them to a skin: a copy of it, or its own folder when it draws them (its rebuild still to run). */
+  'skins:saveLoadoutNames': (skin: string, names: Record<string, string>) => LoadoutNamesSaved
   'dialog:folder': () => string | null
 
   'sources:list': () => SourceView[]
