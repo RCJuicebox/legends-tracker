@@ -600,7 +600,9 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * Magician as Kerran, level Necromancer and Paladin). Between classes that have waited as long, the
  * pair that: has the most classes still below rank 3, carries the least XP penalty (10% for each
  * reincarnation of the most-reincarnated of the trio and race), has evasive stance (else defensive),
- * has been reincarnated least, and comes highest in the player's order.
+ * has one class with a stance, not two (the second adds nothing and leaves the next trio without one:
+ * the player, 2026-11-30, Monk + Enchanter now, Bard for the next trio, rather than Monk + Bard), has
+ * been reincarnated least, and comes highest in the player's order.
  *
  * The player's main classes come before all of that (the player, 2026-11-30: a main class can't wait at
  * level 1 for a reincarnation or two): a levelling trio takes every main below the cap it has room for,
@@ -647,6 +649,8 @@ export function makePlan(input: PlanInput): PlanStage[] {
         penalty(trio),
         Math.max(0, ...pick.map(tc)),
         -stanceOf(trio),
+        // A second class with a stance adds nothing to the trio, and the trio after may lack one (the player, 2026-11-30).
+        Math.max(0, trio.filter((c) => hasStance(c, 'evasive') || hasStance(c, 'defensive')).length - 1),
         pick.reduce((n, c) => n + tc(c), 0),
         pick.reduce((n, c) => n + pos(c), 0)
       ]

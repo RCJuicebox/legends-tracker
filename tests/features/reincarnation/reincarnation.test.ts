@@ -267,7 +267,8 @@ describe('the plan', () => {
 
     // All three mains reincarnated together: a second trio levels the third before the next reincarnation.
     const all = makePlan(input({ times: {}, capped: { mnk: false, shd: false, shm: false }, race: 'Ogre', raceCapped: false, mains: ['mnk', 'shd', 'shm'] }))
-    expect(all[0].runs.map((r) => [...r.levels].sort().join('/'))).toEqual(['mnk/shd', 'shm'])
+    // Monk and Shaman first (Shadow Knight's stance would double Monk's), then Shadow Knight.
+    expect(all[0].runs.map((r) => [...r.levels].sort().join('/'))).toEqual(['mnk/shm', 'shd'])
     // After every reincarnation, no main class is below the cap when the next comes.
     for (const st of all.slice(1)) {
       if (!st.reinc) continue
@@ -275,6 +276,13 @@ describe('the plan', () => {
       const levelled = st.runs.flatMap((r) => r.levels)
       for (const c of reincarnatedBefore) expect(levelled).toContain(c)
     }
+  })
+
+  it('spends one class with a stance on a trio, keeping the other for the next (the player, 2026-11-30)', () => {
+    // Monk (a main, evasive) levels now; Bard (evasive) and Enchanter (none) waited as long: Enchanter goes with Monk, Bard waits.
+    const times = { 'class:wiz': 3, 'class:mnk': 3, 'class:brd': 2, 'class:enc': 2 }
+    const stages = makePlan(input({ times, capped: { mnk: false, brd: false, enc: false }, race: 'Gnome', raceCapped: false, mains: ['mnk', 'shd', 'shm'] }))
+    expect(stages[0].runs[0].classes).toEqual(['wiz', 'mnk', 'enc'])
   })
 
   it('levels again first when too few classes are at the cap', () => {
@@ -289,7 +297,8 @@ describe('the plan', () => {
   it('picks the levelling pair with a stance: evasive, else defensive', () => {
     const atCap = input({ times: {}, capped: {}, race: 'Human', raceCapped: true })
     const evasive = makePlan({ ...atCap, priority: want(['class:war', 3], ['class:clr', 3], ['class:mnk', 3]) })
-    expect(evasive[1].runs[0].classes).toEqual(['wiz', 'war', 'mnk'])
+    // Monk's evasive, and Cleric rather than Warrior: Warrior's defensive adds nothing to it, so it waits for the next trio.
+    expect(evasive[1].runs[0].classes).toEqual(['wiz', 'clr', 'mnk'])
     const defensive = makePlan({ ...atCap, priority: want(['class:clr', 3], ['class:dru', 3], ['class:war', 3]) })
     expect(defensive[1].runs[0].classes).toEqual(['wiz', 'clr', 'war'])
   })
