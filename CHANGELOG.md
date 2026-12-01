@@ -2,7 +2,9 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.30.0 (2026-12-01)
+
+- **Spell timers, buffs and the meter work again after the 2026-12-01 game patch.** The patch added a column to the game's spell file, and the app refused to read a layout it did not know, so nothing that needs spell data worked once the patch came down. The new layout is read now.
 
 - **Damage Meter › Best DPS: your all-time high DPS for each class trio.** The Damage Meter page has a second tab. Each trio shows one figure: the average of its ten best fights of 20 seconds or longer, with the best single fight beside it. Open a trio for its ten best fights, and remove one that is not a fair fight. **Count your pets** puts your pets' damage in or leaves it out.
 
