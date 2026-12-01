@@ -1,5 +1,6 @@
 import { zoneEntered, type LogLine } from './logLine'
 import { localDay } from './dates'
+import { zoneKey } from './zones'
 
 export { localDay }
 
@@ -106,7 +107,10 @@ export interface MoteLoot {
 const RE_LOOT = /^(?:--)?You (?:have )?looted (a|an|\d+) (Mote|Fragment)s? of (?:(\w+) )?Potential from (.+?)(?: and stored it in your currency|\.--|\.)?$/
 // "You have entered The Plane of Fear 4 (Refined)." / "… Nagafen's Lair - Solo 4 (Refined)."
 const RE_INSTANCE = /^(.+?)(?: - (?:Solo|Group))? (\d+) \((\w+)\)$/
-const RE_CREATING = /^Player .+ creating instance .+ \d+\.$/
+// "Player Juicebox creating instance The Plane of Fear 62.": names the zone the instance is made of.
+const RE_CREATING = /^Player .+ creating instance (.+) \d+\.$/
+// "Juicebox has been removed from The Plane of Fear.", "… added to Kedge Keep - Group.": off one instance's list, or onto another's.
+const RE_LIST = /^.+ has been (?:added to|removed from) .+\.$/
 const RE_COMPLETED = /^You have completed the Dungeon Crawl/
 
 /** A crawl you have been out of this long is taken as abandoned, ending when you left. */
@@ -216,7 +220,8 @@ export interface MoteState {
 /**
  * Counts every mote you loot, per day, and times instance runs so motes per hour can be worked out.
  *
- * A run starts when you enter a tiered instance zone ("… 4 (Refined)"). The Instance window's
+ * A run starts when you enter an instance: a tiered one by its name ("… 4 (Refined)"), a base one
+ * (difficulty 0, the zone's own name) by the line creating it just before. The Instance window's
  * Normal / Dungeon Crawl choice never reaches the log, so a run becomes a crawl only when the game
  * says "You have completed the Dungeon Crawl" (the reward chest's motes, logged in the same second,
  * count towards it). A run also ends when you enter a different instance, when the game closes, or
@@ -227,6 +232,10 @@ export interface MoteState {
 export class MoteTracker {
   state: MoteState
   private newInstancePending = false
+  /** The zone the last "creating instance" line made one of, until the next zone is entered. */
+  private created = ''
+  /** An added-to or removed-from line since the run began: a zone with its plain name is no longer taken as the run's instance. */
+  private listChanged = false
   private lastEnded: { session: MoteSession; at: number } | null = null
   private seq = 0
 
@@ -262,8 +271,14 @@ export class MoteTracker {
       return true
     }
 
-    if (RE_CREATING.test(text)) {
+    const creating = RE_CREATING.exec(text)
+    if (creating) {
       this.newInstancePending = true
+      this.created = creating[1]
+      return true
+    }
+    if (RE_LIST.test(text)) {
+      this.listChanged = true
       return true
     }
     if (RE_COMPLETED.test(text)) {
@@ -281,8 +296,14 @@ export class MoteTracker {
 
   private onZone(zone: string, time: number): void {
     const a = this.state.active
+    const created = this.created
+    this.created = ''
     if (a?.kind === 'manual') return
-    if (isCrawlInstance(zone)) {
+    // A base instance (difficulty 0) carries the zone's own name, "The Plane of Fear": it is the instance
+    // right after the line creating one of that zone, and again on stepping back into a run of it still
+    // going; otherwise it is the open zone.
+    const base = !isCrawlInstance(zone) && ((!!created && zoneKey(created) === zoneKey(zone)) || (!!a && a.name === zone && !this.newInstancePending && !this.listChanged))
+    if (isCrawlInstance(zone) || base) {
       if (a && a.name === zone && !this.newInstancePending) {
         // Back in the same instance after stepping out.
         if (a.outsideSince !== null) {
@@ -331,6 +352,7 @@ export class MoteTracker {
       pausedMs: 0
     }
     this.state.active = s
+    this.listChanged = false
     this.hooks.onChange()
     return s
   }

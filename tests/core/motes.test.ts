@@ -122,6 +122,56 @@ const TODAY = `
 `
 
 describe('MoteTracker', () => {
+  it("times a base (D0) crawl, whose instance carries the zone's own name (2026-12-01)", () => {
+    const { t, feed } = tracker()
+    feed(`
+      [Tue Dec 01 14:05:13 2026] You have entered The Feerrott.
+      [Tue Dec 01 14:09:41 2026] You have entered The Plane of Fear.
+      [Tue Dec 01 14:09:47 2026] Kelwyn has been removed from Nagafen's Lair.
+      [Tue Dec 01 14:09:52 2026] Player Kelwyn creating instance The Plane of Fear 53.
+      [Tue Dec 01 14:10:10 2026] You have entered The Plane of Fear.
+      [Tue Dec 01 14:12:00 2026] You looted a Mote of Major Potential from a shiverback's corpse and stored it in your currency
+      [Tue Dec 01 14:13:00 2026] You have entered The Feerrott.
+      [Tue Dec 01 14:15:27 2026] You have entered The Plane of Fear.
+      [Tue Dec 01 14:34:48 2026] You have completed the Dungeon Crawl and earned reward loot!
+      [Tue Dec 01 14:34:48 2026] You looted 4 Mote of Major Potential from Reward Chest and stored it in your currency
+      [Tue Dec 01 14:35:43 2026] Kelwyn has been removed from The Plane of Fear.
+      [Tue Dec 01 14:35:52 2026] You have entered The Plane of Fear.
+      [Tue Dec 01 14:36:06 2026] Player Kelwyn creating instance The Plane of Fear 62.
+      [Tue Dec 01 14:36:24 2026] You have entered The Plane of Fear.
+    `)
+    // The open zone at 14:09:41 started nothing; the instance at 14:10:10 did, and stepping out to the
+    // Feerrott and back went on with it (2:27 outside).
+    const [done] = t.state.sessions
+    expect(done).toMatchObject({ kind: 'crawl', outcome: 'completed', name: 'The Plane of Fear', outsideMs: 147_000 })
+    expect((done.endedAt! - done.startedAt) / 1000).toBe(24 * 60 + 38)
+    expect(done.motes).toEqual({ major: 5 })
+    // The open zone after the run (14:35:52) is not a run; the next instance is.
+    expect(t.state.active).toMatchObject({ kind: 'instance', name: 'The Plane of Fear', startedAt: new Date(2026, 11, 1, 14, 36, 24).getTime() })
+  })
+
+  it('takes the open zone, with no instance made of it, as the open zone', () => {
+    const { t, feed } = tracker()
+    feed(`
+      [Tue Dec 01 14:09:41 2026] You have entered The Plane of Fear.
+      [Tue Dec 01 14:09:52 2026] Player Kelwyn creating instance Nagafen's Lair 53.
+      [Tue Dec 01 14:10:10 2026] You have entered The Plane of Fear.
+    `)
+    expect(t.state.active).toBeNull()
+  })
+
+  it('does not go back into a base run after the game takes the player off its list', () => {
+    const { t, feed } = tracker()
+    feed(`
+      [Tue Dec 01 14:09:52 2026] Player Kelwyn creating instance The Plane of Fear 53.
+      [Tue Dec 01 14:10:10 2026] You have entered The Plane of Fear.
+      [Tue Dec 01 14:11:00 2026] You have entered The Feerrott.
+      [Tue Dec 01 14:12:00 2026] Kelwyn has been removed from The Plane of Fear.
+      [Tue Dec 01 14:13:00 2026] You have entered The Plane of Fear.
+    `)
+    expect(t.state.active).toMatchObject({ name: 'The Plane of Fear', outsideSince: new Date(2026, 11, 1, 14, 11).getTime() })
+  })
+
   it('times a real crawl: abandons the first instance, completes the second, and counts the chest', () => {
     const { t, feed } = tracker()
     feed(TODAY)
