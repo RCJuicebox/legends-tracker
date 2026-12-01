@@ -8,6 +8,7 @@ import { respawnChanges } from '../core/respawns'
 import { sources } from './sources/registry'
 import { log } from './log'
 import type { PetStore } from './pets'
+import type { BestDpsStore } from './bestDps'
 
 // What createContext wires, as functions of what they need (LT-638): the update notices and the
 // engine's outputs, each testable without an app around it.
@@ -94,6 +95,8 @@ export interface OutputDeps {
   characterKey: () => string
   /** The pet store: merges an update (true when it changed anything), and the record as it now stands. */
   pet: Pick<PetStore, 'merge' | 'get'>
+  /** Damage Meter › Best DPS's store: a fight that has ended, kept under the trio on the record. */
+  bestDps?: Pick<BestDpsStore, 'fight'>
   /** The record of a character, and keeping a new one. */
   record: { get: (key: string) => CharacterSettings | null; set: (key: string, rec: CharacterSettings) => void }
   reconfigure: () => void
@@ -155,6 +158,12 @@ export function engineOutputs(d: OutputDeps): EngineOutputs {
       void d.pet.merge(character, update).then(async (changed) => changed && d.toMain('state:pet', { character, ...(await d.pet.get(character)) }))
     },
     push: d.toMain,
+    // A fight of yours whose trio the log proved: kept under that trio.
+    fightOver: (fight, trio) => {
+      const key = d.characterKey()
+      const rec = key ? d.record.get(key) : null
+      if (key) d.bestDps?.fight(key, trio, fight, rec)
+    },
     // A /who of yourself names your race and classes: the character record follows them, so a change
     // of either reaches the faction cons, the AC sums, spell durations and the gear you can wear.
     selfSeen: (who: SelfWho) => {

@@ -1,25 +1,49 @@
 import { Meter } from '../components/Meter'
-import { Disclosure, Field, NumberInput, Switch } from '../components/ui'
+import { BestDps } from '../components/MeterBest'
+import { Disclosure, Field, NumberInput, Switch, Tabs } from '../components/ui'
 import { useActions, useLive, useSettled } from '../state'
 import { useRemembered } from '../remember'
 import { actDone } from '../toast'
 import type { Go } from '../nav'
 
+type MeterTab = 'meter' | 'best'
+const TABS: readonly (readonly [MeterTab, string])[] = [
+  ['meter', 'Meter'],
+  ['best', 'Best DPS']
+]
+
 export function DamageMeter({ go }: { go?: Go }) {
+  const [tab, setTab] = useRemembered<MeterTab>('meter.tab', 'meter')
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Damage Meter</h1>
-          <p>
-            Every fight the log can see, read from the last hour at start and live from then on: who dealt what, what hit your side, who healed, and what fired on its own. Fight or
-            Session, for everyone, your group, or just you. When a fight ends, how much of the log is read back at start and whether a zone starts a new session are set under
-            Fights and sessions, below the meter.
-          </p>
+          {tab === 'best' ? (
+            <p>
+              Your all-time high DPS for each class trio you play, from your fights of 20 seconds or longer whose trio your log proves, with your two best left out as possible
+              flukes.
+            </p>
+          ) : (
+            <p>
+              Every fight the log can see, read from the last hour at start and live from then on: who dealt what, what hit your side, who healed, and what fired on its own. Fight
+              or Session, for everyone, your group, or just you. When a fight ends, how much of the log is read back at start and whether a zone starts a new session are set under
+              Fights and sessions, below the meter.
+            </p>
+          )}
         </div>
       </div>
-      <Meter standalone />
-      <FightSettings go={go} />
+      <Tabs className="mb-16" label="Damage meter view" value={tab} onChange={setTab} tabs={TABS} />
+      {/* The panel's own heading, for heading navigation from "Damage Meter" (LT-707). */}
+      <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
+      {tab === 'best' ? (
+        <BestDps />
+      ) : (
+        <>
+          <Meter standalone />
+          <FightSettings go={go} />
+        </>
+      )}
     </>
   )
 }

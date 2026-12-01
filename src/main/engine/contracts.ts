@@ -6,7 +6,7 @@ import type { BuffsFile } from '../../core/buffs'
 import type { Cell } from '../../core/moteStock'
 import type { MoteScanJob, MoteScanResult } from '../moteHistory'
 import type { SpeechWorker } from '../speech'
-import type { AppSettings, ArchiveStatus, CharacterSettings, CombatSnapshot, FeedItem, MoteStock, SpellRule, TimerView, Trigger, WatchStatus } from '../../shared/types'
+import type { AppSettings, ArchiveStatus, CharacterSettings, CombatSnapshot, Segment, FeedItem, MoteStock, SpellRule, TimerView, Trigger, WatchStatus } from '../../shared/types'
 import type { AudioCommand, LootView, MoteScan, MoteView, PushChannel, Pushes } from '../../shared/ipc'
 
 // What the engine is given and what it gives back: passed in, so the engine runs anywhere, tests
@@ -30,6 +30,8 @@ export interface EngineOutputs {
   /** A Windows notification. */
   toast?: (title: string, body: string) => void
   combat: (snapshot: CombatSnapshot) => void
+  /** A fight of yours of 20 s or more whose trio the log proves (core/trioProof.ts), live or read back: Damage Meter › Best DPS keeps it. */
+  fightOver?: (fight: Segment, trio: string) => void
   loot: (snapshot: LootView) => void
   respawns: (view: RespawnView) => void
   /** A `/pet inventory check` list, or a pet summoned, as the log reports it. */
@@ -62,6 +64,8 @@ export interface EngineEnv {
   scanMotes?: MoteScanner
   /** Other PCs' Logs folders (Settings › Log files), for the motes looted there. */
   logFolders?: OtherLogFolders
+  /** Whether a character has memorized a spell in its logs (MemorizedSpells): the trio proof's word on casts. */
+  memorized?: (character: string, spell: string) => boolean
   /** How often the log is looked at, game or no game; for tests, which would wait a second a poll (LT-642). */
   pollMs?: number
 }

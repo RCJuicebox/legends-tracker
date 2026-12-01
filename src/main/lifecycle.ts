@@ -183,6 +183,7 @@ async function stopAndSave(ctx: AppContext, limitMs = 3000): Promise<void> {
       ctx.windows.flush(),
       ctx.logHistory.flush(),
       ctx.petStore.flush(),
+      ctx.bestDps.flush(),
       ctx.achievementHistory.flush(),
       ...ctx.features.map((f) => f.flush?.())
     ]),

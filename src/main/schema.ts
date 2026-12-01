@@ -35,7 +35,8 @@ export const SCHEMAS: Readonly<Record<string, number>> = {
   'crawl.json': 1,
   'reincarnation.json': 1,
   'slayer-races.json': 1,
-  'achievements-history.json': 1
+  'achievements-history.json': 1,
+  'best-dps.json': 1
 }
 
 /** Brings one file from the schema before `to` up to `to`. */

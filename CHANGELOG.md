@@ -2,6 +2,12 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Damage Meter › Best DPS: your all-time high DPS for each class trio.** The Damage Meter page has a second tab. Each trio shows one figure: the average of its 3rd to 10th best fights of 20 seconds or longer, the two best left out as possible flukes (a burst of procs, a mob someone else nuked), with the best single fight beside it. Open a trio for its ten best fights, and remove one that is not a fair fight. **Count your pets** puts your pets' damage in or leaves it out.
+
+- **The app now works out which classes you are playing from your log.** The game prints nothing when you switch loadouts, so the app reads what you do: each spell you memorize or cast, each ability, Mend, Backstab and the stances fit only some classes, and a trio is proven when it is the only one everything fits; `/who` proves it outright. A cast of a spell you have never memorized says nothing, since items cast class spells too. A fight counts towards Best DPS only when the 20 minutes before it and the 20 minutes after it each prove the same trio and nothing near it fits no trio at all, so a fight is judged 20 minutes after it ends, and many are left out rather than risk the wrong trio (on one player's log, a little over a quarter counted, and none disagreed with a /who). The Best DPS tab says what your log proves you are playing now.
+
 ## 2.29.0 (2026-11-30)
 
 - **Loadout names, on the Inventory window's Loadouts tab.** The game keeps no name for a loadout, so you could not tell at a glance what each one is for. **Settings › UI › Loadout names** has a box for each row: type what each loadout is for ("Pet Kills", "Main"), press Save, and type the `/loadskin` line it shows in game once. The Loadouts tab then has a **Use** column with your names. They go into a copy of your skin (`default_LT` for the stock one), so your own skin folder is never changed; the copy is made again when the game starts after a patch. The race and class columns are widened so the longest combination ("Shadow-Knight, Necromancer") never runs into the names, and the stock skins' Inventory window is made a little wider to fit them. Names follow row numbers, not loadouts: delete or add a loadout in the middle and the names below it need moving. Every character on that skin sees the same names.

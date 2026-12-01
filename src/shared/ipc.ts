@@ -8,6 +8,7 @@
 
 import type { AaSummary } from '../core/aa'
 import type { AaHistoryView } from '../core/aaHistory'
+import type { BestDpsView } from '../core/bestDps'
 import type { BuffView } from '../core/buffs'
 import type { EffectSpell } from '../core/itemEffects'
 import type { FactionSources, FactionView } from '../features/factions/core'
@@ -402,6 +403,10 @@ export interface Invokes {
   'combat:removeMember': (name: string) => CombatSnapshot
   'combat:clearGroup': () => CombatSnapshot
   'combat:rebuild': (minutes: number) => void
+  /** Damage Meter › Best DPS: the character being played's best fights by trio, and the trio the next one goes to. */
+  'bestDps:get': () => BestDpsView
+  /** Leaves one kept fight out for good (by its trio and start); the view after. */
+  'bestDps:remove': (trio: string, at: number) => BestDpsView
 
   'loot:get': () => LootView
   /** What merchants last offered the character being played, by item name lowercased (LT-725). */
@@ -728,6 +733,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'combat:removeMember': true,
   'combat:clearGroup': true,
   'combat:rebuild': true,
+  'bestDps:get': true,
+  'bestDps:remove': true,
   'loot:get': true,
   'loot:offers': true,
   'loot:byMob': true,

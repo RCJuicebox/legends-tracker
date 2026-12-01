@@ -2,6 +2,7 @@ import { handle } from './handle'
 import { dropRates } from '../../core/loot'
 import { isCharacterKey, sanitizeFragmentCounts, sanitizeStockCounts, sanitizeStockItem, stringsArg } from '../../core/validate'
 import type { AppContext } from '../context'
+import type { BestDpsView } from '../../core/bestDps'
 
 // What happens in play: the damage meter, loot, buffs, respawns, motes and the mote stock.
 
@@ -28,6 +29,18 @@ export function registerPlayIpc(ctx: AppContext): void {
     return engine.combat.snapshot()
   })
   handle('combat:rebuild', (minutes) => engine.rebuildCombat(Math.max(1, Math.min(1440, Number(minutes) || 60))))
+  // Damage Meter › Best DPS, for the character being played; none is an empty view.
+  const bestDps = (): BestDpsView => {
+    const key = ctx.characterKey()
+    const character = isCharacterKey(key) ? key : ''
+    return { character, playing: engine.combat.trio.playing(Date.now()), verdicts: engine.combat.trioVerdicts(), trios: character ? ctx.bestDps.trios(character) : {} }
+  }
+  handle('bestDps:get', bestDps)
+  handle('bestDps:remove', (trio, at) => {
+    const key = ctx.characterKey()
+    if (isCharacterKey(key) && typeof trio === 'string' && typeof at === 'number') ctx.bestDps.remove(key, trio, at)
+    return bestDps()
+  })
 
   handle('loot:get', () => engine.combat.lootView())
   // Drop rates per mob over the span the meter's kept fights cover (FEAT-037).

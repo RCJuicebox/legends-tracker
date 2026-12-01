@@ -182,7 +182,8 @@ export class Engine {
       merged: (name, at) => {
         if (!this.simulating) this.stock.observed([name], at, 'merge')
       },
-      spotKill: (spawn, death) => this.triggers.fireById(respawnTriggerId(spawn), death)
+      spotKill: (spawn, death) => this.triggers.fireById(respawnTriggerId(spawn), death),
+      memorized: (spell) => this.env.memorized?.(this.characterKey(), spell) ?? false
     })
     this.petReader = new PetGearReader((gear) => out.pet({ gear }))
     this.motes = new MoteTracker(store.motes.get(), {
@@ -474,6 +475,9 @@ export class Engine {
     this.status.logFile = logFile
     this.status.character = characterName(logFile)
     this.combat.meter.setSelf(this.status.character)
+    this.combat.trio.setSelf(this.status.character)
+    // The spells memorized in this character's logs, read now: until they are, a cast proves nothing of the trio.
+    this.env.memorized?.(this.characterKey(), '')
     this.triggers.load(this.store.triggers.get(), this.status.character)
     this.status.zone = zone
     this.tracker?.setZone(zone)

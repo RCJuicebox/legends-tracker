@@ -41,6 +41,8 @@ import type { SkyTracker } from '../features/sky/main'
 import type { ReincarnationTracker } from '../features/reincarnation/main'
 import type { EpicTracker } from '../features/epics/main'
 import type { CrawlGuide } from '../features/crawl/main'
+import { BestDpsStore } from './bestDps'
+import { MemorizedSpells, memorizedConsumer } from './memorizedSpells'
 import { createFeatures, FEATURE_CONSUMERS } from '../features/main'
 import { LogHistory, type HistoryWhere } from './sources/logHistory'
 import { TradeFavorites } from './tradeFavorites'
@@ -134,6 +136,8 @@ export interface AppContext {
   achievementHistory: AchievementHistory
   tradeFavorites: TradeFavorites
   petStore: PetStore
+  /** Damage Meter › Best DPS: each character's best fights by trio (best-dps.json). */
+  bestDps: BestDpsStore
   petWiki: PetWiki
   /** Characters whose log has been read back for the pet this session; after that the live log keeps it. */
   petScanned: Set<string>
@@ -223,12 +227,14 @@ export function createContext(): AppContext {
       aas: aaConsumer,
       zones: zoneConsumer,
       completions: completionsConsumer,
+      memorized: memorizedConsumer,
       ...FEATURE_CONSUMERS
     },
     (folder) => logFolders.reachable(folder)
   )
 
   const features = createFeatures({ logHistory, dir: store.dir })
+  const memorized = new MemorizedSpells(logHistory, (character) => ctx.historyOf(character))
   const ctx = {
     store,
     windows,
@@ -277,6 +283,7 @@ export function createContext(): AppContext {
       () => windows.mainShown
     ),
     petStore: new PetStore(),
+    bestDps: new BestDpsStore(dataDir),
     petWiki: new PetWiki(),
     petScanned: new Set<string>(),
     audioDevices: [],
@@ -358,6 +365,7 @@ export function createContext(): AppContext {
       reportStatus: (st) => reportStatus(st, store.settings.get().logFile),
       characterKey: () => ctx.characterKey(),
       pet: ctx.petStore,
+      bestDps: ctx.bestDps,
       record: {
         get: (key) => store.characterByKey(key),
         set: (key, rec) => {
@@ -374,6 +382,7 @@ export function createContext(): AppContext {
       // The game watcher looks at the process list every three seconds anyway: its answer, rather than
       // another walk of it every half minute for the archiver (LT-377). Before its first look, a walk.
       isGameRunning: async () => ctx.watcher?.gameRunning ?? isGameRunning(),
+      memorized: (character, spell) => memorized.has(character, spell),
       logFolders
     })
   )

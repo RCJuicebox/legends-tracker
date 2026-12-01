@@ -1,10 +1,12 @@
 import { clock, num } from '../../core/format'
 import { createReadStream } from 'node:fs'
 import { zoneEntered, type LogLine } from '../../core/logLine'
-import { CombatMeter, SAME_NAME_MS, summarize as summarizeFight } from '../../core/combatMeter'
+import { CombatMeter, durationMs, SAME_NAME_MS, summarize as summarizeFight } from '../../core/combatMeter'
 import { LootLedger } from '../../core/loot'
 import { RespawnLog, respawnView, type RespawnFallback, type RespawnView } from '../../core/respawns'
 import { deathText, durationSec } from '../../core/combatView'
+import { PROOF_MS, TrioProof } from '../../core/trioProof'
+import { MIN_FIGHT_SEC } from '../../core/bestDps'
 import { skillUp } from '../../core/skillAchievements'
 import { MERGED_ITEM } from '../../core/phrases'
 import { readLines } from '../../core/logReading'
@@ -34,6 +36,17 @@ export interface CombatHooks {
   zone: () => string
   /** A /loc put a kill at a pinned spawn: its timer starts from the death line. */
   spotKill?: (spawn: string, death: LogLine) => void
+  /** Whether the character being played has memorized a spell in its logs: the trio proof's word on casts. */
+  memorized?: (spell: string) => boolean
+}
+
+/** How many fights the trio proof has judged since the meter last started, by verdict. */
+export interface TrioVerdicts {
+  confirmed: number
+  unproven: number
+  contradicted: number
+  /** Waiting for PROOF_MS of log after their end. */
+  waiting: number
 }
 
 /**
@@ -50,6 +63,11 @@ export class CombatFeed implements EngineFeature {
   /** How long mobs take to respawn, from kills and sightings. */
   readonly respawns: RespawnLog
   readonly backlog = new Backlog<LogLine>()
+  /** Which classes are being played, proven from your own lines (core/trioProof.ts). */
+  readonly trio: TrioProof
+  /** Fights of yours long enough for Best DPS, until the log has gone PROOF_MS past their end. */
+  private pending: Segment[] = []
+  private verdicts = { confirmed: 0, unproven: 0, contradicted: 0 }
   /** What the spawn tables say of a mob's respawn where its record says nothing (LT-736): the Slayer feature sets it. */
   respawnFallback: ((zone: string, name: string) => RespawnFallback | null) | undefined
   private readonly combatOut: Throttled
@@ -58,11 +76,15 @@ export class CombatFeed implements EngineFeature {
 
   constructor(
     private readonly store: EngineStore,
-    private readonly out: Pick<EngineOutputs, 'combat' | 'loot' | 'respawns'>,
+    private readonly out: Pick<EngineOutputs, 'combat' | 'loot' | 'respawns' | 'fightOver'>,
     private readonly notifier: Notifier,
     private readonly buffs: BuffCoordinator,
     private readonly hooks: CombatHooks
   ) {
+    this.trio = new TrioProof(
+      () => this.hooks.book(),
+      (spell) => this.hooks.memorized?.(spell) ?? false
+    )
     this.combatOut = new Throttled(500, () => {
       const snap = this.meter.snapshot()
       this.out.combat(snap)
@@ -83,6 +105,8 @@ export class CombatFeed implements EngineFeature {
     this.meter = new CombatMeter(this.meterConfig(), {
       onChange: () => this.combatOut.mark(),
       onFightEnd: (f) => {
+        // Long enough to be one of your best: judged once the log has gone PROOF_MS past it, history too.
+        if (f.mine && durationMs(f) >= MIN_FIGHT_SEC * 1000 && !this.pending.includes(f)) this.pending.push(f)
         // Fights read from history are not news. Said once it is over for good: another of the same
         // name may take it up again for a few seconds (SAME_NAME_MS), and it is said at its real end.
         if (this.backlog.active || !f.mine) return
@@ -181,6 +205,8 @@ export class CombatFeed implements EngineFeature {
    * and ability points are the session's too, and news (LT-720, LT-727).
    */
   private read(line: LogLine): boolean {
+    this.trio.line(line)
+    if (this.pending.length) this.settle(line.time)
     const progress = this.meter.progress(line)
     if (progress) {
       const unspent = this.meter.liveSession?.xp?.unspent
@@ -261,14 +287,40 @@ export class CombatFeed implements EngineFeature {
     }
   }
 
+  /**
+   * The fights the log has gone PROOF_MS past: each its verdict, and one whose trio is confirmed goes to
+   * Best DPS. One taken up again (another of the same name) waits for its new end.
+   */
+  private settle(now: number): void {
+    const due = this.pending.filter((f) => !f.open && now >= f.endedAt + PROOF_MS)
+    if (!due.length) return
+    this.pending = this.pending.filter((f) => !due.includes(f))
+    for (const f of due) {
+      const v = this.trio.judge(f.startedAt, f.endedAt)
+      this.verdicts[v.state]++
+      if (v.state === 'confirmed') this.out.fightOver?.(f, v.trio)
+    }
+  }
+
+  /** The trio proof's verdicts since the meter last started, and the fights still waiting. */
+  trioVerdicts(): TrioVerdicts {
+    return { ...this.verdicts, waiting: this.pending.length }
+  }
+
   /** Another character: nothing the last one had running applies any more. */
   reset(): void {
+    this.pending = []
+    this.verdicts = { confirmed: 0, unproven: 0, contradicted: 0 }
+    this.trio.reset()
     this.meter.reset()
     this.loot.reset()
   }
 
   tick(now: number): void {
-    if (!this.backlog.active) this.meter.tick(now)
+    if (!this.backlog.active) {
+      this.meter.tick(now)
+      if (this.pending.length) this.settle(now)
+    }
     this.combatOut.tick(now)
     this.lootOut.tick(now)
     this.respawnsOut.tick(now)
