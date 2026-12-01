@@ -407,6 +407,8 @@ export interface Invokes {
   'bestDps:get': () => BestDpsView
   /** Leaves one kept fight out for good (by its trio and start); the view after. */
   'bestDps:remove': (trio: string, at: number) => BestDpsView
+  /** Reads the character's logs (archives and other PCs' too) for past fights, as a job; the view as it starts. */
+  'bestDps:readPast': () => BestDpsView
 
   'loot:get': () => LootView
   /** What merchants last offered the character being played, by item name lowercased (LT-725). */
@@ -735,6 +737,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'combat:rebuild': true,
   'bestDps:get': true,
   'bestDps:remove': true,
+  'bestDps:readPast': true,
   'loot:get': true,
   'loot:offers': true,
   'loot:byMob': true,

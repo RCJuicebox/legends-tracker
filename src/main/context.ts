@@ -138,6 +138,8 @@ export interface AppContext {
   petStore: PetStore
   /** Damage Meter › Best DPS: each character's best fights by trio (best-dps.json). */
   bestDps: BestDpsStore
+  /** The spells each character has memorized in its logs (the trio proof's word on casts). */
+  memorized: MemorizedSpells
   petWiki: PetWiki
   /** Characters whose log has been read back for the pet this session; after that the live log keeps it. */
   petScanned: Set<string>
@@ -284,6 +286,7 @@ export function createContext(): AppContext {
     ),
     petStore: new PetStore(),
     bestDps: new BestDpsStore(dataDir),
+    memorized,
     petWiki: new PetWiki(),
     petScanned: new Set<string>(),
     audioDevices: [],

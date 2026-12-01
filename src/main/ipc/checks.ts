@@ -99,6 +99,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'combat:rebuild': args(num),
   'bestDps:get': none,
   'bestDps:remove': args(str, num),
+  'bestDps:readPast': none,
   'loot:get': none,
   'loot:offers': none,
   'loot:byMob': none,

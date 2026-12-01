@@ -3,6 +3,13 @@ import { dropRates } from '../../core/loot'
 import { isCharacterKey, sanitizeFragmentCounts, sanitizeStockCounts, sanitizeStockItem, stringsArg } from '../../core/validate'
 import type { AppContext } from '../context'
 import type { BestDpsView } from '../../core/bestDps'
+import { pastFiles } from '../bestDps'
+import { jobs } from '../sources/jobs'
+import { characterName } from '../storeCore'
+import { log } from '../log'
+
+/** The job reading a character's logs for past fights. */
+const PAST_JOB = 'bestDps:past'
 
 // What happens in play: the damage meter, loot, buffs, respawns, motes and the mote stock.
 
@@ -33,9 +40,44 @@ export function registerPlayIpc(ctx: AppContext): void {
   const bestDps = (): BestDpsView => {
     const key = ctx.characterKey()
     const character = isCharacterKey(key) ? key : ''
-    return { character, playing: engine.combat.trio.playing(Date.now()), verdicts: engine.combat.trioVerdicts(), trios: character ? ctx.bestDps.trios(character) : {} }
+    return {
+      character,
+      playing: engine.combat.trio.playing(Date.now()),
+      verdicts: engine.combat.trioVerdicts(),
+      past: { readAt: character ? ctx.bestDps.pastReadAt(character) : 0, reading: jobs.isRunning(PAST_JOB) },
+      trios: character ? ctx.bestDps.trios(character) : {}
+    }
   }
-  handle('bestDps:get', bestDps)
+  // The character's logs read for past fights, as a job the main window shows; one at a time.
+  const readPast = (): void => {
+    const key = ctx.characterKey()
+    if (!isCharacterKey(key) || !engine.book || jobs.isRunning(PAST_JOB)) return
+    void jobs
+      .run(PAST_JOB, 'Reading your logs for Best DPS', async (job) => {
+        const where = ctx.historyOf(key)
+        const [files, known] = await Promise.all([pastFiles(where, (f) => ctx.logFolders.reachable(f)), ctx.memorized.all(key)])
+        return ctx.bestDps.readPast({
+          character: key,
+          self: characterName(where.logPath) || key.split('_')[0],
+          files,
+          book: () => engine.book,
+          knows: (s) => known.has(s),
+          meter: engine.combat.meterConfig(),
+          job
+        })
+      })
+      .catch((e: unknown) => log.warn('Best DPS: reading past fights failed:', e))
+  }
+  // The first look at the tab reads the logs once; after that only Read your logs again does.
+  handle('bestDps:get', () => {
+    const key = ctx.characterKey()
+    if (isCharacterKey(key) && !ctx.bestDps.pastReadAt(key)) readPast()
+    return bestDps()
+  })
+  handle('bestDps:readPast', () => {
+    readPast()
+    return bestDps()
+  })
   handle('bestDps:remove', (trio, at) => {
     const key = ctx.characterKey()
     if (isCharacterKey(key) && typeof trio === 'string' && typeof at === 'number') ctx.bestDps.remove(key, trio, at)

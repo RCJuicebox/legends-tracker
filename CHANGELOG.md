@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Best DPS reads your past fights.** The first time you open Damage Meter › Best DPS, the app reads all of your character's logs, archives and other PCs' logs too, and keeps every fight of 20 seconds or longer whose trio the log proves, so the tab starts with your history rather than empty. It runs in the background (the bar at the top shows how far it is) and only once; **Read your logs again** on the tab reads them again. A fight you removed with ✕ stays removed.
+
 ## 2.30.0 (2026-12-01)
 
 - **Spell timers, buffs and the meter work again after the 2026-12-01 game patch.** The patch added a column to the game's spell file, and the app refused to read a layout it did not know, so nothing that needs spell data worked once the patch came down. The new layout is read now.

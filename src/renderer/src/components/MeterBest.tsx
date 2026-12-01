@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { clock, day, num, timeOfDay } from '../../../core/format'
+import { clock, day, num, timeOfDay, when } from '../../../core/format'
 import { PROOF_MS } from '../../../core/trioProof'
 import { fightDps, MIN_FIGHT_SEC, MIN_FIGHTS, RANKED, trioStandings, type BestDpsView, type BestFight, type TrioBest } from '../../../core/bestDps'
 import { api } from '../api'
@@ -163,6 +163,13 @@ function Proof({ view }: { view: BestDpsView }) {
           {v.waiting ? `; ${v.waiting} waiting for the ${PROOF_MIN} minutes after ${v.waiting === 1 ? 'it' : 'them'}` : ''}.
         </p>
       )}
+      <p className="m-0 small faint">
+        {view.past.reading
+          ? 'Reading your logs for past fights (archives and other PCs’ logs too): they appear here as each log is done.'
+          : view.past.readAt
+            ? `Past fights read from your logs ${when(view.past.readAt)}; since then, each fight is added as it ends.`
+            : 'Your logs have not been read for past fights yet.'}
+      </p>
     </div>
   )
 }
@@ -176,11 +183,13 @@ export function BestDps() {
   const [withPets, setWithPets] = useRemembered<boolean>('meter.best.pets', true)
   const [opened, setOpened] = useState<string | null>(null)
 
-  // A fight is judged PROOF_MS after it ends, and what is proven now moves with each sign: asked again every half minute, and as a fight ends.
+  // A fight is judged PROOF_MS after it ends, and what is proven now moves with each sign: asked again every half minute
+  // (every few seconds while the logs are read for past fights), and as a fight ends.
+  const reading = !!q.data?.past.reading
   useEffect(() => {
-    const t = setInterval(reload, 30_000)
+    const t = setInterval(reload, reading ? 3000 : 30_000)
     return () => clearInterval(t)
-  }, [reload])
+  }, [reload, reading])
   useEffect(() => {
     if (newest) reload()
   }, [newest, reload])
@@ -198,6 +207,14 @@ export function BestDps() {
           Best DPS by trio <Info label="How the figure is worked out" text={HOW} />
         </h2>
         <span className="spacer" />
+        <button
+          className="btn small"
+          disabled={!view || view.past.reading}
+          onClick={() => void api.invoke('bestDps:readPast').then(setData)}
+          title="Read every log of this character again (archives and other PCs’ logs too) for fights of 20 s or more whose trio it proves"
+        >
+          Read your logs again
+        </button>
         <label className="check small" title="Count your pets' damage (charmed ones too) as yours">
           <Switch on={withPets} onChange={setWithPets} />
           Count your pets

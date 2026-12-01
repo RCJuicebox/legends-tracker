@@ -45,6 +45,8 @@ export interface BestDpsView {
   character: string
   playing: PlayingNow
   verdicts: { confirmed: number; unproven: number; contradicted: number; waiting: number }
+  /** The character's logs read for past fights: when last (0 for never), and whether a read is under way. */
+  past: { readAt: number; reading: boolean }
   trios: Record<string, BestFight[]>
 }
 

@@ -14,7 +14,8 @@ export const memorizedConsumer: HistoryConsumer<string[]> = {
 
 export class MemorizedSpells {
   private readonly known = new Map<string, Set<string>>()
-  private readonly loading = new Set<string>()
+  /** Reads under way, by character: a second ask waits for the first. */
+  private readonly pendingLoads = new Map<string, Promise<Set<string> | null>>()
 
   constructor(
     private readonly history: LogHistory,
@@ -25,26 +26,36 @@ export class MemorizedSpells {
   has(character: string, spell: string): boolean {
     const set = this.known.get(character)
     if (!set) {
-      this.load(character)
+      void this.load(character)
       return false
     }
     return set.has(spell)
   }
 
-  private load(character: string): void {
-    if (!character || this.loading.has(character)) return
-    this.loading.add(character)
+  /** Every spell the character has memorized in its logs, once they have been read. */
+  async all(character: string): Promise<ReadonlySet<string>> {
+    return this.known.get(character) ?? (await this.load(character)) ?? new Set()
+  }
+
+  private load(character: string): Promise<Set<string> | null> {
+    if (!character) return Promise.resolve(null)
+    const had = this.pendingLoads.get(character)
+    if (had) return had
     const started = Date.now()
-    this.history.get<string[]>('memorized', this.where(character)).then(
+    const p = this.history.get<string[]>('memorized', this.where(character)).then(
       (slice) => {
         const set = new Set(everyStretch(slice).flat())
         this.known.set(character, set)
         log.info(`Memorized spells for ${character}: ${set.size} from the logs in ${Date.now() - started} ms`)
+        return set
       },
       (e) => {
-        this.loading.delete(character)
+        this.pendingLoads.delete(character)
         log.warn(`Reading ${character}'s memorized spells from the logs failed:`, e)
+        return null
       }
     )
+    this.pendingLoads.set(character, p)
+    return p
   }
 }
