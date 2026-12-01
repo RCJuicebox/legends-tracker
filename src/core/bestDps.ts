@@ -1,8 +1,9 @@
 // Damage Meter › Best DPS: your all-time high damage per second, by class trio. Each fight of yours
 // that lasted long enough is kept under its trio only when the log proves that trio beyond doubt
 // (core/trioProof.ts): the game prints nothing when a loadout is switched.
-// The figure for a trio leaves out its two best fights as possible flukes (a burst of procs, a mob
-// that died to someone else's nuke) and averages the next eight: ranks 3 to 10.
+// The figure for a trio is the average of its ten best fights: with every fight at least 20 seconds
+// long, one lucky burst moves it little (on one player's log, leaving out the two best changed a trio's
+// figure by 2 to 4%).
 
 import { SELF } from './combatLines'
 import { durationMs } from './combatMeter'
@@ -12,10 +13,10 @@ import type { PlayingNow } from './trioProof'
 
 /** A fight shorter than this says too little of a trio's damage: a mob that dropped in a few swings. */
 export const MIN_FIGHT_SEC = 20
-/** The best fights left out of the figure, as possible flukes. */
-export const OUTLIERS = 2
-/** The fights the figure is taken from, the left-out ones included: ranks 3 to 10. */
+/** The best fights the figure averages. */
 export const RANKED = 10
+/** Fewer fights than this give no figure, only the peak. */
+export const MIN_FIGHTS = 3
 /** Fights kept a trio, by each measure (with and without your pets): only the best are ever shown. */
 const KEPT = 40
 
@@ -98,7 +99,7 @@ export interface TrioBest {
   trio: string
   /** Best first, at most RANKED. */
   top: BestFight[]
-  /** The average of ranks 3 to 10; null until a trio has three fights. */
+  /** The average of the best RANKED fights; null until a trio has MIN_FIGHTS. */
   figure: number | null
   /** How many fights the figure averages. */
   counted: number
@@ -116,9 +117,8 @@ export function trioStandings(trios: Record<string, readonly BestFight[]>, withP
   for (const [trio, list] of Object.entries(trios)) {
     if (!list.length) continue
     const top = [...list].sort((a, b) => fightDps(b, withPets) - fightDps(a, withPets)).slice(0, RANKED)
-    const counted = top.slice(OUTLIERS)
-    const figure = counted.length ? counted.reduce((s, f) => s + fightDps(f, withPets), 0) / counted.length : null
-    out.push({ trio, top, figure, counted: counted.length, peak: fightDps(top[0], withPets), fights: list.length, lastAt: Math.max(...list.map((f) => f.at)) })
+    const figure = top.length >= MIN_FIGHTS ? top.reduce((s, f) => s + fightDps(f, withPets), 0) / top.length : null
+    out.push({ trio, top, figure, counted: top.length, peak: fightDps(top[0], withPets), fights: list.length, lastAt: Math.max(...list.map((f) => f.at)) })
   }
   return out.sort((a, b) => (b.figure ?? -1) - (a.figure ?? -1) || b.peak - a.peak)
 }

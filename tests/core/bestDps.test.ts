@@ -46,13 +46,14 @@ describe('Best DPS', () => {
     expect(bestFightOf({ ...fight(LONG), open: true }, played)).toBeNull()
   })
 
-  it('averages ranks 3 to 10, the two best left out as flukes', () => {
+  it('averages the ten best fights, from three on', () => {
     const list = [900, 500, 100, 100, 100, 100, 100, 100, 100, 100, 1].map((d, i) => f(i, d))
     const [t] = trioStandings({ 'SHD/MNK/SHM': list }, true)
-    expect(t).toMatchObject({ figure: 100, counted: 8, peak: 900, fights: 11 })
+    // 900 + 500 + eight of 100: the eleventh (1) is not among the ten.
+    expect(t).toMatchObject({ figure: 220, counted: 10, peak: 900, fights: 11 })
     expect(t.top).toHaveLength(10)
-    // Three fights give a figure: the third alone.
-    expect(trioStandings({ X: [f(1, 300), f(2, 200), f(3, 50)] }, true)[0]).toMatchObject({ figure: 50, counted: 1 })
+    // Three fights give a figure: their average.
+    expect(trioStandings({ X: [f(1, 300), f(2, 200), f(3, 100)] }, true)[0]).toMatchObject({ figure: 200, counted: 3 })
     // Two do not.
     expect(trioStandings({ X: [f(1, 300), f(2, 200)] }, true)[0]).toMatchObject({ figure: null, peak: 300 })
   })

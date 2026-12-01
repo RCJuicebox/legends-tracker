@@ -20,10 +20,7 @@ export function DamageMeter({ go }: { go?: Go }) {
         <div>
           <h1>Damage Meter</h1>
           {tab === 'best' ? (
-            <p>
-              Your all-time high DPS for each class trio you play, from your fights of 20 seconds or longer whose trio your log proves, with your two best left out as possible
-              flukes.
-            </p>
+            <p>Your all-time high DPS for each class trio you play: the average of your ten best fights of 20 seconds or longer whose trio your log proves.</p>
           ) : (
             <p>
               Every fight the log can see, read from the last hour at start and live from then on: who dealt what, what hit your side, who healed, and what fired on its own. Fight

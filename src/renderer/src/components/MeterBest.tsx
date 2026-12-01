@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { clock, day, num, timeOfDay } from '../../../core/format'
 import { PROOF_MS } from '../../../core/trioProof'
-import { fightDps, MIN_FIGHT_SEC, OUTLIERS, RANKED, trioStandings, type BestDpsView, type BestFight, type TrioBest } from '../../../core/bestDps'
+import { fightDps, MIN_FIGHT_SEC, MIN_FIGHTS, RANKED, trioStandings, type BestDpsView, type BestFight, type TrioBest } from '../../../core/bestDps'
 import { api } from '../api'
 import { useInvoke } from '../hooks'
 import { useLive } from '../state'
@@ -10,17 +10,16 @@ import { useCombat } from '../combat'
 import { Disclosure, Info, LoadError, Pending, Switch } from './ui'
 
 // Damage Meter › Best DPS: your all-time high DPS by class trio, each trio's figure the average of its
-// 3rd to 10th best fights of 20 seconds or longer, the two best left out as possible flukes.
+// ten best fights of 20 seconds or longer.
 
 const PROOF_MIN = PROOF_MS / 60_000
 
-const HOW = `Every fight of yours that lasts ${MIN_FIGHT_SEC} seconds or longer counts only when your log proves which classes you were playing: the game prints nothing when you switch loadouts, so the proof is in what you do. Each spell you memorize or cast (one you have memorized at some time: an item's click says nothing), each ability you activate, Mend, Backstab and the stances fit only some classes; a trio is proven when it is the only trio of three that everything fits, and /who proves one outright. The ${PROOF_MIN} minutes before a fight, with the fight, must prove one trio, the fight with the ${PROOF_MIN} minutes after it must prove the same one, and nothing in between may fit no trio at all; so a fight is judged ${PROOF_MIN} minutes after it ends. A trio's figure leaves out its ${OUTLIERS} best fights, which may be flukes (a burst of procs, a mob someone else nuked), and averages the next ${RANKED - OUTLIERS}: ranks ${OUTLIERS + 1} to ${RANKED}. DPS is over the whole fight, first blow to last, as the meter's fight list counts it.`
+const HOW = `Every fight of yours that lasts ${MIN_FIGHT_SEC} seconds or longer counts only when your log proves which classes you were playing: the game prints nothing when you switch loadouts, so the proof is in what you do. Each spell you memorize or cast (one you have memorized at some time: an item's click says nothing), each ability you activate, Mend, Backstab, Reave, Cleave, Smite and the stances fit only some classes; a trio is proven when it is the only trio of three that everything fits, and /who proves one outright. The ${PROOF_MIN} minutes before a fight, with the fight, must prove one trio, the fight with the ${PROOF_MIN} minutes after it must prove the same one, and nothing in between may fit no trio at all; so a fight is judged ${PROOF_MIN} minutes after it ends. A trio's figure is the average of its ${RANKED} best fights (from ${MIN_FIGHTS} on). DPS is over the whole fight, first blow to last, as the meter's fight list counts it.`
 
-/** A fight kept, as a row: its rank, rate and what it was; ranks 1 and 2 are shown but left out of the figure. */
+/** A fight kept, as a row: its rank, rate and what it was. */
 function FightRow({ f, rank, withPets, onRemove }: { f: BestFight; rank: number; withPets: boolean; onRemove: () => void }) {
-  const left = rank <= OUTLIERS
   return (
-    <tr className={left ? 'faint' : undefined} title={left ? 'Left out of the figure: one of the two best, which may be a fluke' : undefined}>
+    <tr>
       <td className="num">{rank}</td>
       <td className="num">
         <b>{num(fightDps(f, withPets))}</b>
@@ -79,11 +78,11 @@ function TrioCard({
         </div>
         <div className="dm-figures">
           {t.figure === null ? (
-            <span className="dm-kv" title={`The figure needs ${OUTLIERS + 1} fights of ${MIN_FIGHT_SEC} s or longer`}>
-              needs {OUTLIERS + 1 - t.fights} more fight{OUTLIERS + 1 - t.fights === 1 ? '' : 's'}
+            <span className="dm-kv" title={`The figure needs ${MIN_FIGHTS} fights of ${MIN_FIGHT_SEC} s or longer`}>
+              needs {MIN_FIGHTS - t.fights} more fight{MIN_FIGHTS - t.fights === 1 ? '' : 's'}
             </span>
           ) : (
-            <span className="dm-big" style={{ color: 'var(--accent-2)' }} title={`The average of ranks ${OUTLIERS + 1} to ${OUTLIERS + t.counted}`}>
+            <span className="dm-big" style={{ color: 'var(--accent-2)' }} title={`The average of your ${t.counted} best fights`}>
               {num(t.figure)} <small>DPS</small>
             </span>
           )}

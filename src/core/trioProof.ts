@@ -59,13 +59,21 @@ const AUTO_SKILLS: Record<string, string[]> = {
   'Tiger Claw': ['MNK'],
   'Round Kick': ['MNK'],
   Backstab: ['ROG'],
-  Frenzy: ['BER']
+  Frenzy: ['BER'],
+  Reave: ['SHD'],
+  Cleave: ['WAR'],
+  Smite: ['PAL']
 }
 /** Lines only some classes print. Stances as eqlwiki's Stances & Invocations gives them (the Reincarnation planner's too). */
 const CLASS_LINES: readonly [RegExp, string[], string][] = [
   [/^You (?:magically )?mend your wounds/, ['MNK'], 'Mend'],
   [/^You (?:try to )?backstab /, ['ROG'], 'Backstab'],
   [/^You (?:try to )?frenzy on /, ['BER'], 'Frenzy'],
+  // Legends' own melee abilities: Reave only ever with a shadow knight in the /who (26,701 hits on one
+  // player's log), Cleave first used as SHD/WAR/SHM, where the shadow knight's is Reave; Smite a paladin's.
+  [/^You (?:try to )?reave /, ['SHD'], 'Reave'],
+  [/^You (?:try to )?cleave /, ['WAR'], 'Cleave'],
+  [/^You (?:try to )?smite /, ['PAL'], 'Smite'],
   [/^You assume an evasive stance\.$/, ['RNG', 'MNK', 'BRD', 'ROG', 'BST'], 'Evasive stance'],
   [/^You assume a defensive stance\.$/, ['WAR', 'PAL', 'SHD'], 'Defensive stance']
 ]

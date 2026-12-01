@@ -89,6 +89,24 @@ describe('TrioProof', () => {
     expect(p.playing(at('Thu Sep 24 20:10:00 2026') + PROOF_MS + 1000)).toMatchObject({ lastSignAt: 0 })
   })
 
+  it("takes Reave as a shadow knight's and Cleave as a warrior's", () => {
+    const { p, feed } = proof()
+    feed(`
+      [Thu Sep 24 20:10:00 2026] Beginning to memorize Odium...
+      [Thu Sep 24 20:10:05 2026] You reave a skeletal patrol for 120 points of damage.
+      [Thu Sep 24 20:10:06 2026] You cleave a skeletal patrol for 96 points of damage.`)
+    expect(p.playing(at('Thu Sep 24 20:11:00 2026')).trio).toBe('WAR/SHD/SHM')
+  })
+
+  it("takes Smite as a paladin's", () => {
+    const { p, feed } = proof()
+    feed(`
+      [Thu Sep 24 20:10:00 2026] Beginning to memorize Odium...
+      [Thu Sep 24 20:10:05 2026] You smite a fire giant warrior for 88 points of damage.
+      [Thu Sep 24 20:10:10 2026] You mend your wounds and heal some damage.`)
+    expect(p.playing(at('Thu Sep 24 20:11:00 2026')).trio).toBe('PAL/MNK/SHM')
+  })
+
   it('reads the spells a stretch of log memorized', () => {
     const into: string[] = []
     for (const t of ['Beginning to memorize Odium...', 'Beginning to memorize Odium...', 'You begin casting Odium X.'])
