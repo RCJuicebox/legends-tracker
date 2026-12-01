@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.31.0 (2026-12-01)
 
 - **Best DPS reads your past fights.** The first time you open Damage Meter › Best DPS, the app reads all of your character's logs, archives and other PCs' logs too, and keeps every fight of 20 seconds or longer whose trio the log proves, so the tab starts with your history rather than empty. It runs in the background (the bar at the top shows how far it is) and only once; **Read your logs again** on the tab reads them again. A fight you removed with ✕ stays removed.
 
