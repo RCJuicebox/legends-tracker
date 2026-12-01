@@ -78,6 +78,24 @@ describe('SpellBook.parse', () => {
     expect(book.named('Envenomed Bolt')!.category).toBe('dot')
   })
 
+  it('reads the 2026-12-01 layout, one more column just before the effects: everything as before', () => {
+    const plain = SpellBook.parse(spells(), strings())
+    const patched = spells()
+      .split('\n')
+      .map((l) => {
+        const f = l.replace(/\r$/, '').split('^')
+        if (f.length <= 100) return l
+        const at57 = [...f.slice(0, 57), '0', ...f.slice(57)]
+        return [...at57.slice(0, 173), '60', '140', '255', '110', ...Array<string>(13).fill('0'), ...at57.slice(173)].join('^')
+      })
+      .join('\n')
+    const book = SpellBook.parse(patched, strings())
+    expect(book.layout).toEqual({ effects: 190, icon: 76 })
+    const full = (b: SpellBook) =>
+      [...b.all()].map((s) => [s.id, s.icon, s.category, s.classLevels.join(','), s.effects.map((e) => `${e.slot}:${e.spa}:${e.base}:${e.max}`).join(' ')])
+    expect(full(book)).toEqual(full(plain))
+  })
+
   it('refuses a layout whose effects stand where no known client keeps them, rather than misread it', () => {
     const moved = spells()
       .split('\n')
