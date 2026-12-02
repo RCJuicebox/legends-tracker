@@ -2,6 +2,12 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.32.0 (2026-12-01)
+
+- **Reincarnation: Reincarnated no longer counts a reincarnation twice.** Clicking **Reincarnated** on the plan just after reincarnating gave each class and the race one more rank on top of the one the log had already recorded, so they showed a rank too high: a race at 2 of 3 showed as done, and the plan moved on to the next race too early. When the log has already recorded the same three classes within a day, the click now keeps the log's ranks. A reincarnation the log missed still gets its ranks from the click. A rank left too high by an earlier click can be set again by hand, or sent back to what the log says with the mark beside it.
+
+- **Motes: base (D0) instance runs are timed.** A difficulty-0 instance has the zone's own name ("The Plane of Fear"), so its run timer never started. The app now treats it as the instance when you zone in right after creating one for that zone, and again when you go back into a run of it that's still going.
+
 ## 2.31.0 (2026-12-01)
 
 - **Best DPS reads your past fights.** The first time you open Damage Meter › Best DPS, the app reads all of your character's logs, archives and other PCs' logs too, and keeps every fight of 20 seconds or longer whose trio the log proves, so the tab starts with your history rather than empty. It runs in the background (the bar at the top shows how far it is) and only once; **Read your logs again** on the tab reads them again. A fight you removed with ✕ stays removed.
