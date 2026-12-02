@@ -18,6 +18,7 @@ import {
   XP_PENALTY_LEVELS,
   XP_PENALTY_PER_RANK,
   classKey,
+  lastReincarnated,
   makePlan,
   reincTimes,
   rankedLines,
@@ -61,11 +62,12 @@ const HOW = (
     <div>
       <b>The plan</b> is made from your order of the classes and of the races (on Setup) each time the page draws, so a reincarnation your log shows (or you say you made) moves it
       on by itself. Every class and race starts at {LEVEL_CAP}. A reincarnation takes three classes and a race at {LEVEL_CAP} and sets all four to level 1; then one levelling trio,
-      as that race: your chosen class (in every levelling trio) and two of the classes at level 1, your main classes (on Setup) first, then the classes that have waited at level 1
-      longest; a main class never waits for the next reincarnation. Between classes that waited as long: those still short of rank 3 first, then the least XP penalty, then evasive
-      stance (else defensive). The third waits at level 1 for a later trio; when too few classes are at {LEVEL_CAP} for the next reincarnation, another levelling trio comes first.
-      After the last reincarnation, levelling trios bring every class back to {LEVEL_CAP}. Every class is taken as at {LEVEL_CAP} unless /who shows it below while you play it, a
-      reincarnation sets it back to 1, or you say so: the log’s level lines do not name the class.
+      as that race: your chosen class (in every levelling trio) and two of the classes at level 1. Your main classes (on Setup) go first, and a main class never waits for the next
+      reincarnation; then one class with a stance (evasive or defensive) if it adds no XP penalty; then the classes that have waited at level 1 longest, oldest reincarnation first.
+      Between classes that waited as long: those still short of rank 3 first, then the least XP penalty, then evasive stance (else defensive). The third waits at level 1 for a
+      later trio. When three or more classes wait at level 1, a second levelling trio comes before the next reincarnation to catch up (never a third), and when too few classes are
+      at {LEVEL_CAP} for the next reincarnation, another levelling trio comes first. After the last reincarnation, levelling trios bring every class back to {LEVEL_CAP}. A
+      reincarnation sets its classes to level 1, and Levelled on a trio sets them back to {LEVEL_CAP}; the level chips on Setup correct a class by hand.
     </div>
     <div>
       <b>The XP penalty</b>: levels 1–{XP_PENALTY_LEVELS} take {XP_PENALTY_PER_RANK}% more experience for each time a class or race was reincarnated, past rank 3 too, only while
@@ -724,7 +726,8 @@ export function Reincarnation() {
             mains: s.mains,
             race: s.race.name,
             raceCapped: s.race.capped,
-            lastRace: s.history[0]?.race ?? ''
+            lastRace: s.history[0]?.race ?? '',
+            waitingSince: lastReincarnated(s.history)
           })
         : [],
     [s, times]

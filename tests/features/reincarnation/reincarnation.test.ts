@@ -6,6 +6,7 @@ import {
   REINC_RACES,
   classLevels,
   completionistRank,
+  lastReincarnated,
   doneRanks,
   raceAtCap,
   loggedRanks,
@@ -253,7 +254,8 @@ describe('the plan', () => {
     expect(steps).toEqual(['reinc ber/mnk/rng Ogre', 'level ber/rng/wiz Ogre', 'reinc nec/pal/shm Ogre', 'level mnk/shm/wiz Ogre', 'reinc dru/mag/war Ogre'])
     // Then the next race in the order, three times.
     expect(stages.slice(3, 6).map((st) => st.reinc!.race)).toEqual(['Gnome', 'Gnome', 'Gnome'])
-    expect(stages[3].runs.map((r) => [...r.levels].sort().join('/'))).toEqual(['nec/pal'])
+    // Necromancer and Paladin, then (Druid, Warrior and Magician still at level 1) a second session to catch up (the player, 2026-12-01).
+    expect(stages[3].runs.map((r) => [...r.levels].sort().join('/'))).toEqual(['nec/pal', 'dru/war'])
     // No class gets a rank before every other has the one below it.
     const seen: Record<string, number> = { ...times }
     for (const r of stages.flatMap((st) => (st.reinc ? [st.reinc] : []))) {
@@ -282,7 +284,6 @@ describe('the plan', () => {
     // Without mains: Ranger for its stance, Berserker first in the game's order.
     expect([...makePlan(base)[0].runs[0].levels].sort()).toEqual(['ber', 'rng'])
     const mains = makePlan({ ...base, mains: ['mnk', 'shd', 'shm'] })
-    expect(mains[0].runs).toHaveLength(1)
     expect(mains[0].runs[0].levels).toContain('mnk')
 
     // All three mains reincarnated together: a second trio levels the third before the next reincarnation.
@@ -304,6 +305,36 @@ describe('the plan', () => {
     expect([...stages[0].reinc!.classes].sort()).toEqual(['pal', 'shd', 'war'])
     // Waiting longest alone would level Necromancer and Cleric, with no stance; Warrior goes instead of one.
     expect([...stages[1].runs[0].levels].sort()).toEqual(['clr', 'war'])
+  })
+
+  it('levels the classes at level 1 before the plan oldest first, mains still first (the player, 2026-12-01)', () => {
+    // Berserker and Necromancer (no stance) waited since two reincarnations ago, Cleric and Enchanter since the last.
+    const history = [
+      { at: T + 3 * 86400_000, classes: ['clr', 'enc', 'mnk'] as Trio },
+      { at: T + 86400_000, classes: ['nec', 'shm', 'pal'] as Trio },
+      { at: T, classes: ['ber', 'rng', 'mnk'] as Trio }
+    ]
+    expect(lastReincarnated(history)).toMatchObject({ ber: T, nec: T + 86400_000, clr: T + 3 * 86400_000, mnk: T + 3 * 86400_000 })
+    const base = input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false }, race: 'Gnome', raceCapped: false })
+    // All taken as waiting as long: Cleric and Berserker by the game's order. By age: Berserker and Necromancer.
+    expect([...makePlan(base)[0].runs[0].levels].sort()).toEqual(['ber', 'clr'])
+    expect([...makePlan({ ...base, waitingSince: lastReincarnated(history) })[0].runs[0].levels].sort()).toEqual(['ber', 'nec'])
+    // A main class at level 1 still comes first, whatever its age.
+    const mains = makePlan({ ...base, capped: { ...base.capped, mnk: false }, mains: ['mnk', 'shd', 'shm'], waitingSince: lastReincarnated(history) })
+    expect([...mains[0].runs[0].levels].sort()).toEqual(['ber', 'mnk'])
+  })
+
+  it('levels twice before a reincarnation when three or more classes wait at level 1, never three times (the player, 2026-12-01)', () => {
+    const two = makePlan(input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false }, race: 'Gnome', raceCapped: true }))
+    expect(two[0].runs).toHaveLength(0)
+    const five = makePlan(input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false, mag: false }, race: 'Gnome', raceCapped: true }))
+    expect(five[0].runs).toHaveLength(1)
+    // Levelling under way already (the race at level 1): it and one more, not a third.
+    const going = makePlan(
+      input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false, mag: false, dru: false }, race: 'Gnome', raceCapped: false })
+    )
+    expect(going[0].runs).toHaveLength(2)
+    for (const st of going.slice(0, -1)) expect(st.runs.length).toBeLessThanOrEqual(2)
   })
 
   it('spends one class with a stance on a trio, keeping the other for the next (the player, 2026-11-30)', () => {

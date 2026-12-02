@@ -551,7 +551,15 @@ export interface PlanInput {
   raceCapped: boolean
   /** The race of the last reincarnation made: it goes on to rank 3 before another race starts. */
   lastRace?: string
+  /** When each class was last reincarnated (ms): of the classes below the cap now, the oldest has waited longest. */
+  waitingSince?: Partial<Record<ClassId, number>>
 }
+
+/**
+ * Classes waiting at level 1 (the anchor aside) before a reincarnation that call for a second levelling
+ * session first: one trio after each reincarnation levels two of its three, so they pile up.
+ */
+export const CATCH_UP_WAITING = 3
 
 /** The most reincarnations a plan runs to: every race three times over. */
 const MAX_REINCS = 48
@@ -573,6 +581,13 @@ export function rankedLines(priority: readonly PriorityEntry[]): { classes: Clas
   for (const c of CLASS_ORDER) if (!classes.includes(c)) classes.push(c)
   for (const r of REINC_RACES) if (!races.includes(r.race)) races.push(r.race)
   return { classes, races }
+}
+
+/** When each class was last reincarnated, from the history (any order). */
+export function lastReincarnated(history: readonly Pick<ReincDone, 'at' | 'classes'>[]): Partial<Record<ClassId, number>> {
+  const out: Partial<Record<ClassId, number>> = {}
+  for (const h of history) for (const c of h.classes) out[c] = Math.max(out[c] ?? -Infinity, h.at)
+  return out
 }
 
 /** Reincarnations so far, by line: the rank, or how many the history shows when more (a line reincarnated at rank 3 gains nothing but still counts). */
@@ -613,13 +628,17 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * (the second adds nothing and leaves the next trio without one), and from a class that adds no XP
  * penalty to the anchor's and race's (the player, 2026-11-30: stance matters while levelling, not for
  * reincarnating, so a class with one may level before a class that waited longer). Then they go to the
- * classes that have waited at level 1 longest (the player's
+ * classes that have waited at level 1 longest, those below it before the plan by when they were
+ * reincarnated (the player, 2026-12-01: oldest first, after the main classes) (the player's
  * example: reincarnate Monk, Ranger and Berserker as Ogre, level Ranger and Berserker; reincarnate
  * Necromancer, Shaman and Paladin as Gnome, level Monk and Shaman; reincarnate Druid, Warrior and
  * Magician as Kerran, level Necromancer and Paladin). Between classes that have waited as long, the
  * pair that: has the most classes still below rank 3, carries the least XP penalty (10% for each
  * reincarnation of the most-reincarnated of the trio and race), has evasive stance rather than
  * defensive, has been reincarnated least, and comes highest in the player's order.
+ *
+ * When three or more classes wait at level 1 before a reincarnation, a second levelling trio comes
+ * first, one at most (the player, 2026-12-01: a double levelling session to catch up).
  *
  * The player's main classes come before all of that (the player, 2026-11-30: a main class can't wait at
  * level 1 for a reincarnation or two): a levelling trio takes every main below the cap it has room for,
@@ -643,7 +662,11 @@ export function makePlan(input: PlanInput): PlanStage[] {
   const needs = (c: ClassId) => tc(c) < REINC_RANKS
   /** When each class below the cap went to level 1: the number of the reincarnation, -1 for before the plan. */
   const since: Partial<Record<ClassId, number>> = {}
-  for (const c of CLASS_ORDER) if (!atCap[c]) since[c] = -1
+  // Below the cap already: in the order they were reincarnated (the player, 2026-12-01), oldest first, all
+  // before the plan's own; one reincarnation's classes waited as long, and a class with no time the longest.
+  const when = (c: ClassId) => input.waitingSince?.[c] ?? -Infinity
+  const ages = [...new Set(CLASS_ORDER.filter((c) => !atCap[c]).map(when))].sort((a, b) => a - b)
+  for (const c of CLASS_ORDER) if (!atCap[c]) since[c] = ages.indexOf(when(c)) - ages.length
   const mains = (input.mains ?? []).filter((c) => c !== anchor)
   const isMain = (c: ClassId) => mains.includes(c)
   const mainWaiting = () => mains.some((c) => !atCap[c])
@@ -667,7 +690,7 @@ export function makePlan(input: PlanInput): PlanStage[] {
         -Math.min(1, stanceOf(trio.filter((c) => fixed.includes(c) || isMain(c) || tc(c) <= floor))),
         // A second class with a stance adds nothing to the trio, and the trio after may lack one (the player, 2026-11-30).
         Math.max(0, trio.filter((c) => hasStance(c, 'evasive') || hasStance(c, 'defensive')).length - 1),
-        Math.max(-1, ...waited),
+        waited.length ? Math.max(...waited) : -1,
         waited.reduce((n, w) => n + w, 0),
         -pick.filter(needs).length,
         penalty(trio),
@@ -731,7 +754,10 @@ export function makePlan(input: PlanInput): PlanStage[] {
   }
   // Levelling under way now (the race played is below the cap, or a main class is): finished first.
   let runs: LevelRun[] = levelMains(race && raceAtCap[race] === false ? [levelRun(race)] : [])
+  const waiting = () => CLASS_ORDER.filter((c) => c !== anchor && !atCap[c]).length
   while (stages.length < MAX_REINCS && unfinished()) {
+    // Too many classes at level 1: one more levelling session before the reincarnation, never a third in a row (the player, 2026-12-01).
+    if (runs.length < 2 && waiting() >= CATCH_UP_WAITING) runs.push(levelRun(race))
     let reinc = nextReinc()
     for (let n = 0; !reinc && n < CLASS_ORDER.length; n++) {
       runs.push(levelRun(race))
