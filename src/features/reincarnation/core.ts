@@ -428,11 +428,26 @@ export function loggedReincarnations(events: readonly RankEvent[]): ReincDone[] 
 
 const sameTrio = (a: readonly ClassId[], b: readonly ClassId[]) => a.length === b.length && a.every((c) => b.includes(c))
 
+/** Whether the log saw this trio reincarnated within a day of `at`: then a reincarnation the player says they made at `at` is that one. */
+export function logSawIt(logged: readonly ReincDone[], classes: readonly ClassId[], at: number): boolean {
+  const DAY = 24 * 3600_000
+  return logged.some((l) => sameTrio(l.classes, classes) && Math.abs(l.at - at) < DAY)
+}
+
 /** The history to show: the log's reincarnations and the player's, newest first; one the player said and the log also saw (within a day) once. */
 export function reincHistory(logged: readonly ReincDone[], said: readonly ReincDone[]): ReincDone[] {
-  const DAY = 24 * 3600_000
-  const fromHand = said.filter((h) => !logged.some((l) => sameTrio(l.classes, h.classes) && Math.abs(l.at - h.at) < DAY))
+  const fromHand = said.filter((h) => !logSawIt(logged, h.classes, h.at))
   return [...logged, ...fromHand].sort((a, b) => b.at - a.at)
+}
+
+/**
+ * The hand ranks a reincarnation the player says they made sets: one more in each of its lines than
+ * they have now, unless the log already saw it (2026-12-01: Reincarnated clicked seconds after the
+ * game wrote the ranks put each line a rank too high, Gnome 3 for 2), when the log's ranks stand.
+ */
+export function doneRanks(keys: readonly ReincKey[], ranks: Partial<Record<ReincKey, Pick<LineRank, 'rank'>>>, logSaw: boolean, at: number): Partial<Record<ReincKey, HandRank>> {
+  if (logSaw) return {}
+  return Object.fromEntries(keys.map((k) => [k, { rank: Math.min(REINC_RANKS, (ranks[k]?.rank ?? 0) + 1), at }]))
 }
 
 /** Reincarnations left before every class has all three ranks: three a reincarnation, so a third of what is left, rounded up. */

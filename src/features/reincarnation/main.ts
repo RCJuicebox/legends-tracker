@@ -14,9 +14,11 @@ import {
   REINC_RANKS,
   classLevels,
   completionistRank,
+  doneRanks,
   emptyReincCharacter,
   loggedRanks,
   loggedReincarnations,
+  logSawIt,
   raceAtCap,
   rankOf,
   reincHistory,
@@ -143,11 +145,10 @@ export class ReincarnationTracker implements AppFeature {
       const trio = classes.map(classOf)
       if (race !== '' && !REINC_RACES.some((r) => r.race === race)) throw new Error('No such race.')
       const kept = this.kept(c)
-      const { ranks } = await this.ranks(ctx, c, kept)
+      const { events, ranks } = await this.ranks(ctx, c, kept)
       const at = Date.now()
-      const hand = { ...kept.hand }
       const keys: ReincKey[] = [...trio.map((x): ReincKey => `class:${x}`), ...(race ? [`race:${race}` as ReincKey] : [])]
-      for (const k of keys) hand[k] = { rank: Math.min(REINC_RANKS, (ranks[k]?.rank ?? 0) + 1), at }
+      const hand = { ...kept.hand, ...doneRanks(keys, ranks, logSawIt(loggedReincarnations(events), trio, at), at) }
       this.keep(c, { ...kept, hand, done: [...kept.done, { at, classes: trio, race, by: 'hand' }] })
       return this.state(ctx, c)
     })

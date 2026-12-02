@@ -6,9 +6,11 @@ import {
   REINC_RACES,
   classLevels,
   completionistRank,
+  doneRanks,
   raceAtCap,
   loggedRanks,
   loggedReincarnations,
+  logSawIt,
   makePlan,
   rankedLines,
   reincTimes,
@@ -133,6 +135,23 @@ describe('reincarnations from the log', () => {
       ['hand', 'war'],
       ['log', 'rog']
     ])
+  })
+
+  it('add no rank when the player clicks Reincarnated for one the log already saw', () => {
+    // 2026-12-01: the click came seconds after the game wrote the ranks, and Gnome went to 3 for 2.
+    const keys: ReincKey[] = ['class:rog', 'class:shd', 'class:wiz', 'race:Dark Elf']
+    const now: Partial<Record<ReincKey, { rank: number }>> = { 'class:rog': { rank: 1 }, 'race:Dark Elf': { rank: 1 } }
+    expect(logSawIt(seen, ['wiz', 'rog', 'shd'], T + 25_000)).toBe(true)
+    expect(doneRanks(keys, now, true, T + 25_000)).toEqual({})
+    // One the log missed (a gap in the log) still adds a rank to each line.
+    expect(logSawIt(seen, ['war', 'clr', 'pal'], T + 25_000)).toBe(false)
+    expect(logSawIt(seen, ['rog', 'shd', 'wiz'], T + 2 * 86400_000)).toBe(false)
+    expect(doneRanks(keys, { ...now, 'class:rog': { rank: 3 } }, false, T)).toEqual({
+      'class:rog': { rank: 3, at: T },
+      'class:shd': { rank: 1, at: T },
+      'class:wiz': { rank: 1, at: T },
+      'race:Dark Elf': { rank: 2, at: T }
+    })
   })
 })
 
