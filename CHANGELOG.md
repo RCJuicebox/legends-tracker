@@ -2,6 +2,14 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.33.0 (2026-12-02)
+
+- **Reincarnation: a second levelling session to catch up.** Each reincarnation sets three classes to level 1 and the trio after it levels two, so classes piled up, and some could wait at level 1 for nearly the whole plan. When three or more classes wait at level 1 before a reincarnation, the plan now levels a second trio first (never a third before the same reincarnation, unless too few classes are at 50 to reincarnate).
+
+- **Reincarnation: every levelling trio has a stance when one can be had.** When none of a trio's classes has an evasive or defensive stance, a class at 50 that has one now takes the place of the class that has waited least (never one of your main classes), as long as it adds no XP penalty. That can add a few trios to the plan.
+
+- **Reincarnation: the oldest wait goes first.** Classes already at level 1 now wait in the order they were reincarnated, after your main classes and the stance rule, instead of counting as having waited the same. The plan's explanation on the page is up to date with all of this.
+
 ## 2.32.0 (2026-12-01)
 
 - **Reincarnation: Reincarnated no longer counts a reincarnation twice.** Clicking **Reincarnated** on the plan just after reincarnating gave each class and the race one more rank on top of the one the log had already recorded, so they showed a rank too high: a race at 2 of 3 showed as done, and the plan moved on to the next race too early. When the log has already recorded the same three classes within a day, the click now keeps the log's ranks. A reincarnation the log missed still gets its ranks from the click. A rank left too high by an earlier click can be set again by hand, or sent back to what the log says with the mark beside it.
