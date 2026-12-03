@@ -315,13 +315,33 @@ describe('the plan', () => {
       { at: T, classes: ['ber', 'rng', 'mnk'] as Trio }
     ]
     expect(lastReincarnated(history)).toMatchObject({ ber: T, nec: T + 86400_000, clr: T + 3 * 86400_000, mnk: T + 3 * 86400_000 })
-    const base = input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false }, race: 'Gnome', raceCapped: false })
+    // The anchor has a stance (Rogue), so stance does not decide it.
+    const base = input({ anchor: 'rog', times: { 'class:rog': 3 }, capped: { ber: false, nec: false, clr: false, enc: false }, race: 'Gnome', raceCapped: false })
     // All taken as waiting as long: Cleric and Berserker by the game's order. By age: Berserker and Necromancer.
     expect([...makePlan(base)[0].runs[0].levels].sort()).toEqual(['ber', 'clr'])
     expect([...makePlan({ ...base, waitingSince: lastReincarnated(history) })[0].runs[0].levels].sort()).toEqual(['ber', 'nec'])
     // A main class at level 1 still comes first, whatever its age.
     const mains = makePlan({ ...base, capped: { ...base.capped, mnk: false }, mains: ['mnk', 'shd', 'shm'], waitingSince: lastReincarnated(history) })
     expect([...mains[0].runs[0].levels].sort()).toEqual(['ber', 'mnk'])
+  })
+
+  it('brings a class with a stance at the cap when none waiting has one, in place of the newest wait (the player, 2026-12-02)', () => {
+    const at = { 'class:wiz': 3, 'class:brd': 1 }
+    const waitingSince = { ber: T, nec: T + 1000 }
+    const plan = makePlan(input({ times: at, capped: { ber: false, nec: false }, race: 'Gnome', raceCapped: false, waitingSince }))
+    const run = plan[0].runs[0]
+    expect(run.levels).toEqual(['ber'])
+    expect(run.classes).toHaveLength(3)
+    expect(trioNotes(run.classes).evasive.length + trioNotes(run.classes).defensive.length).toBe(1)
+    // The class brought along adds no penalty to the Wizard's.
+    expect(run.penalty).toBe(30)
+    // Two main classes keep both places, stance or not.
+    const mains = makePlan(input({ times: at, capped: { shm: false, nec: false, ber: false }, race: 'Gnome', raceCapped: false, mains: ['shm', 'nec'] }))
+    expect([...mains[0].runs[0].levels].sort()).toEqual(['nec', 'shm'])
+    // Every levelling trio of a whole plan has a stance.
+    const all = makePlan(input({ times: {}, capped: {}, race: 'Ogre', raceCapped: true }))
+    const bare = all.flatMap((st) => st.runs).filter((r) => trioNotes(r.classes).evasive.length + trioNotes(r.classes).defensive.length === 0)
+    expect(bare).toEqual([])
   })
 
   it('levels twice before a reincarnation when three or more classes wait at level 1, never three times (the player, 2026-12-01)', () => {

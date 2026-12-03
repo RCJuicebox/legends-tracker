@@ -637,6 +637,9 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * reincarnation of the most-reincarnated of the trio and race), has evasive stance rather than
  * defensive, has been reincarnated least, and comes highest in the player's order.
  *
+ * A trio that would still have no stance brings a class with one that is at the cap (adding no penalty) in
+ * place of the class that has waited least, never of a main (the player, 2026-12-02).
+ *
  * When three or more classes wait at level 1 before a reincarnation, a second levelling trio comes
  * first, one at most (the player, 2026-12-01: a double levelling session to catch up).
  *
@@ -671,6 +674,10 @@ export function makePlan(input: PlanInput): PlanStage[] {
   const isMain = (c: ClassId) => mains.includes(c)
   const mainWaiting = () => mains.some((c) => !atCap[c])
   const stanceOf = (cs: readonly ClassId[]) => (cs.some((c) => hasStance(c, 'evasive')) ? 2 : cs.some((c) => hasStance(c, 'defensive')) ? 1 : 0)
+
+  /** The class at the cap to bring along for what it has: not in the trio, adding no penalty, reincarnated least. */
+  const carryFor = (trio: readonly ClassId[], floor: number, has: (c: ClassId) => boolean): ClassId | undefined =>
+    order.classes.filter((c) => !trio.includes(c) && atCap[c] && tc(c) <= floor && has(c)).sort((a, b) => tc(a) - tc(b))[0]
 
   /** One levelling trio as `as`: the anchor and the best classes below the cap; at the cap after it. */
   const levelRun = (as: string): LevelRun => {
@@ -715,8 +722,14 @@ export function makePlan(input: PlanInput): PlanStage[] {
     const floor = penalty(classes)
     for (const s of ['evasive', 'defensive'] as const) {
       if (classes.length >= 3 || stanceOf(classes) >= (s === 'evasive' ? 2 : 1)) continue
-      const carry = order.classes.filter((c) => !classes.includes(c) && atCap[c] && tc(c) <= floor && hasStance(c, s)).sort((a, b) => tc(a) - tc(b))[0]
+      const carry = carryFor(classes, floor, (c) => hasStance(c, s))
       if (carry) classes.push(carry)
+    }
+    // Still no stance: the class that has waited least (never a main) gives its place to one at the cap (the player, 2026-12-02).
+    if (stanceOf(classes) === 0 && pick.some((c) => !isMain(c))) {
+      const carry = carryFor(classes, floor, (c) => stanceOf([c]) > 0)
+      const out = pick.filter((c) => !isMain(c)).sort((a, b) => since[b]! - since[a]! || pos(b) - pos(a))[0]
+      if (carry && pick.length > 1) classes[classes.indexOf(out)] = carry
     }
     const levels = classes.filter((c) => !atCap[c])
     const raceLevels = !!as && raceAtCap[as] === false
