@@ -62,7 +62,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null)
   const [open, setOpen] = useState(false)
   const cancel = useRef(false)
-  // Every piece owned and every Storage exaltation, whoever may use them; the trio is each search's own.
+  // Every piece owned, whoever may use it; the trio is each search's own. Storage exaltations are left out,
+  // neither judged nor put into pieces (Dan, 2026-12-07: "They require too much judgement": the check had
+  // Gnoll Hide Lariat's stun proc go with no reason he could see).
   // Each search runs twice: as merged now, and each piece as if merged to +10 (SWEEP_MERGE), from its wiki stats.
   const byKey = useMemo(() => new Map(m.catalog.map((it) => [itemKey(it.title), it])), [m.catalog])
   const fullPieces = useMemo(
@@ -74,12 +76,12 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
     [m.pieces, byKey]
   )
   const input = useMemo<GearInput>(
-    () => ({ pieces: m.pieces, exaltations: m.storedExaltations, wearer: m.wearer, weights: m.weights, twoHanders: true, hands: null, worth: null, effects: m.effects.inputs }),
-    [m.pieces, m.storedExaltations, m.wearer, m.weights, m.effects.inputs]
+    () => ({ pieces: m.pieces, exaltations: [], wearer: m.wearer, weights: m.weights, twoHanders: true, hands: null, worth: null, effects: m.effects.inputs }),
+    [m.pieces, m.wearer, m.weights, m.effects.inputs]
   )
   const fullInput = useMemo<GearInput>(() => ({ ...input, pieces: fullPieces }), [input, fullPieces])
   const stale = !!checked && checked.fingerprint !== sweepFingerprint(input)
-  // What can go: owned pieces (worn aside) and Storage exaltations the sweep judged and nothing keeps.
+  // What can go: owned pieces (worn aside) the sweep judged and nothing keeps.
   const go = useMemo(() => {
     if (!sweep) return []
     const judged = new Set(sweep.judged)
@@ -92,9 +94,8 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       out.set(name, e)
     }
     for (const p of m.pieces) if (p.from !== 'worn') add(p.item.name, p.from === 'storage' ? 'Storage › Equipment' : p.from === 'pet' ? 'On your pet' : placeLabel(p.item.location))
-    for (const e of m.storedExaltations) add(e.item.name, 'Storage › Exaltations')
     return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
-  }, [sweep, m.pieces, m.storedExaltations])
+  }, [sweep, m.pieces])
 
   // The Magician's newest pet of each kind by SWEEP_LEVEL (core/trioSweep.ts's petSweepSpells), dressed
   // from what is owned but not worn: the pet cannot wear what you do. (Let it pick from worn gear and it
@@ -170,12 +171,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       // The two passes' pieces are in the same order, so one input names both passes' uses.
       const jobs = [...fullJobs, ...nowJobs]
       const uses = [...full, ...now]
-      // The best focus of each line for each class, from what the items carry (their exaltations' too) and
-      // the Storage exaltations, read for every class: the page's own focus report is the trio played's.
-      const owned: { name: string; focus: string; r: FocusCarrier['r'] }[] = [
-        ...m.pieces.flatMap((p) => m.fociOf(p.item).map((f) => ({ name: p.item.name, focus: f.name, r: p.r }))),
-        ...m.storedExaltations.flatMap((e) => (e.focus ? [{ name: e.item.name, focus: e.focus, r: e.r }] : []))
-      ]
+      // The best focus of each line for each class, from what the items carry (their exaltations' too),
+      // read for every class: the page's own focus report is the trio played's.
+      const owned: { name: string; focus: string; r: FocusCarrier['r'] }[] = m.pieces.flatMap((p) => m.fociOf(p.item).map((f) => ({ name: p.item.name, focus: f.name, r: p.r })))
       const report = owned.length
         ? await act(
             'gear:foci',
@@ -201,7 +199,10 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         uses,
         [
           onPetKeeps((m.pet.data?.gear?.items ?? []).map((g) => g.name)),
-          epicKeeps([...m.pieces.map((p) => p.item.name), ...m.storedExaltations.map((e) => e.item.name)], epicUsesOf),
+          epicKeeps(
+            m.pieces.map((p) => p.item.name),
+            epicUsesOf
+          ),
           pets.keep,
           bestFocusCarriers(carriers)
         ],
@@ -245,13 +246,13 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         What you own (worn aside) that no trio would wear: the best use of what you own is worked out for every trio of three classes ({num(allTrios().length)}) under each of the{' '}
         {SWEEP_ROLES.length} roles ({SWEEP_ROLES.join(', ')}), at level {SWEEP_LEVEL}, each piece as merged now and again as if merged to +{SWEEP_MERGE} (motes take anything
         there), with your race and stats and your melee for worn effects and procs, each hand's weapon counted as often as it swings for that trio's classes (the offhand only when
-        they dual wield). A piece or a Storage exaltation none of those sets wears can go, unless a pet&apos;s best set wears it or it is the best focus you own in its line for
-        some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play shows). The pets are a Magician&apos;s newest of each element, each a
-        Warrior with a second class of its own, that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots, under each pet role (
-        {Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best two-hander stay too,
-        ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic or class spell quest takes (Goals › Epics&apos; lists)
-        stays, and so does what your pet wears now (<span className="mono">/pet inventory check</span>). A spare of something you wear stays too, to merge it up. Gear&apos;s
-        &ldquo;Where everything is&rdquo; marks each item; a recipe you starred still keeps what it takes.
+        they dual wield). A piece none of those sets wears can go (Storage exaltations are left out: what to keep of those is your call), unless a pet&apos;s best set wears it or
+        it is the best focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play shows). The pets are a
+        Magician&apos;s newest of each element, each a Warrior with a second class of its own, that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots,
+        under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best
+        two-hander stay too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic or class spell quest takes (Goals ›
+        Epics&apos; lists) stays, and so does what your pet wears now (<span className="mono">/pet inventory check</span>). A spare of something you wear stays too, to merge it up.
+        Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you starred still keeps what it takes.
       </span>
       {running && (
         <div className="stack gap-4">
