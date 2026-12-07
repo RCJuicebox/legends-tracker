@@ -75,6 +75,8 @@ export interface GearModel {
   effectsOfItem: (name: string) => OwnEffects | undefined
   /** Every exaltation kept in Storage with a focus, worn effect or proc, whoever may use it. */
   storedExaltations: Exaltation[]
+  /** Another trio's weights under a role, for the every-trio sweep (useCharacterWeights.ts). */
+  weightsFor: ReturnType<typeof useCharacterWeights>['weightsFor']
   /** Whether the era buttons hide a catalog item. */
   eraHidden: (c: CatalogItem) => boolean
   /** Exaltations kept in Storage, free to put in a piece's focus slot. */
@@ -194,6 +196,7 @@ export function useGearModel(view: InventoryView, sheet: CharacterSheet | null, 
         effects,
         effectsOfItem,
         storedExaltations,
+        weightsFor: character.weightsFor,
         eraHidden,
         exaltations,
         pet,

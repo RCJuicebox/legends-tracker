@@ -5,7 +5,9 @@ import { useRemembered } from '../remember'
 import { useInvoke } from '../hooks'
 import { useCatalog } from '../gear/useCatalog'
 import { OPTIMIZED_KEY, type OptimizedPick } from '../gear/optimized'
-import { judgeOwned } from '../../../core/gearJudge'
+import { judgeOwned, type TrioVerdicts } from '../../../core/gearJudge'
+import { readSweep } from '../../../core/trioSweep'
+import { SWEEP_KEY } from '../gear/TrioSweepCard'
 import type { Wearer } from '../../../core/gearFinder'
 import { showError } from '../toast'
 import { Ago, FilterBox, GameCommand, Pending, Segmented, Tabs } from '../components/ui'
@@ -409,9 +411,15 @@ function Carried({ view, classes }: { view: InventoryView; classes: string[] }) 
   const wantedQ = useInvoke('trade:wanted')
   const wanted = useMemo(() => new Set(Object.keys(wantedQ.data ?? {})), [wantedQ.data])
   const wornNames = useMemo(() => inv.worn.map((it) => it.name), [inv])
+  // Gear › Optimize's every-trio check, once run for this character.
+  const [sweepSaved] = useRemembered<unknown>(`${SWEEP_KEY}.${view.character}`, null)
+  const trios = useMemo<TrioVerdicts | null>(() => {
+    const s = readSweep(sweepSaved)
+    return s ? { judged: new Set(s.judged), keep: s.keep, searches: s.searches } : null
+  }, [sweepSaved])
   const wearer = useMemo<Wearer | null>(() => (classes.length ? { classes, race: '', level: 100 } : null), [classes])
   const judge = (name: string, kind: Filter) =>
-    kind === 'all' ? null : judgeOwned({ name, kind, worn: wornNames, picks: pickNames, catalog: byKey, wearer, wanted, value: view.items[itemKey(name)]?.use?.value })
+    kind === 'all' ? null : judgeOwned({ name, kind, worn: wornNames, picks: pickNames, catalog: byKey, wearer, wanted, value: view.items[itemKey(name)]?.use?.value, trios })
   const rows = useMemo(() => {
     const out: { kind: Filter; name: string; where: string; count: number }[] = []
     const add = (kind: Filter, list: InvItem[]) => {
@@ -471,9 +479,9 @@ function Carried({ view, classes }: { view: InventoryView; classes: string[] }) 
               {(() => {
                 const v = judge(r.name, r.kind)
                 return v ? (
-                  <span className={`chip small ${v.verdict === 'keep' ? 'ok' : v.verdict === 'sell' ? 'warn' : ''}`} title={v.why}>
+                  <span className={`chip small ${v.verdict === 'keep' ? 'ok' : v.verdict === 'sell' || v.verdict === 'go' ? 'warn' : ''}`} title={v.why}>
                     {' '}
-                    {v.verdict === 'fodder' ? 'merge fodder' : v.verdict}
+                    {v.verdict === 'fodder' ? 'merge fodder' : v.verdict === 'go' ? 'can go' : v.verdict}
                   </span>
                 ) : null
               })()}

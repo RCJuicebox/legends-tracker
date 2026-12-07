@@ -1,0 +1,188 @@
+import { useMemo, useRef, useState } from 'react'
+import { act, showError } from '../toast'
+import { useInvoke } from '../hooks'
+import { remember, useRemembered } from '../remember'
+import { CLASS_TABLE } from '../../../shared/game/classes'
+import { num } from '../../../core/format'
+import { placeLabel } from '../../../core/inventory'
+import { isMergeSpare, storageMarksOf } from '../../../core/storageMarks'
+import { allTrios, bestFocusCarriers, readSweep, sweepFingerprint, sweepResult, SWEEP_LEVEL, SWEEP_ROLES, type FocusCarrier, type SweepJob } from '../../../core/trioSweep'
+import type { GearInput } from '../../../core/gearWork'
+import type { GearModel } from './useGearModel'
+import { runSweep } from './sweepRunner'
+import { Disclosure } from '../components/ui'
+import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
+
+// Gear › Optimize: what is best in slot for no trio (core/trioSweep.ts), so it can go. The sweep's verdicts
+// are kept per character for Gear's "Where everything is", and a skin that draws them (storageMarks in its
+// legends-tracker.json) lists what can go from Storage beside its lists (core/storageMarks.ts).
+
+/** Remembered under `${SWEEP_KEY}.${character}`. */
+export const SWEEP_KEY = 'gear.trioSweep'
+
+export function TrioSweepCard({ m }: { m: GearModel }) {
+  const character = m.view.character
+  const [saved] = useRemembered<unknown>(`${SWEEP_KEY}.${character}`, null)
+  const sweep = readSweep(saved)
+  const builds = useInvoke('skins:builds')
+  const skins = (builds.data ?? []).filter((b) => b.storageMarks)
+  const rebuild = useSkinBuild(character)
+  const [marking, setMarking] = useState(false)
+  const [running, setRunning] = useState<{ done: number; total: number } | null>(null)
+  const [open, setOpen] = useState(false)
+  const cancel = useRef(false)
+  // Every piece owned and every Storage exaltation, whoever may use them; the trio is each search's own.
+  const input = useMemo<GearInput>(
+    () => ({ pieces: m.pieces, exaltations: m.storedExaltations, wearer: m.wearer, weights: m.weights, twoHanders: true, hands: null, worth: null, effects: m.effects.inputs }),
+    [m.pieces, m.storedExaltations, m.wearer, m.weights, m.effects.inputs]
+  )
+  const stale = !!sweep && sweep.fingerprint !== sweepFingerprint(input)
+  // What can go: owned pieces (worn aside) and Storage exaltations the sweep judged and nothing keeps.
+  const go = useMemo(() => {
+    if (!sweep) return []
+    const judged = new Set(sweep.judged)
+    const worn = m.pieces.filter((p) => p.from === 'worn').map((p) => p.item.name)
+    const out = new Map<string, { name: string; where: Set<string> }>()
+    const add = (name: string, where: string) => {
+      if (sweep.keep[name] !== undefined || !judged.has(name) || isMergeSpare(name, worn)) return
+      const e = out.get(name) ?? { name, where: new Set<string>() }
+      e.where.add(where)
+      out.set(name, e)
+    }
+    for (const p of m.pieces) if (p.from !== 'worn') add(p.item.name, p.from === 'storage' ? 'Storage › Equipment' : p.from === 'pet' ? 'On your pet' : placeLabel(p.item.location))
+    for (const e of m.storedExaltations) add(e.item.name, 'Storage › Exaltations')
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }, [sweep, m.pieces, m.storedExaltations])
+
+  const run = async () => {
+    cancel.current = false
+    const caps = await act(
+      'stats:caps',
+      CLASS_TABLE.map((c) => c.id),
+      SWEEP_LEVEL
+    )
+    if (!caps) return
+    const jobs: SweepJob[] = allTrios().flatMap((trio) => SWEEP_ROLES.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors) })))
+    setRunning({ done: 0, total: jobs.length })
+    try {
+      const uses = await runSweep(
+        input,
+        jobs,
+        (done) => setRunning({ done, total: jobs.length }),
+        () => cancel.current
+      )
+      if (!uses) return
+      // The best focus of each line for each class, from what the items carry (their exaltations' too) and
+      // the Storage exaltations, read for every class: the page's own focus report is the trio played's.
+      const owned: { name: string; focus: string; r: FocusCarrier['r'] }[] = [
+        ...m.pieces.flatMap((p) => m.fociOf(p.item).map((f) => ({ name: p.item.name, focus: f.name, r: p.r }))),
+        ...m.storedExaltations.flatMap((e) => (e.focus ? [{ name: e.item.name, focus: e.focus, r: e.r }] : []))
+      ]
+      const report = owned.length
+        ? await act(
+            'gear:foci',
+            [...new Set(owned.map((o) => o.focus))],
+            CLASS_TABLE.map((c) => c.id),
+            SWEEP_LEVEL,
+            character,
+            14
+          )
+        : null
+      if (owned.length && !report) return
+      const label = (line: string, kind: string) => report?.lines.find((l) => l.key === line)?.label ?? kind
+      const carriers = owned.flatMap((o): FocusCarrier[] => {
+        const f = report?.foci[o.focus]
+        // Stronger first, then reaching higher-level spells: what any trio's spells would get of it.
+        return f ? [{ name: o.name, focus: o.focus, line: f.line, label: label(f.line, f.kind), eff: f.pct + f.maxLevel / 1000, r: o.r }] : []
+      })
+      // Kept even when the card is gone by the time it finishes.
+      remember(`${SWEEP_KEY}.${character}`, sweepResult(input, jobs, uses, bestFocusCarriers(carriers), Date.now()))
+    } catch (err) {
+      showError('The trio check stopped', err)
+    } finally {
+      setRunning(null)
+    }
+  }
+  const mark = async (skin: string) => {
+    if (!sweep || !m.view.inventory) return
+    setMarking(true)
+    const worn = m.pieces.filter((p) => p.from === 'worn').map((p) => p.item.name)
+    const marks = storageMarksOf(sweep, m.view.inventory.keyRing, character.split('_')[0], worn)
+    // act() says what went wrong itself; marks that were not written are not rebuilt.
+    if (await act('skins:saveStorageMarks', skin, marks)) await rebuild.run(skin)
+    setMarking(false)
+  }
+  const kept = sweep ? Object.keys(sweep.keep).length : 0
+  return (
+    <div className="card stack gap-8">
+      <div className="row">
+        <h2 style={{ margin: 0 }}>Best in slot for any trio</h2>
+        <span className="grow" />
+        {running ? (
+          <button className="btn small ghost" onClick={() => (cancel.current = true)}>
+            Stop
+          </button>
+        ) : (
+          <button className="btn small primary" onClick={() => void run()}>
+            {sweep ? 'Check again' : 'Check every trio'}
+          </button>
+        )}
+      </div>
+      <span className="faint small">
+        What you own (worn aside) that no trio would wear: the best use of what you own is worked out for every trio of three classes ({num(allTrios().length)}) under each of the{' '}
+        {SWEEP_ROLES.length} roles ({SWEEP_ROLES.join(', ')}), at level {SWEEP_LEVEL} with your race and stats and your melee for worn effects and procs. A piece or a Storage
+        exaltation none of those sets wears can go, unless it is the best focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells,
+        which only the trio you play shows). A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you
+        starred still keeps what it takes.
+      </span>
+      {running && (
+        <div className="stack gap-4">
+          <span className="small">
+            {num(running.done)} of {num(running.total)} searches
+          </span>
+          <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={running.total} aria-valuenow={running.done}>
+            <i style={{ width: `${(100 * running.done) / running.total}%` }} />
+          </div>
+        </div>
+      )}
+      {sweep && !running && (
+        <>
+          {stale && <span className="notice warn">What you own has changed since this ran: check again before getting rid of anything.</span>}
+          <span>
+            <b>{num(go.length)}</b> can go; {num(kept)} kept, of {num(sweep.judged.length)} judged ({new Date(sweep.at).toLocaleString()}).
+          </span>
+          {go.length > 0 && (
+            <>
+              <Disclosure open={open} onToggle={() => setOpen(!open)}>
+                What can go
+              </Disclosure>
+              {open && (
+                <div className="lt-list">
+                  {go.map((g) => (
+                    <div key={g.name} className="lt-row">
+                      <span className="lt-row-name" title={g.name}>
+                        {g.name}
+                      </span>
+                      <span className="muted small">{[...g.where].join(', ')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {skins.length > 0 && (
+            <div className="row">
+              <span className="small muted">List what can go from Storage beside the Storage window&apos;s lists:</span>
+              {skins.map((b) => (
+                <button key={b.skin} className="btn small" disabled={marking || !!rebuild.busy} onClick={() => void mark(b.skin)}>
+                  {marking && rebuild.busy === b.skin ? 'Rebuilding…' : `Mark in ${b.skin}`}
+                </button>
+              ))}
+            </div>
+          )}
+          <SkinBuildOutcome build={rebuild} character={character} />
+        </>
+      )}
+    </div>
+  )
+}

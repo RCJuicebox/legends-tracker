@@ -22,4 +22,16 @@ describe('keep, sell or merge fodder (FEAT-034)', () => {
     // Not equipment the wiki knows: not the app's to judge.
     expect(judgeOwned({ ...base, name: 'Tattered Note', kind: 'bags' })).toBeNull()
   })
+
+  it('after the every-trio check: keeps what a trio wears, and what none does can go', () => {
+    const trios = { judged: new Set(['Warrior Ring', 'Old Ring', 'Cloak of Flames']), keep: { 'Warrior Ring': "War/Clr/Pal's best set wears it (Tank)" }, searches: 2240 }
+    expect(judgeOwned({ ...base, name: 'Warrior Ring', kind: 'bank', trios })).toEqual({ verdict: 'keep', why: "War/Clr/Pal's best set wears it (Tank)" })
+    expect(judgeOwned({ ...base, name: 'Old Ring', kind: 'keyring', value: '2s', trios })).toEqual({
+      verdict: 'go',
+      why: "no trio's best set wears it (2240 searches); it sells for 2s"
+    })
+    // A spare of something worn is still worth merging.
+    expect(judgeOwned({ ...base, name: 'Cloak of Flames', kind: 'bags', trios })?.verdict).toBe('fodder')
+    expect(judgeOwned({ ...base, name: 'Tattered Note', kind: 'bags', trios })).toBeNull()
+  })
 })

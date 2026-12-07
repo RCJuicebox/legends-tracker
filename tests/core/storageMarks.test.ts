@@ -1,84 +1,53 @@
 import { describe, expect, it } from 'vitest'
-import { exaltedCopy, type Exaltation, type Piece, type PieceSource, type Plan } from '../../src/core/gearOptimizer'
-import { restrictions } from '../../src/core/gearFinder'
 import { sanitizeStorageMarks, storageMarksOf } from '../../src/core/storageMarks'
+import type { SweepResult } from '../../src/core/trioSweep'
 
-const r = restrictions('Slot: PRIMARY<br>\nClass: ALL<br>\nRace: ALL<br>')
-const piece = (name: string, from: PieceSource): Piece => ({
-  item: { location: from === 'storage' ? 'Storage' : 'Primary', name, id: 0, count: 1, augs: [] },
-  from,
-  key: name.toLowerCase(),
-  r,
-  stats: null,
-  foci: [],
-  lore: false
-})
-const exalt = (name: string, from: PieceSource = 'storage'): Exaltation => ({
-  item: { location: 'Storage', name, id: 0, count: 1, augs: [] },
-  from,
-  focus: '',
-  proc: 'Flux',
-  r
-})
-const planOf = (slots: string[], after: (Piece | null)[]): Plan => ({
-  slots,
-  before: after.map(() => null),
-  after,
-  slotScoreBefore: [],
-  slotScoreAfter: [],
-  hasteBefore: 0,
-  hasteAfter: 0,
-  focusBefore: 0,
-  focusAfter: 0,
-  effectsBefore: 0,
-  effectsAfter: 0,
-  locked: []
-})
+const sweep: SweepResult = {
+  version: 1,
+  at: 0,
+  fingerprint: '',
+  searches: 2240,
+  judged: ['Gladius', 'Painbringer +8', 'Gladius (Exaltation)', 'SoulFire (Exaltation)'],
+  keep: { 'Painbringer +8': 'War/Clr/Shm (Tank)', 'SoulFire (Exaltation)': 'Mnk/Shd/Shm (Melee)' }
+}
 
 describe('storageMarksOf', () => {
-  it('lists the stored pieces the set wears and the stored exaltations it puts in any piece, slot by slot', () => {
-    const stored = piece('Painbringer +8', 'storage')
-    const worn = piece('Skycleaver', 'worn')
-    const plan = planOf(
-      ['Primary', 'Secondary', 'Range', 'Waist'],
-      [exaltedCopy(stored, exalt('Fluxbladed Axe (Exaltation)'), 'proc'), exaltedCopy(worn, exalt('SoulFire (Exaltation)'), 'proc'), null, piece('Belt', 'bags')]
-    )
-    expect(storageMarksOf(plan, 'Tester', { equipment: 3, exaltations: 5 })).toEqual({
+  it('lists what can go from each Storage tab, copies counted, and leaves out what was not judged', () => {
+    const keyRing = [
+      { kind: 'Equipment', name: 'Painbringer +8', id: 1 },
+      { kind: 'Equipment', name: 'Gladius', id: 2 },
+      { kind: 'Equipment', name: 'Quest Thing', id: 3 },
+      { kind: 'Equipment', name: 'Cloak of Flames +3', id: 7 },
+      { kind: 'Augmentation', name: 'Gladius (Exaltation)', id: 4 },
+      { kind: 'Augmentation', name: 'Gladius (Exaltation)', id: 4 },
+      { kind: 'Augmentation', name: 'SoulFire (Exaltation)', id: 5 },
+      { kind: 'Activated', name: 'Holy Steed', id: 6 }
+    ]
+    expect(storageMarksOf({ ...sweep, judged: [...sweep.judged, 'Cloak of Flames +3'] }, keyRing, 'Tester', ['Cloak of Flames +5'])).toEqual({
       version: 1,
       character: 'Tester',
-      equipment: [{ name: 'Painbringer +8', slot: 'Primary' }],
-      exaltations: [
-        { name: 'Fluxbladed Axe (Exaltation)', slot: 'Primary', kind: 'proc' },
-        { name: 'SoulFire (Exaltation)', slot: 'Secondary', kind: 'proc' }
-      ],
-      totals: { equipment: 3, exaltations: 5 }
+      searches: 2240,
+      tabs: {
+        equipment: { total: 4, kept: 2, go: [{ name: 'Gladius', count: 1 }] },
+        exaltations: { total: 3, kept: 1, go: [{ name: 'Gladius (Exaltation)', count: 2 }] }
+      }
     })
-  })
-
-  it('leaves out exaltations that are not kept in Storage', () => {
-    const plan = planOf(['Primary'], [exaltedCopy(piece('Axe', 'bags'), exalt('Other (Exaltation)', 'bags'), 'proc')])
-    expect(storageMarksOf(plan, 'Tester', { equipment: 0, exaltations: 0 }).exaltations).toEqual([])
   })
 })
 
 describe('sanitizeStorageMarks', () => {
-  it('keeps plain names, known kinds and counts no lower than what is listed', () => {
+  it('keeps plain names and counts, totals no lower than what is listed', () => {
     expect(
       sanitizeStorageMarks({
         character: 'Tester\u0007',
-        equipment: [{ name: ' Painbringer +8 ', slot: 'Primary' }, { name: '', slot: 'Primary' }, 'junk'],
-        exaltations: [
-          { name: 'Fluxbladed Axe (Exaltation)', slot: 'Primary', kind: 'proc' },
-          { name: 'Bad', slot: 'Primary', kind: 'click' }
-        ],
-        totals: { equipment: -1, exaltations: 24 }
+        searches: 2240,
+        tabs: { equipment: { total: -1, kept: 2, go: [{ name: ' Gladius ', count: 2 }, { name: '' }, 'junk'] } }
       })
     ).toEqual({
       version: 1,
       character: 'Tester',
-      equipment: [{ name: 'Painbringer +8', slot: 'Primary' }],
-      exaltations: [{ name: 'Fluxbladed Axe (Exaltation)', slot: 'Primary', kind: 'proc' }],
-      totals: { equipment: 1, exaltations: 24 }
+      searches: 2240,
+      tabs: { equipment: { total: 4, kept: 2, go: [{ name: 'Gladius', count: 2 }] }, exaltations: { total: 0, kept: 0, go: [] } }
     })
   })
 

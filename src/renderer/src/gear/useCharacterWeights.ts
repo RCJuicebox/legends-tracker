@@ -5,8 +5,9 @@ import { readStatsInputs } from '../../../core/statsInputs'
 import { acWorth, characterAcInputs } from '../../../core/statsModel'
 import { computeAc } from '../../../core/acModel'
 import { wornSummary } from '../../../core/wornGear'
-import { handWeights, type HandWeights, type Wearer } from '../../../core/gearFinder'
-import { conversions, derivedMelee, meleeSlopes, rawWeights, ROLE_PRESETS, type RoleWeights } from '../../../core/statValue'
+import { handWeights, type HandWeights, type Wearer, type Weights } from '../../../core/gearFinder'
+import { conversions, derivedMelee, meleeSlopes, rawWeights, ROLE_PRESETS, type ClassFactors, type RoleWeights } from '../../../core/statValue'
+import type { SweepRole } from '../../../core/trioSweep'
 import { aaTotal } from '../../../core/aa'
 import {
   DOUBLE_ATTACK,
@@ -68,14 +69,15 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
   const level = stats.level ?? 50
   // What 1% more melee damage takes in Offense and haste, at this character's numbers (LT-738): the
   // Stats window's Attack and Attack Speed when read, else its best weapon skill and strength.
-  const slopes = useMemo(() => {
+  const slopeInputs = useMemo(() => {
     const w = sheetStats.window?.values ?? {}
     const bestWeapon = Math.max(0, ...WEAPON_SKILLS.map(([id]) => sheetStats.skills[id] ?? 0))
     const offense = w.Attack?.[0] ?? windowOffense(bestWeapon, w.Strength?.[0] ?? (sheetStats.strength || 150))
     // Attack Speed reads 100 with no haste; a guess until a reading with known haste settles it.
     const speed = w['Attack Speed']?.[0]
-    return meleeSlopes({ monk: classKey.split(',').includes('mnk'), offense, hastePct: speed && speed > 100 ? speed - 100 : 0 })
-  }, [sheetStats, classKey])
+    return { offense, hastePct: speed && speed > 100 ? speed - 100 : 0 }
+  }, [sheetStats])
+  const slopes = useMemo(() => meleeSlopes({ monk: classKey.split(',').includes('mnk'), ...slopeInputs }), [slopeInputs, classKey])
   // Custom weights saved before a weight existed read it as the Balanced role has it. The Melee role's
   // Offense and haste are derived from its weapon damage weight at this character's numbers.
   const role = useMemo(() => {
@@ -85,12 +87,10 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
   }, [preset, custom, slopes])
   // What a point of each stat buys this character: its classes, its current stats (the Stats
   // window's when read, else the sheet's), and its AAs.
-  const conv = useMemo(() => {
+  const convInputs = useMemo(() => {
     const w = sheetStats.window?.values ?? {}
     const cur = (label: string, fallback: number) => w[label]?.[0] ?? fallback
-    return conversions({
-      classes: sheetStats.classes.filter(Boolean),
-      factors,
+    return {
       stats: {
         STR: cur('Strength', sheetStats.strength || 150),
         STA: cur('Stamina', 150),
@@ -101,8 +101,19 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
       },
       hpBonusPct: aaTotal(sheetStats.aa, 'base_hp_pct'),
       evasionPct: sheetStats.overrides.evasion ?? aaTotal(sheetStats.aa, 'avoidance_pct')
-    })
-  }, [sheetStats, factors])
+    }
+  }, [sheetStats])
+  const conv = useMemo(() => conversions({ classes: sheetStats.classes.filter(Boolean), factors, ...convInputs }), [sheetStats, factors, convInputs])
+  // Another trio's weights under a role, for the every-trio sweep (core/trioSweep.ts): this character's
+  // stats and melee with that trio's classes (`factors` for every class), AC as if under the soft cap.
+  const weightsFor = useCallback(
+    (trio: string[], preset: SweepRole, allFactors: Record<string, ClassFactors>): Weights => {
+      const r = preset === 'Melee' ? derivedMelee(ROLE_PRESETS.Melee, meleeSlopes({ monk: trio.includes('mnk'), ...slopeInputs })) : ROLE_PRESETS[preset]
+      const w = rawWeights(r, conversions({ classes: trio, factors: allFactors, ...convInputs }))
+      return { ...w, shieldAc: w.ac }
+    },
+    [slopeInputs, convInputs]
+  )
   // Over the soft cap or not: the game's own Stats window when it has been read (mitigation above
   // the soft cap means over), else the AC calculator.
   const acIn = useMemo(() => (acCaps ? characterAcInputs(sheetStats, acCaps, view.inventory ? wornSummary(view, sheet) : null) : null), [sheetStats, acCaps, view, sheet])
@@ -171,6 +182,7 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
     secondaryInUse,
     twoHanders,
     wearer,
+    weightsFor,
     controls: { ratioFirst, setRatioFirst, preset, setPreset, custom, setCustom, twoHandMode, setTwoHandMode, capMode, setCapMode }
   }
 }

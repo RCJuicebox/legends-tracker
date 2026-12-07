@@ -1,15 +1,22 @@
 import { encodePlan, judgeRound, optionsOf, type GearInput, type PlanWire, type RoundAnswer, type RoundAsk } from '../../../core/gearWork'
 import { optimizeGear } from '../../../core/gearOptimizer'
+import { runSweepJobs, type SweepJob, type SweepUse } from '../../../core/trioSweep'
 
 // The gear optimiser, off the page's thread (LT-390, LT-391): a search with All gear or exaltations
 // takes a few hundred milliseconds, and judging the finder's candidates in the round runs one per
 // candidate. gearRunner.ts on the page sends the work and gets the answers back.
 
-export type GearRequest = { id: number; kind: 'plan'; input: GearInput } | { id: number; kind: 'round'; input: GearInput; asks: RoundAsk[] } | { id: number; kind: 'ping' }
+export type GearRequest =
+  | { id: number; kind: 'plan'; input: GearInput }
+  | { id: number; kind: 'round'; input: GearInput; asks: RoundAsk[] }
+  /** A batch of the every-trio sweep (core/trioSweep.ts). */
+  | { id: number; kind: 'sweep'; input: GearInput; jobs: SweepJob[] }
+  | { id: number; kind: 'ping' }
 
 export type GearReply =
   | { id: number; plan: PlanWire; ms: number }
   | { id: number; round: RoundAnswer[]; ms: number }
+  | { id: number; sweep: SweepUse[]; ms: number }
   /** A newer round was asked for before this one finished. */
   | { id: number; dropped: true }
   | { id: number; error: string }
@@ -33,6 +40,14 @@ scope.onmessage = (e) => {
     try {
       const plan = optimizeGear(optionsOf(r.input))
       scope.postMessage({ id: r.id, plan: encodePlan(plan, r.input.pieces, r.input.exaltations), ms: performance.now() - started })
+    } catch (err) {
+      fail(err)
+    }
+    return
+  }
+  if (r.kind === 'sweep') {
+    try {
+      scope.postMessage({ id: r.id, sweep: runSweepJobs(r.input, r.jobs), ms: performance.now() - started })
     } catch (err) {
       fail(err)
     }
