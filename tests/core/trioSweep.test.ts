@@ -6,6 +6,8 @@ import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimize
 import type { GearInput } from '../../src/core/gearWork'
 import {
   allTrios,
+  CHOSEN_WHY,
+  withChosen,
   atSweepMerge,
   bestFocusCarriers,
   onPetKeeps,
@@ -252,4 +254,12 @@ describe('petSweepKeeps', () => {
   })
 
   it('keeps what the pet wears now', () => expect(onPetKeeps(['Belt of the Four Winds +4']).get('Belt of the Four Winds +4')?.why).toBe('your pet wears it now'))
+})
+
+describe('withChosen', () => {
+  it('keeps what the player chose to keep, leaving the check its own reasons', () => {
+    const s = { version: 1 as const, at: 1, fingerprint: '', searches: 2, judged: ['A', 'B', 'C'], keep: { A: 'a trio wears it' } }
+    expect(withChosen(s, ['A', 'B']).keep).toEqual({ A: 'a trio wears it', B: CHOSEN_WHY })
+    expect(withChosen(s, [])).toBe(s)
+  })
 })

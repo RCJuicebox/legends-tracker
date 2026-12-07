@@ -28,11 +28,16 @@ export type SweepRole = (typeof SWEEP_ROLES)[number]
 export const SWEEP_LEVEL = 50
 
 /**
- * The merge level every piece is judged at (Dan, 2026-12-07: "as if every weapon was either the same
- * mote level or always +10"): motes take any item up, so an unmerged Fangol is weighed as the +10 it
- * can become, not lost to a Monsoon +5 that is merged and it is not.
+ * The merge level every piece is also judged at (Dan, 2026-12-07: "as if every weapon was either the
+ * same mote level or always +10"): motes take any item up, so an unmerged Fangol is weighed as the +10
+ * it can become, not lost to a Monsoon +5 that is merged and it is not. Every search runs twice, at +10
+ * and as merged now, and a piece either set wears stays (Dan, "do the cautious version"): a +8 that
+ * loses to an unmerged piece at +10 is not thrown away with its motes.
  */
 export const SWEEP_MERGE = 10
+
+/** The reasons' words for each pass. */
+export const SWEEP_PASSES = { full: `at +${SWEEP_MERGE}`, now: 'as merged now' } as const
 
 /** Pieces with their stats at SWEEP_MERGE, from their base stats; a piece whose base is unknown keeps its own. */
 export function atSweepMerge<P extends { item: { name: string }; stats: ItemStats | null }>(pieces: P[], baseOf: (name: string) => ItemStats | null): P[] {
@@ -57,6 +62,8 @@ export interface SweepJob {
   weights: Weights
   /** How much each hand's weapon counts for this trio (trioHands); the input's when absent. */
   hands?: HandWeights | null
+  /** Which merge levels the search judged at, for its reasons: "at +10" or "as merged now". */
+  merge?: string
 }
 
 /** A class's caps at SWEEP_LEVEL in the skills that decide how often each hand swings. */
@@ -290,7 +297,7 @@ export interface SweepResult {
 /** The pieces' and exaltations' names, sorted: what a sweep judges. */
 export function sweepFingerprint(input: Pick<GearInput, 'pieces' | 'exaltations'>): string {
   // The merge level judged at goes in too, so a check made before pieces were judged at +10 shows as stale.
-  return [`merge:${SWEEP_MERGE}`, ...[...input.pieces.map((p) => `${p.from}:${p.item.name}`), ...input.exaltations.map((e) => `exalt:${e.item.name}`)].sort()].join('|')
+  return [`merge:${SWEEP_MERGE}+now`, ...[...input.pieces.map((p) => `${p.from}:${p.item.name}`), ...input.exaltations.map((e) => `exalt:${e.item.name}`)].sort()].join('|')
 }
 
 /** The sweep's verdicts from each job's use, in the jobs' order, then the other keepers (the pets', the best foci) in turn. */
@@ -304,13 +311,24 @@ export function sweepResult(
 ): SweepResult {
   const keep: Record<string, string> = {}
   uses.forEach((u, k) => {
-    const why = `${trioName(jobs[k].trio)}'s best set wears it (${jobs[k].role})`
+    const why = `${trioName(jobs[k].trio)}'s best set wears it (${[jobs[k].role, jobs[k].merge].filter(Boolean).join(', ')})`
     for (const i of u.pieces) keep[input.pieces[i].item.name] ??= why
     for (const i of u.exaltations) keep[input.exaltations[i].item.name] ??= why
   })
   for (const m of keepers) for (const [name, k] of m) keep[name] ??= k.why
   const judged = [...new Set([...input.pieces.map((p) => p.item.name), ...input.exaltations.map((e) => e.item.name)])].sort()
   return { version: 1, at, fingerprint: sweepFingerprint(input), searches: jobs.length + moreSearches, judged, keep }
+}
+
+/** Why a piece stays that the player chose to keep (Gear › Optimize's "Keep" on what can go). */
+export const CHOSEN_WHY = 'you chose to keep it'
+
+/** The sweep with what the player chose to keep kept too: off the can-go list, here and in the game. */
+export function withChosen(sweep: SweepResult, chosen: readonly string[]): SweepResult {
+  if (!chosen.length) return sweep
+  const keep = { ...sweep.keep }
+  for (const name of chosen) keep[name] ??= CHOSEN_WHY
+  return { ...sweep, keep }
 }
 
 /** A remembered sweep, if it is one. */
