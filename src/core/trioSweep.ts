@@ -320,6 +320,16 @@ export function sweepResult(
   return { version: 1, at, fingerprint: sweepFingerprint(input), searches: jobs.length + moreSearches, judged, keep }
 }
 
+/** What an epic or class spell quest takes or gives stays (Dan, 2026-12-07: "exclude items that are used in Epic quests"); `usesOf` names the quests. */
+export function epicKeeps(names: Iterable<string>, usesOf: (name: string) => readonly string[]): Map<string, Kept> {
+  const out = new Map<string, Kept>()
+  for (const name of names) {
+    const uses = usesOf(name)
+    if (uses.length) out.set(name, { why: `${uses[0]}${uses.length > 1 ? ` and ${uses.length - 1} more` : ''} takes it` })
+  }
+  return out
+}
+
 /** Why a piece stays that the player chose to keep (Gear › Optimize's "Keep" on what can go). */
 export const CHOSEN_WHY = 'you chose to keep it'
 

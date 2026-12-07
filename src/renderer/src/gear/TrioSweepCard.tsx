@@ -10,6 +10,7 @@ import {
   allTrios,
   atSweepMerge,
   bestFocusCarriers,
+  epicKeeps,
   onPetKeeps,
   petSweepKeeps,
   petSweepSpells,
@@ -34,6 +35,7 @@ import { PET_ROLE_PRESETS, type PetPiece } from '../../../core/pets'
 import type { GearInput } from '../../../core/gearWork'
 import type { GearModel } from './useGearModel'
 import { runSweep } from './sweepRunner'
+import { epicUsesOf } from '../../../features/epics/core'
 import { Disclosure } from '../components/ui'
 import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
 
@@ -197,7 +199,12 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         input,
         jobs,
         uses,
-        [onPetKeeps((m.pet.data?.gear?.items ?? []).map((g) => g.name)), pets.keep, bestFocusCarriers(carriers)],
+        [
+          onPetKeeps((m.pet.data?.gear?.items ?? []).map((g) => g.name)),
+          epicKeeps([...m.pieces.map((p) => p.item.name), ...m.storedExaltations.map((e) => e.item.name)], epicUsesOf),
+          pets.keep,
+          bestFocusCarriers(carriers)
+        ],
         Date.now(),
         pets.searches
       )
@@ -242,9 +249,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play shows). The pets are a Magician&apos;s newest of each element, each a
         Warrior with a second class of its own, that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots, under each pet role (
         {Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best two-hander stay too,
-        ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What your pet wears now (
-        <span className="mono">/pet inventory check</span>) always stays. A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo;
-        marks each item; a recipe you starred still keeps what it takes.
+        ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic or class spell quest takes (Goals › Epics&apos; lists)
+        stays, and so does what your pet wears now (<span className="mono">/pet inventory check</span>). A spare of something you wear stays too, to merge it up. Gear&apos;s
+        &ldquo;Where everything is&rdquo; marks each item; a recipe you starred still keeps what it takes.
       </span>
       {running && (
         <div className="stack gap-4">

@@ -86,6 +86,23 @@ export const EPIC_KEYS: ReadonlySet<string> = new Set(EPIC_LISTS.flatMap((c) => 
 /** Whether an item is one a step takes or gives: the only ones a correction is kept for. */
 export const isEpicItem = (name: string): boolean => EPIC_KEYS.has(itemKey(name))
 
+/** Each item's lists, by item key: "the Monk epic", "the Shaman spell quest (Cannibalize II)". */
+const USES: ReadonlyMap<string, string[]> = (() => {
+  const out = new Map<string, string[]>()
+  for (const c of EPIC_LISTS) {
+    const what = c.kind === 'epic' ? `the ${c.cls} epic` : `the ${c.cls} spell quest (${c.key})`
+    for (const key of new Set([...everyStep(c.steps).flatMap((s) => (s.item ? [itemKey(s.item)] : [])), ...c.epic.map(itemKey)])) {
+      const list = out.get(key) ?? []
+      if (!list.includes(what)) list.push(what)
+      out.set(key, list)
+    }
+  }
+  return out
+})()
+
+/** The epics and spell quests that take or give an item (Gear › Optimize keeps those, Dan 2026-12-07); empty for none. */
+export const epicUsesOf = (name: string): readonly string[] => USES.get(itemKey(name)) ?? []
+
 /** A step's tick, as it is kept: its list's key (an epic's class, a spell quest's spell) and the step's name. */
 export const tickKey = (list: string, step: EpicStep): string => `${list}|${stepName(step)}`
 

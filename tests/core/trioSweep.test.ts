@@ -6,6 +6,7 @@ import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimize
 import type { GearInput } from '../../src/core/gearWork'
 import {
   allTrios,
+  epicKeeps,
   CHOSEN_WHY,
   withChosen,
   atSweepMerge,
@@ -261,5 +262,16 @@ describe('withChosen', () => {
     const s = { version: 1 as const, at: 1, fingerprint: '', searches: 2, judged: ['A', 'B', 'C'], keep: { A: 'a trio wears it' } }
     expect(withChosen(s, ['A', 'B']).keep).toEqual({ A: 'a trio wears it', B: CHOSEN_WHY })
     expect(withChosen(s, [])).toBe(s)
+  })
+})
+
+describe('epicKeeps', () => {
+  it('keeps what an epic takes, naming the quest, and nothing else', () => {
+    const uses: Record<string, string[]> = { Fangol: [], 'Robe of the Kedge': ['the Magician epic'], Gem: ['the Bard epic', 'the Rogue epic'] }
+    const kept = epicKeeps(Object.keys(uses), (n) => uses[n] ?? [])
+    expect([...kept]).toEqual([
+      ['Robe of the Kedge', { why: 'the Magician epic takes it' }],
+      ['Gem', { why: 'the Bard epic and 1 more takes it' }]
+    ])
   })
 })
