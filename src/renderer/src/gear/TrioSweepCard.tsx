@@ -4,9 +4,25 @@ import { useInvoke } from '../hooks'
 import { remember, useRemembered } from '../remember'
 import { CLASS_TABLE } from '../../../shared/game/classes'
 import { num } from '../../../core/format'
-import { placeLabel } from '../../../core/inventory'
+import { itemKey, placeLabel } from '../../../core/inventory'
 import { isMergeSpare, storageMarksOf } from '../../../core/storageMarks'
-import { allTrios, bestFocusCarriers, readSweep, sweepFingerprint, sweepResult, SWEEP_LEVEL, SWEEP_ROLES, type FocusCarrier, type SweepJob } from '../../../core/trioSweep'
+import {
+  allTrios,
+  bestFocusCarriers,
+  petSweepKeeps,
+  petSweepSpells,
+  PET_SWEEP_OWNER,
+  PET_SWEEP_SLOTS,
+  readSweep,
+  sweepFingerprint,
+  sweepResult,
+  SWEEP_LEVEL,
+  SWEEP_ROLES,
+  type FocusCarrier,
+  type PetSweepPet,
+  type SweepJob
+} from '../../../core/trioSweep'
+import { PET_ROLE_PRESETS, type PetPiece } from '../../../core/pets'
 import type { GearInput } from '../../../core/gearWork'
 import type { GearModel } from './useGearModel'
 import { runSweep } from './sweepRunner'
@@ -54,6 +70,32 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
     return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
   }, [sweep, m.pieces, m.storedExaltations])
 
+  // The Magician's newest pet of each kind by SWEEP_LEVEL (core/trioSweep.ts's petSweepSpells), dressed
+  // from what is owned (worn aside: that is on you). A kind whose newest wiki pages cannot be read is
+  // left out; the rest still run.
+  const petKeeps = async (): Promise<ReturnType<typeof petSweepKeeps> & { names: string[] }> => {
+    const none = { keep: new Map(), searches: 0, names: [] }
+    const state = await act('pet:state', character, [PET_SWEEP_OWNER], SWEEP_LEVEL)
+    const pets: PetSweepPet[] = []
+    for (const kind of petSweepSpells(state?.spells ?? [])) {
+      for (const spell of kind) {
+        const p = await act('pet:profile', spell)
+        if (!p?.profile) continue
+        const caps = await act('stats:caps', p.profile.classes, p.profile.level)
+        if (caps) pets.push({ profile: p.profile, factors: caps.factors })
+        break
+      }
+    }
+    if (!pets.length) return none
+    const byKey = new Map(m.catalog.map((it) => [itemKey(it.title), it]))
+    const pieces = m.pieces.flatMap((p): PetPiece[] => {
+      if (!p.r || !p.stats || p.from === 'worn') return []
+      const c = byKey.get(itemKey(p.item.name))
+      return [{ item: p.item, from: p.from, key: p.key, r: p.r, stats: p.stats, lore: p.lore, noPet: !!c && /\bNO PET\b/i.test(c.statsblock) }]
+    })
+    return { ...petSweepKeeps(pieces, pets), names: pets.map((p) => p.profile.spell) }
+  }
+
   const run = async () => {
     cancel.current = false
     const caps = await act(
@@ -95,8 +137,10 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         // Stronger first, then reaching higher-level spells: what any trio's spells would get of it.
         return f ? [{ name: o.name, focus: o.focus, line: f.line, label: label(f.line, f.kind), eff: f.pct + f.maxLevel / 1000, r: o.r }] : []
       })
+      const pets = await petKeeps()
       // Kept even when the card is gone by the time it finishes.
-      remember(`${SWEEP_KEY}.${character}`, sweepResult(input, jobs, uses, bestFocusCarriers(carriers), Date.now()))
+      const result = sweepResult(input, jobs, uses, [pets.keep, bestFocusCarriers(carriers)], Date.now(), pets.searches)
+      remember(`${SWEEP_KEY}.${character}`, { ...result, pets: pets.names })
     } catch (err) {
       showError('The trio check stopped', err)
     } finally {
@@ -131,9 +175,11 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       <span className="faint small">
         What you own (worn aside) that no trio would wear: the best use of what you own is worked out for every trio of three classes ({num(allTrios().length)}) under each of the{' '}
         {SWEEP_ROLES.length} roles ({SWEEP_ROLES.join(', ')}), at level {SWEEP_LEVEL} with your race and stats and your melee for worn effects and procs. A piece or a Storage
-        exaltation none of those sets wears can go, unless it is the best focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells,
-        which only the trio you play shows). A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you
-        starred still keeps what it takes.
+        exaltation none of those sets wears can go, unless a pet&apos;s best set wears it or it is the best focus you own in its line for some class (focus effects are worth what
+        they do to a trio&apos;s spells, which only the trio you play shows). The pets are a Magician&apos;s newest of each element, each a Warrior with a second class of its own,
+        that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots, under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s
+        rules, weapons by their ratio. A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you starred
+        still keeps what it takes.
       </span>
       {running && (
         <div className="stack gap-4">
@@ -151,6 +197,11 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
           <span>
             <b>{num(go.length)}</b> can go; {num(kept)} kept, of {num(sweep.judged.length)} judged ({new Date(sweep.at).toLocaleString()}).
           </span>
+          {sweep.pets && (
+            <span className="small muted">
+              {sweep.pets.length ? `Pets dressed: ${sweep.pets.join(', ')}.` : 'No pet was dressed: the Magician pets’ wiki pages could not be read.'}
+            </span>
+          )}
           {go.length > 0 && (
             <>
               <Disclosure open={open} onToggle={() => setOpen(!open)}>

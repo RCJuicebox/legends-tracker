@@ -4,7 +4,21 @@ import { parseStatsBlock } from '../../src/core/inventory'
 import { PRESETS } from '../helpers'
 import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimizer'
 import type { GearInput } from '../../src/core/gearWork'
-import { allTrios, bestFocusCarriers, readSweep, runSweepJobs, sweepFingerprint, sweepResult, trioName, type SweepJob } from '../../src/core/trioSweep'
+import {
+  allTrios,
+  bestFocusCarriers,
+  petSweepKeeps,
+  petSweepSpells,
+  PET_SWEEP_SLOTS,
+  readSweep,
+  runSweepJobs,
+  sweepFingerprint,
+  sweepResult,
+  trioName,
+  type SweepJob
+} from '../../src/core/trioSweep'
+import type { PetPiece, PetProfile } from '../../src/core/pets'
+import type { ItemStats } from '../../src/core/inventory'
 
 const block = (slot: string, classes: string) => `Slot: ${slot}<br>\nClass: ${classes}<br>\nRace: ALL<br>`
 const piece = (name: string, slot: string, classes: string, hp: number, from: PieceSource = 'bags'): Piece => ({
@@ -51,7 +65,7 @@ describe('runSweepJobs and sweepResult', () => {
   ]
   it('keeps what some trio wears, and leaves what none does to go', () => {
     const uses = runSweepJobs(input, jobs)
-    const r = sweepResult(input, jobs, uses, new Map(), 5)
+    const r = sweepResult(input, jobs, uses, [new Map()], 5)
     expect(r.keep).toEqual({
       'Charm A': "War/Clr/Pal's best set wears it (Tank)",
       'Charm B': "War/Clr/Pal's best set wears it (Tank)",
@@ -59,7 +73,7 @@ describe('runSweepJobs and sweepResult', () => {
       'Wizard Belt': "Wiz/Mag/Enc's best set wears it (Caster)",
       'Weak Belt': "Clr/Dru/Shm's best set wears it (Balanced)"
     })
-    const r2 = sweepResult(input, jobs.slice(0, 2), uses.slice(0, 2), new Map(), 5)
+    const r2 = sweepResult(input, jobs.slice(0, 2), uses.slice(0, 2), [new Map()], 5)
     expect(r2.keep['Weak Belt']).toBeUndefined()
     expect(r2.judged).toEqual(['Charm A', 'Charm B', 'Warrior Belt', 'Weak Belt', 'Wizard Belt'])
     expect(r2.fingerprint).toBe(sweepFingerprint(input))
@@ -80,5 +94,64 @@ describe('bestFocusCarriers', () => {
     ])
     expect([...kept.keys()].sort()).toEqual(['Any Good', 'Any Good Too', 'War Best'])
     expect(kept.get('War Best')?.why).toBe('the best Casting speed focus you own for a Warrior (Haste III)')
+  })
+})
+
+describe('petSweepSpells', () => {
+  it('tries the newest pet of each element, then the one before; a spell with no colon is its own kind', () => {
+    const spells = [
+      { spell: 'Elementalkin: Water', level: 2 },
+      { spell: 'Conjuration: Water', level: 41 },
+      { spell: 'Greater Conjuration: Water', level: 49 },
+      { spell: 'Greater Conjuration: Earth', level: 46 },
+      { spell: 'Conjuration: Earth', level: 44 },
+      { spell: 'Manifest Elements', level: 50 }
+    ]
+    expect(petSweepSpells(spells)).toEqual([['Greater Conjuration: Water', 'Conjuration: Water'], ['Greater Conjuration: Earth', 'Conjuration: Earth'], ['Manifest Elements']])
+  })
+})
+
+describe('petSweepKeeps', () => {
+  const petPiece = (name: string, lines: string[]): PetPiece => {
+    const sb = lines.join('<br>')
+    return {
+      item: { location: 'General1', name, id: 0, count: 1, augs: [] },
+      from: 'bags',
+      key: name.toLowerCase(),
+      r: restrictions(sb),
+      stats: parseStatsBlock(sb) as ItemStats,
+      lore: false,
+      noPet: false
+    }
+  }
+  const profile: PetProfile = {
+    spell: 'Test Earth',
+    classes: ['war'],
+    level: 49,
+    hp: 3000,
+    stats: { STR: 150, STA: 150, AGI: 100, DEX: 100, WIS: 50, INT: 50 },
+    casts: false,
+    melee: { damage: 20, delay: 30, bonus: 10, dualWield: 0.5 },
+    unsure: []
+  }
+  const factors = { war: { hp: 20, mana: 0, end: 15 } }
+
+  it("keeps what the mage pet's best sets wear: a warrior's or a magician's, the better-ratio weapons", () => {
+    const fast = petPiece('Fast Blade', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 20', 'DMG: 16', 'Class: WAR'])
+    const slow = petPiece('Slow Club', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Blunt Atk Delay: 40', 'DMG: 20', 'Class: WAR'])
+    const fast2 = petPiece('Fast Blade II', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 20', 'DMG: 15', 'Class: WAR'])
+    const robe = petPiece('Mage Robe', ['Slot: CHEST', 'AC: 20', 'HP: 50', 'Class: MAG'])
+    const clrHelm = petPiece('Cleric Helm', ['Slot: HEAD', 'AC: 40', 'HP: 80', 'Class: CLR'])
+    const rings = Array.from({ length: 12 }, (_, i) => petPiece(`Ring ${i}`, ['Slot: FINGERS', `HP: ${100 - i}`, 'Class: ALL']))
+    const { keep, searches } = petSweepKeeps([fast, slow, fast2, robe, clrHelm, ...rings], [{ profile, factors }])
+    expect(searches).toBe(3)
+    expect(keep.get('Fast Blade')?.why).toMatch(/^the Test Earth pet's best set wears it \(/)
+    expect(keep.has('Fast Blade II')).toBe(true)
+    expect(keep.has('Slow Club')).toBe(false)
+    expect(keep.has('Mage Robe')).toBe(true)
+    expect(keep.has('Cleric Helm')).toBe(false)
+    // Two ring slots: only the two best rings.
+    expect(rings.filter((r) => keep.has(r.item.name)).map((r) => r.item.name)).toEqual(['Ring 0', 'Ring 1'])
+    expect(PET_SWEEP_SLOTS).toBe(10)
   })
 })

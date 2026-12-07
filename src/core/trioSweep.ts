@@ -2,6 +2,8 @@ import { CLASS_TABLE } from '../shared/game/classes'
 import { ANY_SLOT, canWear, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { optimizeGear, type Plan } from './gearOptimizer'
 import { optionsOf, type GearInput } from './gearWork'
+import { optimizePetGear, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
+import type { ClassFactors } from './statValue'
 
 // Every trio (Gear › Optimize, Dan 2026-12-07: "get rid of items that aren't bis for any trio"): the
 // optimiser's best use of what the character owns, worked out for every three-class trio under each
@@ -113,6 +115,63 @@ export function bestFocusCarriers(carriers: FocusCarrier[]): Map<string, Kept> {
   return out
 }
 
+// ---- pets ----
+//
+// A pet's best set keeps what it wears too (Dan, 2026-12-07: "All pets are warriors ... Use the mage pet
+// as the example which has all 10 slots available"). The pet optimiser (pets.ts) is run for the mage's
+// newest pet of each element with 10 slots, under each pet role. A pet wears what its own classes or its
+// owner's could: here the pet's (Warrior and a second class, by its summon page: Greater Conjuration:
+// Earth is a Ranger too) and the Magician's, not the other two of the owner's trio.
+
+/** How many items the sweep's pet holds (Dan's figure for the mage pet). */
+export const PET_SWEEP_SLOTS = 10
+/** The class whose pets the sweep dresses. */
+export const PET_SWEEP_OWNER = 'mag'
+
+/** A pet to dress: its wiki profile and its classes' stat factors at its level. */
+export interface PetSweepPet {
+  profile: PetProfile
+  factors: Record<string, ClassFactors>
+}
+
+/** Pages tried a kind of pet before it is left out: its newest summon, then the one before. */
+const PET_TRIES = 2
+
+/**
+ * The pets to dress: per kind ("Greater Conjuration: Earth" is an Earth pet; a spell with no colon is its
+ * own kind), the newest spells first, PET_TRIES of them, to take the first whose wiki page reads. A
+ * Magician's four elements come out as four pets, each a Warrior with a second class of its own.
+ */
+export function petSweepSpells(spells: { spell: string; level: number }[]): string[][] {
+  const kinds = new Map<string, { spell: string; level: number }[]>()
+  for (const s of spells) {
+    const kind = s.spell.includes(': ') ? s.spell.slice(s.spell.lastIndexOf(': ') + 2) : s.spell
+    kinds.set(kind, [...(kinds.get(kind) ?? []), s])
+  }
+  return [...kinds.values()].map((list) =>
+    [...list]
+      .sort((a, b) => b.level - a.level)
+      .slice(0, PET_TRIES)
+      .map((s) => s.spell)
+  )
+}
+
+/** What the pets' best sets wear, by item name, with why; and how many searches that took. */
+export function petSweepKeeps(pieces: PetPiece[], pets: PetSweepPet[]): { keep: Map<string, Kept>; searches: number } {
+  const keep = new Map<string, Kept>()
+  let searches = 0
+  for (const { profile, factors } of pets) {
+    const wearer: Wearer = { classes: [...new Set([...profile.classes, PET_SWEEP_OWNER])], race: '', level: profile.level }
+    for (const [role, preset] of Object.entries(PET_ROLE_PRESETS)) {
+      const weights = petWeights(preset, profile, factors)
+      const plan = optimizePetGear({ pieces, current: [], capacity: PET_SWEEP_SLOTS, wearer, weights, melee: profile.melee, level: profile.level })
+      searches++
+      for (const c of plan.chosen) if (!keep.has(c.piece.item.name)) keep.set(c.piece.item.name, { why: `the ${profile.spell} pet's best set wears it (${role})` })
+    }
+  }
+  return { keep, searches }
+}
+
 /** The sweep's verdict on everything it judged, by item name; kept per character with the export it judged. */
 export interface SweepResult {
   version: 1
@@ -123,8 +182,10 @@ export interface SweepResult {
   searches: number
   /** Names of every piece and exaltation judged. */
   judged: string[]
-  /** Names that stay, and why: the first trio and role whose set wears them, or a best focus. */
+  /** Names that stay, and why: the first trio and role whose set wears them, a pet's, or a best focus. */
   keep: Record<string, string>
+  /** The pets dressed, by summoning spell (none when their pages could not be read). */
+  pets?: string[]
 }
 
 /** The pieces' and exaltations' names, sorted: what a sweep judges. */
@@ -132,17 +193,24 @@ export function sweepFingerprint(input: Pick<GearInput, 'pieces' | 'exaltations'
   return [...input.pieces.map((p) => `${p.from}:${p.item.name}`), ...input.exaltations.map((e) => `exalt:${e.item.name}`)].sort().join('|')
 }
 
-/** The sweep's verdicts from each job's use, in the jobs' order, and the focus keepers. */
-export function sweepResult(input: Pick<GearInput, 'pieces' | 'exaltations'>, jobs: SweepJob[], uses: SweepUse[], foci: Map<string, Kept>, at: number): SweepResult {
+/** The sweep's verdicts from each job's use, in the jobs' order, then the other keepers (the pets', the best foci) in turn. */
+export function sweepResult(
+  input: Pick<GearInput, 'pieces' | 'exaltations'>,
+  jobs: SweepJob[],
+  uses: SweepUse[],
+  keepers: Map<string, Kept>[],
+  at: number,
+  moreSearches = 0
+): SweepResult {
   const keep: Record<string, string> = {}
   uses.forEach((u, k) => {
     const why = `${trioName(jobs[k].trio)}'s best set wears it (${jobs[k].role})`
     for (const i of u.pieces) keep[input.pieces[i].item.name] ??= why
     for (const i of u.exaltations) keep[input.exaltations[i].item.name] ??= why
   })
-  for (const [name, k] of foci) keep[name] ??= k.why
+  for (const m of keepers) for (const [name, k] of m) keep[name] ??= k.why
   const judged = [...new Set([...input.pieces.map((p) => p.item.name), ...input.exaltations.map((e) => e.item.name)])].sort()
-  return { version: 1, at, fingerprint: sweepFingerprint(input), searches: jobs.length, judged, keep }
+  return { version: 1, at, fingerprint: sweepFingerprint(input), searches: jobs.length + moreSearches, judged, keep }
 }
 
 /** A remembered sweep, if it is one. */
