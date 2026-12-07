@@ -9,6 +9,7 @@ import { isMergeSpare, storageMarksOf } from '../../../core/storageMarks'
 import {
   allTrios,
   bestFocusCarriers,
+  onPetKeeps,
   petSweepKeeps,
   petSweepSpells,
   PET_SWEEP_OWNER,
@@ -140,7 +141,14 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       })
       const pets = await petKeeps()
       // Kept even when the card is gone by the time it finishes.
-      const result = sweepResult(input, jobs, uses, [pets.keep, bestFocusCarriers(carriers)], Date.now(), pets.searches)
+      const result = sweepResult(
+        input,
+        jobs,
+        uses,
+        [onPetKeeps((m.pet.data?.gear?.items ?? []).map((g) => g.name)), pets.keep, bestFocusCarriers(carriers)],
+        Date.now(),
+        pets.searches
+      )
       remember(`${SWEEP_KEY}.${character}`, { ...result, pets: pets.names })
     } catch (err) {
       showError('The trio check stopped', err)
@@ -179,8 +187,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         exaltation none of those sets wears can go, unless a pet&apos;s best set wears it or it is the best focus you own in its line for some class (focus effects are worth what
         they do to a trio&apos;s spells, which only the trio you play shows). The pets are a Magician&apos;s newest of each element, each a Warrior with a second class of its own,
         that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots, under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s
-        rules, weapons by their ratio. A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you starred
-        still keeps what it takes.
+        rules, weapons by their ratio. To be safe each is dressed again as if its own fists were weak, so the best weapons any pet would hold stay, and may wear gear up to level{' '}
+        {SWEEP_LEVEL}. What your pet wears now (<span className="mono">/pet inventory check</span>) always stays. A spare of something you wear stays too, to merge it up.
+        Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you starred still keeps what it takes.
       </span>
       {running && (
         <div className="stack gap-4">

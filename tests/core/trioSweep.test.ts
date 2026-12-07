@@ -7,6 +7,7 @@ import type { GearInput } from '../../src/core/gearWork'
 import {
   allTrios,
   bestFocusCarriers,
+  onPetKeeps,
   petSweepKeeps,
   petSweepSpells,
   PET_SWEEP_SLOTS,
@@ -144,7 +145,7 @@ describe('petSweepKeeps', () => {
     const clrHelm = petPiece('Cleric Helm', ['Slot: HEAD', 'AC: 40', 'HP: 80', 'Class: CLR'])
     const rings = Array.from({ length: 12 }, (_, i) => petPiece(`Ring ${i}`, ['Slot: FINGERS', `HP: ${100 - i}`, 'Class: ALL']))
     const { keep, searches } = petSweepKeeps([fast, slow, fast2, robe, clrHelm, ...rings], [{ profile, factors }])
-    expect(searches).toBe(3)
+    expect(searches).toBe(9)
     expect(keep.get('Fast Blade')?.why).toMatch(/^the Test Earth pet's best set wears it \(/)
     expect(keep.has('Fast Blade II')).toBe(true)
     expect(keep.has('Slow Club')).toBe(false)
@@ -154,4 +155,19 @@ describe('petSweepKeeps', () => {
     expect(rings.filter((r) => keep.has(r.item.name)).map((r) => r.item.name)).toEqual(['Ring 0', 'Ring 1'])
     expect(PET_SWEEP_SLOTS).toBe(10)
   })
+
+  it("keeps the best weapons any pet would hold, though the mage pet's own fists beat them", () => {
+    const strong: PetProfile = { ...profile, melee: { damage: 30, delay: 20, bonus: 20, dualWield: 0.7 } }
+    const dagas = petPiece('Dagas', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 21', 'DMG: 11', 'Class: WAR'])
+    const dagas2 = petPiece('Dagas II', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 21', 'DMG: 10', 'Class: WAR'])
+    const worse = petPiece('Rusty Blade', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 30', 'DMG: 6', 'Class: WAR'])
+    const great = petPiece('Big Sword', ['Slot: PRIMARY', 'Skill: 2H Slashing Atk Delay: 40', 'DMG: 30', 'Class: WAR'])
+    const { keep } = petSweepKeeps([dagas, dagas2, worse, great], [{ profile: strong, factors }])
+    expect(keep.get('Dagas')?.why).toMatch(/, weapons\)$/)
+    expect(keep.has('Dagas II')).toBe(true)
+    expect(keep.get('Big Sword')?.why).toMatch(/, two-handed\)$/)
+    expect(keep.has('Rusty Blade')).toBe(false)
+  })
+
+  it('keeps what the pet wears now', () => expect(onPetKeeps(['Belt of the Four Winds +4']).get('Belt of the Four Winds +4')?.why).toBe('your pet wears it now'))
 })

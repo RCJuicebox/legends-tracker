@@ -1,5 +1,5 @@
 import { CLASS_TABLE } from '../shared/game/classes'
-import { ANY_SLOT, canWear, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { ANY_SLOT, canWear, isTwoHanded, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { optimizeGear, type Plan } from './gearOptimizer'
 import { optionsOf, type GearInput } from './gearWork'
 import { optimizePetGear, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
@@ -119,9 +119,10 @@ export function bestFocusCarriers(carriers: FocusCarrier[]): Map<string, Kept> {
 //
 // A pet's best set keeps what it wears too (Dan, 2026-12-07: "All pets are warriors ... Use the mage pet
 // as the example which has all 10 slots available"). The pet optimiser (pets.ts) is run for the mage's
-// newest pet of each element with 10 slots, under each pet role. A pet wears what its own classes or its
-// owner's could: here the pet's (Warrior and a second class, by its summon page: Greater Conjuration:
-// Earth is a Ranger too) and the Magician's, not the other two of the owner's trio.
+// newest pet of each element with 10 slots, under each pet role, with its own melee and with weak fists
+// (so the best weapons stay); what the character's pet wears now is kept too. A pet wears what its own
+// classes or its owner's could: here the pet's (Warrior and a second class, by its summon page: Greater
+// Conjuration: Earth is a Ranger too) and the Magician's, not the other two of the owner's trio.
 
 /** How many items the sweep's pet holds (Dan's figure for the mage pet). */
 export const PET_SWEEP_SLOTS = 10
@@ -156,20 +157,46 @@ export function petSweepSpells(spells: { spell: string; level: number }[]): stri
   )
 }
 
-/** What the pets' best sets wear, by item name, with why; and how many searches that took. */
+/**
+ * Weak fists, for the weapon searches: many pets swing harder with a middling weapon (Dan, 2026-12-07:
+ * "many pets use weapons like Dagas because it's a decent ratio War weapon") where a mage's own fists
+ * beat it. Any weapon beats these, so the best weapons a pet of these classes could hold are kept: two
+ * one-handers with dual wield, the best two-hander without.
+ */
+const WEAK_FISTS = [
+  // One-handers only: given a two-hander too, the search takes it first and never reaches the pair.
+  { label: 'weapons', melee: { damage: 1, delay: 40, bonus: 0, dualWield: 0.7 }, oneHanded: true },
+  { label: 'two-handed', melee: { damage: 1, delay: 40, bonus: 0, dualWield: 0 }, oneHanded: false }
+]
+
+/**
+ * What the pets' best sets wear, by item name, with why; and how many searches that took. Cautious by
+ * design: each pet is dressed with its own melee and with weak fists, under each pet role, and may wear
+ * anything up to the level cap (its own level would leave out what it may grow into).
+ */
 export function petSweepKeeps(pieces: PetPiece[], pets: PetSweepPet[]): { keep: Map<string, Kept>; searches: number } {
   const keep = new Map<string, Kept>()
   let searches = 0
   for (const { profile, factors } of pets) {
-    const wearer: Wearer = { classes: [...new Set([...profile.classes, PET_SWEEP_OWNER])], race: '', level: profile.level }
+    const wearer: Wearer = { classes: [...new Set([...profile.classes, PET_SWEEP_OWNER])], race: '', level: SWEEP_LEVEL }
+    const melees = [{ label: '', melee: profile.melee, oneHanded: false }, ...WEAK_FISTS]
+    const oneHanders = pieces.filter((p) => !isTwoHanded(p.r))
     for (const [role, preset] of Object.entries(PET_ROLE_PRESETS)) {
       const weights = petWeights(preset, profile, factors)
-      const plan = optimizePetGear({ pieces, current: [], capacity: PET_SWEEP_SLOTS, wearer, weights, melee: profile.melee, level: profile.level })
-      searches++
-      for (const c of plan.chosen) if (!keep.has(c.piece.item.name)) keep.set(c.piece.item.name, { why: `the ${profile.spell} pet's best set wears it (${role})` })
+      for (const m of melees) {
+        const plan = optimizePetGear({ pieces: m.oneHanded ? oneHanders : pieces, current: [], capacity: PET_SWEEP_SLOTS, wearer, weights, melee: m.melee, level: profile.level })
+        searches++
+        const why = `the ${profile.spell} pet's best set wears it (${role}${m.label ? `, ${m.label}` : ''})`
+        for (const c of plan.chosen) if (!keep.has(c.piece.item.name)) keep.set(c.piece.item.name, { why })
+      }
     }
   }
   return { keep, searches }
+}
+
+/** What the character's pet wears now (the log's `/pet inventory check`): kept, whatever the searches say. */
+export function onPetKeeps(names: string[]): Map<string, Kept> {
+  return new Map(names.map((n) => [n, { why: 'your pet wears it now' }]))
 }
 
 /** The sweep's verdict on everything it judged, by item name; kept per character with the export it judged. */
