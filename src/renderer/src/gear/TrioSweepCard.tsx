@@ -233,7 +233,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
           )}
           {skins.length > 0 && (
             <div className="row">
-              <span className="small muted">List what can go from Storage beside the Storage window&apos;s lists:</span>
+              <span className="small muted">List what can go beside the lists on the Inventory window&apos;s Storage tab:</span>
               {skins.map((b) => (
                 <button key={b.skin} className="btn small" disabled={marking || !!rebuild.busy} onClick={() => void mark(b.skin)}>
                   {marking && rebuild.busy === b.skin ? 'Rebuilding…' : `Mark in ${b.skin}`}
