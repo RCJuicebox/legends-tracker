@@ -2,6 +2,14 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.34.0 (2026-12-07)
+
+- **Gear › What can go: find the gear you can get rid of.** A new Gear tab works out the best use of everything you own for every trio of three classes (560 of them) under each of the Balanced, Tank, Melee and Caster roles, at level 50 with your race and stats, and lists what none of those sets wears. Each piece is judged twice, as merged now and as if merged to +10 (motes take any item there), and it stays if either way wears it, so an unmerged item that would be best at +10 is kept, and so is one you have already merged high. Each trio's weapons count as often as its classes swing them: the offhand only when they dual wield. The list is grouped by where each piece is: bag by bag and slot by slot, bank slot by bank slot, Storage A to Z as the game lists it, and on your pet. **Keep** takes an item off the list for good (Kept by you, with Undo, puts it back), and Gear's "Where everything is" marks what can go.
+
+- **What can go keeps more than the trios' best sets.** These stay too: a Magician's newest pet of each element dressed from what you don't wear (10 slots, each pet role, and to be safe each pet's top 3 one-handers and best two-hander), what your pet wears now (from `/pet inventory check`), the best focus you own in each line for each class, anything an epic or class spell quest on Goals › Epics takes, the best tradeskill (or other skill) modifier you own for each skill, the best bard instrument modifier for each kind of instrument, each trio's best ranged or throwing weapon (a bow counted with your best arrow), and a spare of something you wear, to merge it up. Storage exaltations are left out: what to keep of those is your call.
+
+- **Gear optimiser: gear your classes can't wear no longer stays in the best set.** The optimiser starts from what you wear, and a piece your classes on the Stats page can't wear (after changing classes, say) could stay in its slot, above all in the hands, where a two-hander needs both freed at once. It now starts without it.
+
 ## 2.33.0 (2026-12-02)
 
 - **Reincarnation: a second levelling session to catch up.** Each reincarnation sets three classes to level 1 and the trio after it levels two, so classes piled up, and some could wait at level 1 for nearly the whole plan. When three or more classes wait at level 1 before a reincarnation, the plan now levels a second trio first (never a third before the same reincarnation, unless too few classes are at 50 to reincarnate).
