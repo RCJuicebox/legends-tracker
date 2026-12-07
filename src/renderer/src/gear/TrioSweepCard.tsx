@@ -71,9 +71,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   }, [sweep, m.pieces, m.storedExaltations])
 
   // The Magician's newest pet of each kind by SWEEP_LEVEL (core/trioSweep.ts's petSweepSpells), dressed
-  // from everything owned, worn too: like the trios, the pet is judged as if it had first pick (Dan asked
-  // why a pet would not always wear his best belt; leaving out what you wear kept lesser stand-ins). A kind
-  // whose newest wiki pages cannot be read is left out; the rest still run.
+  // from what is owned but not worn: the pet cannot wear what you do. (Let it pick from worn gear and it
+  // took the character's Cloak of Flames +10 for its 46% haste, so the 45% belt it really wears went.)
+  // A kind whose newest wiki pages cannot be read is left out; the rest still run.
   const petKeeps = async (): Promise<ReturnType<typeof petSweepKeeps> & { names: string[] }> => {
     const none = { keep: new Map(), searches: 0, names: [] }
     const state = await act('pet:state', character, [PET_SWEEP_OWNER], SWEEP_LEVEL)
@@ -90,7 +90,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
     if (!pets.length) return none
     const byKey = new Map(m.catalog.map((it) => [itemKey(it.title), it]))
     const pieces = m.pieces.flatMap((p): PetPiece[] => {
-      if (!p.r || !p.stats) return []
+      if (!p.r || !p.stats || p.from === 'worn') return []
       const c = byKey.get(itemKey(p.item.name))
       return [{ item: p.item, from: p.from, key: p.key, r: p.r, stats: p.stats, lore: p.lore, noPet: !!c && /\bNO PET\b/i.test(c.statsblock) }]
     })
