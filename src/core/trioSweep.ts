@@ -1,8 +1,8 @@
 import { CLASS_TABLE } from '../shared/game/classes'
-import { ANY_SLOT, canWear, isTwoHanded, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { ANY_SLOT, canWear, isTwoHanded, score, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { optimizeGear, type Plan } from './gearOptimizer'
 import { optionsOf, type GearInput } from './gearWork'
-import { optimizePetGear, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
+import { optimizePetGear, petMelee, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
 import type { ClassFactors } from './statValue'
 
 // Every trio (Gear › Optimize, Dan 2026-12-07: "get rid of items that aren't bis for any trio"): the
@@ -119,8 +119,8 @@ export function bestFocusCarriers(carriers: FocusCarrier[]): Map<string, Kept> {
 //
 // A pet's best set keeps what it wears too (Dan, 2026-12-07: "All pets are warriors ... Use the mage pet
 // as the example which has all 10 slots available"). The pet optimiser (pets.ts) is run for the mage's
-// newest pet of each element with 10 slots, under each pet role, with its own melee and with weak fists
-// (so the best weapons stay); what the character's pet wears now is kept too. A pet wears what its own
+// newest pet of each element with 10 slots, under each pet role, and its best weapons are kept besides
+// (top 3 one-handers and a two-hander); what the character's pet wears now is kept too. A pet wears what its own
 // classes or its owner's could: here the pet's (Warrior and a second class, by its summon page: Greater
 // Conjuration: Earth is a Ranger too) and the Magician's, not the other two of the owner's trio.
 
@@ -158,37 +158,58 @@ export function petSweepSpells(spells: { spell: string; level: number }[]): stri
 }
 
 /**
- * Weak fists, for the weapon searches: many pets swing harder with a middling weapon (Dan, 2026-12-07:
+ * Fists to measure weapons against: many pets swing harder with a middling weapon (Dan, 2026-12-07:
  * "many pets use weapons like Dagas because it's a decent ratio War weapon") where a mage's own fists
- * beat it. Any weapon beats these, so the best weapons a pet of these classes could hold are kept: two
- * one-handers with dual wield, the best two-hander without.
+ * beat it. Modest, not empty: against nothing every weapon's gain is so large its stats stop counting,
+ * and Dagas (AC 20, HP 100) is kept for its stats as much as its ratio.
  */
-const WEAK_FISTS = [
-  // One-handers only: given a two-hander too, the search takes it first and never reaches the pair.
-  { label: 'weapons', melee: { damage: 1, delay: 40, bonus: 0, dualWield: 0.7 }, oneHanded: true },
-  { label: 'two-handed', melee: { damage: 1, delay: 40, bonus: 0, dualWield: 0 }, oneHanded: false }
-]
+const MODEST_FISTS = { damage: 8, delay: 30, bonus: 0, dualWield: 0 }
+/** Weapons kept per pet and role: "keep top 3 one handers and a 2 hander" (Dan, 2026-12-07). */
+const KEEP_ONE_HANDERS = 3
+const KEEP_TWO_HANDERS = 1
+
+/**
+ * The weapons a pet would hold, best first, each worth its main-hand swing against MODEST_FISTS (Gear ›
+ * Pet's ratio rule) plus its stats and haste by the pet's weights.
+ */
+export function petWeaponRanking(pieces: PetPiece[], wearer: Wearer, weights: Weights, level: number, twoHanded: boolean): PetPiece[] {
+  const stat = { ...weights, haste: 0, ratio: 0, rangedRatio: 0 }
+  const bare = petMelee(MODEST_FISTS, level, null, null)
+  const worth = (p: PetPiece) => {
+    const w = { damage: p.stats.damage ?? 0, delay: p.stats.delay ?? 0, twoHanded }
+    return weights.ratio * 100 * (petMelee(MODEST_FISTS, level, w, null) / bare - 1) + score(p.stats, stat) + weights.haste * (p.stats.haste ?? 0)
+  }
+  const seen = new Set<string>()
+  return pieces
+    .filter((p) => !p.noPet && p.stats.damage && p.stats.delay && isTwoHanded(p.r) === twoHanded && canWear(p.r, wearer, 'Primary'))
+    .map((p) => ({ p, v: worth(p) }))
+    .sort((x, y) => y.v - x.v)
+    .map((x) => x.p)
+    .filter((p) => !seen.has(p.item.name) && !!seen.add(p.item.name))
+}
 
 /**
  * What the pets' best sets wear, by item name, with why; and how many searches that took. Cautious by
- * design: each pet is dressed with its own melee and with weak fists, under each pet role, and may wear
- * anything up to the level cap (its own level would leave out what it may grow into).
+ * design: each pet is dressed under each pet role, its best weapons are kept besides (KEEP_ONE_HANDERS
+ * and KEEP_TWO_HANDERS), and it may wear anything up to the level cap (its own level would leave out what
+ * it may grow into).
  */
 export function petSweepKeeps(pieces: PetPiece[], pets: PetSweepPet[]): { keep: Map<string, Kept>; searches: number } {
   const keep = new Map<string, Kept>()
+  const add = (name: string, why: string) => !keep.has(name) && keep.set(name, { why })
   let searches = 0
   for (const { profile, factors } of pets) {
     const wearer: Wearer = { classes: [...new Set([...profile.classes, PET_SWEEP_OWNER])], race: '', level: SWEEP_LEVEL }
-    const melees = [{ label: '', melee: profile.melee, oneHanded: false }, ...WEAK_FISTS]
-    const oneHanders = pieces.filter((p) => !isTwoHanded(p.r))
     for (const [role, preset] of Object.entries(PET_ROLE_PRESETS)) {
       const weights = petWeights(preset, profile, factors)
-      for (const m of melees) {
-        const plan = optimizePetGear({ pieces: m.oneHanded ? oneHanders : pieces, current: [], capacity: PET_SWEEP_SLOTS, wearer, weights, melee: m.melee, level: profile.level })
-        searches++
-        const why = `the ${profile.spell} pet's best set wears it (${role}${m.label ? `, ${m.label}` : ''})`
-        for (const c of plan.chosen) if (!keep.has(c.piece.item.name)) keep.set(c.piece.item.name, { why })
-      }
+      const plan = optimizePetGear({ pieces, current: [], capacity: PET_SWEEP_SLOTS, wearer, weights, melee: profile.melee, level: profile.level })
+      searches++
+      for (const c of plan.chosen) add(c.piece.item.name, `the ${profile.spell} pet's best set wears it (${role})`)
+      const ones = petWeaponRanking(pieces, wearer, weights, profile.level, false).slice(0, KEEP_ONE_HANDERS)
+      const twos = petWeaponRanking(pieces, wearer, weights, profile.level, true).slice(0, KEEP_TWO_HANDERS)
+      searches += 2
+      ones.forEach((p, i) => add(p.item.name, `one of the ${profile.spell} pet's best ${KEEP_ONE_HANDERS} one-handers (${role}, #${i + 1})`))
+      for (const p of twos) add(p.item.name, `the ${profile.spell} pet's best two-hander (${role})`)
     }
   }
   return { keep, searches }

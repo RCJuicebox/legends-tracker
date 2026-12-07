@@ -9,6 +9,7 @@ import {
   bestFocusCarriers,
   onPetKeeps,
   petSweepKeeps,
+  petWeaponRanking,
   petSweepSpells,
   PET_SWEEP_SLOTS,
   readSweep,
@@ -18,7 +19,7 @@ import {
   trioName,
   type SweepJob
 } from '../../src/core/trioSweep'
-import type { PetPiece, PetProfile } from '../../src/core/pets'
+import { PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from '../../src/core/pets'
 import type { ItemStats } from '../../src/core/inventory'
 
 const block = (slot: string, classes: string) => `Slot: ${slot}<br>\nClass: ${classes}<br>\nRace: ALL<br>`
@@ -148,7 +149,8 @@ describe('petSweepKeeps', () => {
     expect(searches).toBe(9)
     expect(keep.get('Fast Blade')?.why).toMatch(/^the Test Earth pet's best set wears it \(/)
     expect(keep.has('Fast Blade II')).toBe(true)
-    expect(keep.has('Slow Club')).toBe(false)
+    // A worse ratio, but one of only three one-handers: kept among the pet's top 3.
+    expect(keep.get('Slow Club')?.why).toMatch(/best 3 one-handers/)
     expect(keep.has('Mage Robe')).toBe(true)
     expect(keep.has('Cleric Helm')).toBe(false)
     // Two ring slots: only the two best rings.
@@ -156,17 +158,26 @@ describe('petSweepKeeps', () => {
     expect(PET_SWEEP_SLOTS).toBe(10)
   })
 
-  it("keeps the best weapons any pet would hold, though the mage pet's own fists beat them", () => {
+  it("keeps a pet's top 3 one-handers and its best two-hander, though the mage pet's own fists beat them, stats counted", () => {
     const strong: PetProfile = { ...profile, melee: { damage: 30, delay: 20, bonus: 20, dualWield: 0.7 } }
-    const dagas = petPiece('Dagas', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 21', 'DMG: 11', 'Class: WAR'])
-    const dagas2 = petPiece('Dagas II', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 21', 'DMG: 10', 'Class: WAR'])
-    const worse = petPiece('Rusty Blade', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 30', 'DMG: 6', 'Class: WAR'])
-    const great = petPiece('Big Sword', ['Slot: PRIMARY', 'Skill: 2H Slashing Atk Delay: 40', 'DMG: 30', 'Class: WAR'])
-    const { keep } = petSweepKeeps([dagas, dagas2, worse, great], [{ profile: strong, factors }])
-    expect(keep.get('Dagas')?.why).toMatch(/, weapons\)$/)
-    expect(keep.has('Dagas II')).toBe(true)
-    expect(keep.get('Big Sword')?.why).toMatch(/, two-handed\)$/)
-    expect(keep.has('Rusty Blade')).toBe(false)
+    const w1h = (name: string, delay: number, dmg: number, more: string[] = []) =>
+      petPiece(name, ['Slot: PRIMARY SECONDARY', `Skill: 1H Slashing Atk Delay: ${delay}`, `DMG: ${dmg}`, ...more, 'Class: WAR'])
+    const serpent = w1h('Serpent Tooth', 27, 20)
+    const blood = w1h('Blood Fire', 24, 17)
+    // A worse ratio than Painbringer's, but AC 20 and HP 100: it ranks above.
+    const dagas = w1h('Dagas', 21, 11, ['AC: 20', 'HP: 100', 'STR: 3'])
+    const pain = w1h('Painbringer', 23, 12)
+    const sword = petPiece('Big Sword', ['Slot: PRIMARY', 'Skill: 2H Slashing Atk Delay: 40', 'DMG: 30', 'Class: WAR'])
+    const axe = petPiece('Small Axe', ['Slot: PRIMARY', 'Skill: 2H Slashing Atk Delay: 40', 'DMG: 20', 'Class: WAR'])
+    const { keep } = petSweepKeeps([serpent, blood, dagas, pain, sword, axe], [{ profile: strong, factors }])
+    // Dagas is in the pet's best set for its stats as well; ranked third of the one-handers.
+    expect([serpent, blood, dagas].every((p) => keep.has(p.item.name))).toBe(true)
+    const wearer = { classes: ['war', 'mag'], race: '', level: 50 }
+    const ranked = petWeaponRanking([pain, dagas, blood, serpent], wearer, petWeights(PET_ROLE_PRESETS.Damage, strong, factors), strong.level, false)
+    expect(ranked.map((p) => p.item.name)).toEqual(['Serpent Tooth', 'Blood Fire', 'Dagas', 'Painbringer'])
+    expect(keep.has('Painbringer')).toBe(false)
+    expect(keep.get('Big Sword')?.why).toBe("the Test Earth pet's best two-hander (Damage)")
+    expect(keep.has('Small Axe')).toBe(false)
   })
 
   it('keeps what the pet wears now', () => expect(onPetKeeps(['Belt of the Four Winds +4']).get('Belt of the Four Winds +4')?.why).toBe('your pet wears it now'))
