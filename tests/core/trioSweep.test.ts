@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { restrictions } from '../../src/core/gearFinder'
-import { parseStatsBlock } from '../../src/core/inventory'
+import { parseStatsBlock, placeLabel } from '../../src/core/inventory'
 import { PRESETS } from '../helpers'
 import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimizer'
 import type { GearInput } from '../../src/core/gearWork'
 import {
   allTrios,
+  goByPlace,
   epicKeeps,
   CHOSEN_WHY,
   withChosen,
@@ -272,6 +273,29 @@ describe('epicKeeps', () => {
     expect([...kept]).toEqual([
       ['Robe of the Kedge', { why: 'the Magician epic takes it' }],
       ['Gem', { why: 'the Bard epic and 1 more takes it' }]
+    ])
+  })
+})
+
+describe('goByPlace', () => {
+  it('groups copies by where they are, bags and bank in bag then slot order, Storage and the pet A to Z', () => {
+    const groups = goByPlace(
+      [
+        { name: 'Zed', from: 'bags', location: 'General 10-Slot2' },
+        { name: 'Amber', from: 'bags', location: 'General 2-Slot11' },
+        { name: 'Bolt', from: 'bags', location: 'General 2-Slot3' },
+        { name: 'Cape', from: 'storage', location: 'Equipment' },
+        { name: 'Axe', from: 'storage', location: 'Equipment' },
+        { name: 'Ring', from: 'bank', location: 'Bank3-Slot1' },
+        { name: 'Fang', from: 'pet', location: 'Primary' }
+      ],
+      placeLabel
+    )
+    expect(groups.map((g) => [g.label, g.rows.map((r) => `${r.name}${r.place ? ` @ ${r.place}` : ''}`)])).toEqual([
+      ['Bags', ['Bolt @ Bag 2, slot 3', 'Amber @ Bag 2, slot 11', 'Zed @ Bag 10, slot 2']],
+      ['Bank', ['Ring @ Bank 3, slot 1']],
+      ['Storage › Equipment', ['Axe', 'Cape']],
+      ['On your pet', ['Fang']]
     ])
   })
 })

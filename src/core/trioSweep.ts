@@ -330,6 +330,57 @@ export function epicKeeps(names: Iterable<string>, usesOf: (name: string) => rea
   return out
 }
 
+/** One copy of something that can go, where it is. */
+export interface GoRow {
+  name: string
+  /** "Bag 3, slot 5", "Bank 12, slot 2"; empty in Storage and on the pet, where the group says it all. */
+  place: string
+}
+
+/** The copies in one kind of place. */
+export interface GoGroup {
+  label: string
+  rows: GoRow[]
+}
+
+const GO_GROUPS: { label: string; from: string[] }[] = [
+  { label: 'Bags', from: ['bags'] },
+  { label: 'Bank', from: ['bank'] },
+  { label: 'Shared bank', from: ['sharedBank'] },
+  { label: 'Storage › Equipment', from: ['storage'] },
+  { label: 'On your pet', from: ['pet'] },
+  { label: 'Looted since the export', from: ['looted'] }
+]
+
+/** A location's bag (or bank slot) and slot, as numbers to sort by: "General 3-Slot5" → [3, 5]. */
+function placeOrder(location: string): [number, number] {
+  const [top, slot] = location.split('-')
+  return [Number(/(\d+)$/.exec(top)?.[1] ?? 0), Number(/^Slot(\d+)$/.exec(slot ?? '')?.[1] ?? 0)]
+}
+
+/**
+ * What can go, a row a copy, grouped by where it is (Dan, 2026-12-07: "a better job of sorting it by
+ * its location"): bags, bank and shared bank in bag then slot order, so a pass through them finds each
+ * in turn; Storage and the pet A to Z, as the game lists them.
+ */
+export function goByPlace(copies: { name: string; from: string; location: string }[], placeOf: (location: string) => string): GoGroup[] {
+  const out: GoGroup[] = []
+  for (const g of GO_GROUPS) {
+    const mine = copies.filter((c) => g.from.includes(c.from))
+    if (!mine.length) continue
+    const listed = g.from.includes('storage') || g.from.includes('pet') || g.from.includes('looted')
+    mine.sort((a, b) => {
+      if (listed) return a.name.localeCompare(b.name)
+      const [x, y] = [placeOrder(a.location), placeOrder(b.location)]
+      return x[0] - y[0] || x[1] - y[1] || a.name.localeCompare(b.name)
+    })
+    out.push({ label: g.label, rows: mine.map((c) => ({ name: c.name, place: listed ? '' : placeOf(c.location) })) })
+  }
+  const rest = copies.filter((c) => !GO_GROUPS.some((g) => g.from.includes(c.from)))
+  if (rest.length) out.push({ label: 'Elsewhere', rows: rest.sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ name: c.name, place: placeOf(c.location) })) })
+  return out
+}
+
 /** Why a piece stays that the player chose to keep (Gear › Optimize's "Keep" on what can go). */
 export const CHOSEN_WHY = 'you chose to keep it'
 

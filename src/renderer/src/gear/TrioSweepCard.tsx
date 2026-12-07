@@ -10,6 +10,7 @@ import {
   allTrios,
   atSweepMerge,
   bestFocusCarriers,
+  goByPlace,
   epicKeeps,
   onPetKeeps,
   petSweepKeeps,
@@ -82,20 +83,17 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   const fullInput = useMemo<GearInput>(() => ({ ...input, pieces: fullPieces }), [input, fullPieces])
   const stale = !!checked && checked.fingerprint !== sweepFingerprint(input)
   // What can go: owned pieces (worn aside) the sweep judged and nothing keeps.
-  const go = useMemo(() => {
+  // A row a copy, grouped by where it is (goByPlace); `go` counts the items.
+  const groups = useMemo(() => {
     if (!sweep) return []
     const judged = new Set(sweep.judged)
     const worn = m.pieces.filter((p) => p.from === 'worn').map((p) => p.item.name)
-    const out = new Map<string, { name: string; where: Set<string> }>()
-    const add = (name: string, where: string) => {
-      if (sweep.keep[name] !== undefined || !judged.has(name) || isMergeSpare(name, worn)) return
-      const e = out.get(name) ?? { name, where: new Set<string>() }
-      e.where.add(where)
-      out.set(name, e)
-    }
-    for (const p of m.pieces) if (p.from !== 'worn') add(p.item.name, p.from === 'storage' ? 'Storage › Equipment' : p.from === 'pet' ? 'On your pet' : placeLabel(p.item.location))
-    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
+    const copies = m.pieces
+      .filter((p) => p.from !== 'worn' && sweep.keep[p.item.name] === undefined && judged.has(p.item.name) && !isMergeSpare(p.item.name, worn))
+      .map((p) => ({ name: p.item.name, from: p.from, location: p.item.location }))
+    return goByPlace(copies, placeLabel)
   }, [sweep, m.pieces])
+  const go = useMemo(() => [...new Set(groups.flatMap((g) => g.rows.map((r) => r.name)))], [groups])
 
   // The Magician's newest pet of each kind by SWEEP_LEVEL (core/trioSweep.ts's petSweepSpells), dressed
   // from what is owned but not worn: the pet cannot wear what you do. (Let it pick from worn gear and it
@@ -280,21 +278,27 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
               <Disclosure open={open} onToggle={() => setOpen(!open)}>
                 What can go
               </Disclosure>
-              {open && (
-                <div className="lt-list">
-                  {go.map((g) => (
-                    <div key={g.name} className="lt-row">
-                      <span className="lt-row-name" title={g.name}>
-                        {g.name}
-                      </span>
-                      <span className="muted small">{[...g.where].join(', ')}</span>
-                      <button className="btn small ghost" title="Keep it: off this list and the game's" onClick={() => choose(g.name, true)}>
-                        Keep
-                      </button>
+              {open &&
+                groups.map((g) => (
+                  <div key={g.label} className="stack gap-4">
+                    <span className="small muted">
+                      {g.label} ({num(g.rows.length)})
+                    </span>
+                    <div className="lt-list">
+                      {g.rows.map((r, i) => (
+                        <div key={`${r.name}|${r.place}|${i}`} className="lt-row">
+                          <span className="lt-row-name" title={r.name}>
+                            {r.name}
+                          </span>
+                          {r.place && <span className="muted small">{r.place}</span>}
+                          <button className="btn small ghost" title="Keep it: off this list" onClick={() => choose(r.name, true)}>
+                            Keep
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
+                ))}
             </>
           )}
           {chosen.length > 0 && (
