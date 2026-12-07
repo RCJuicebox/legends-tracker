@@ -1,7 +1,7 @@
 import { CLASS_TABLE } from '../shared/game/classes'
 import { ANY_SLOT, canWear, handWeights, isTwoHanded, score, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { DOUBLE_ATTACK, DUAL_WIELD, doubleAttackChance, dualWieldChance, handSwings, TRIPLE_ATTACK, tripleAttackChance, TRIPLE_CLASSES } from './combatModel'
-import { optimizeGear, type Plan } from './gearOptimizer'
+import { optimizeGear, type Piece, type Plan } from './gearOptimizer'
 import { scaledStats, type ItemStats } from './inventory'
 import { optionsOf, type GearInput } from './gearWork'
 import { optimizePetGear, petMelee, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
@@ -395,6 +395,65 @@ export function goByPlace(copies: { name: string; from: string; location: string
       boxes = [{ label: '', rows: mine.map((c) => ({ name: c.name, slot: '' })).sort((x, y) => x.name.localeCompare(y.name)) }]
     }
     out.push({ label: pl.label, hint: pl.hint, count: mine.length, boxes })
+  }
+  return out
+}
+
+/**
+ * A stats block's skill modifiers, by skill: "Skill Mod: Baking 5%" (eqlegendstools), "Skill Mod: Fishing +5%"
+ * and "Skill Mod: [[Pick Lock]] +10%" (eqlwiki) -> { Baking: 5, Fishing: 5, "Pick Lock": 10 }.
+ */
+export function skillModsOf(statsblock: string): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const m of statsblock.matchAll(/Skill Mod:\s*(?:\[\[)?([A-Za-z' ]+?)(?:\]\])?\s*\+?(\d+)\s*%/gi)) out[m[1].trim()] = Math.max(out[m[1].trim()] ?? 0, Number(m[2]))
+  return out
+}
+
+/** A stats block's bard instrument modifiers, by kind: "Wind Resonance: 12", older "Stringed Instrument: 9" -> { Wind: 12, String: 9 }. */
+export function instrumentModsOf(statsblock: string): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const m of statsblock.matchAll(/\b(Wind|Stringed|String|Brass|Percussion|Singing)\s+(?:Resonance|Instruments?):\s*\+?(\d+)/gi)) {
+    const raw = m[1].toLowerCase()
+    const kind = raw === 'stringed' ? 'String' : raw[0].toUpperCase() + raw.slice(1)
+    out[kind] = Math.max(out[kind] ?? 0, Number(m[2]))
+  }
+  return out
+}
+
+/**
+ * The best skill modifier owned for each skill (a tradeskill's, fishing's, pick lock's) and the best
+ * bard instrument modifier for each kind of instrument, ties all kept (Dan, 2026-12-07: "Keep items with
+ * the highest tradeskill modifier ... Keep items with the highest modifiers for bards").
+ */
+export function modifierKeeps(items: { name: string; statsblock: string }[]): Map<string, Kept> {
+  const out = new Map<string, Kept>()
+  const best = (read: (sb: string) => Record<string, number>, why: (kind: string, v: number) => string) => {
+    const top = new Map<string, number>()
+    const of = items.map((it) => ({ name: it.name, mods: read(it.statsblock) }))
+    for (const it of of) for (const [k, v] of Object.entries(it.mods)) top.set(k, Math.max(top.get(k) ?? 0, v))
+    for (const it of of) for (const [k, v] of Object.entries(it.mods)) if (v > 0 && v === top.get(k) && !out.has(it.name)) out.set(it.name, { why: why(k, v) })
+  }
+  best(skillModsOf, (k, v) => `the best ${k} modifier you own (+${v}%)`)
+  best(instrumentModsOf, (k, v) => `the best ${k} instrument modifier you own (${v})`)
+  return out
+}
+
+/**
+ * Each trio's best ranged or throwing weapon by its ratio, in each pass (as merged now, at +10), ties all
+ * kept (Dan, 2026-12-07: "Keep the best throwing or ranged weapon for each trio"): the role presets weigh
+ * the Range slot little, so a trio's best set may leave it to stats.
+ */
+export function rangedKeeps(passes: { pieces: Pick<Piece, 'item' | 'r' | 'stats'>[]; label: string }[], trios: string[][], race: string): Map<string, Kept> {
+  const out = new Map<string, Kept>()
+  for (const pass of passes) {
+    const ranged = pass.pieces.filter((p) => p.r && p.stats && p.stats.damage > 0 && p.stats.delay > 0)
+    for (const trio of trios) {
+      const wearer: Wearer = { classes: trio, race, level: SWEEP_LEVEL }
+      const mine = ranged.filter((p) => canWear(p.r!, wearer, 'Range'))
+      const ratio = (p: (typeof mine)[number]) => p.stats!.damage / p.stats!.delay
+      const top = Math.max(0, ...mine.map(ratio))
+      for (const p of mine) if (top > 0 && ratio(p) >= top - 1e-9 && !out.has(p.item.name)) out.set(p.item.name, { why: `${trioName(trio)}'s best ranged weapon (${pass.label})` })
+    }
   }
   return out
 }

@@ -6,6 +6,10 @@ import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimize
 import type { GearInput } from '../../src/core/gearWork'
 import {
   allTrios,
+  instrumentModsOf,
+  modifierKeeps,
+  rangedKeeps,
+  skillModsOf,
   goByPlace,
   epicKeeps,
   CHOSEN_WHY,
@@ -304,5 +308,59 @@ describe('goByPlace', () => {
       ['Storage', 2, [['', ['Axe', 'Cape']]]],
       ['On your pet', 1, [['', ['Fang']]]]
     ])
+  })
+})
+
+describe('modifierKeeps', () => {
+  it('reads skill and instrument modifiers as either site writes them', () => {
+    expect(skillModsOf('Slot: PRIMARY<br>Skill Mod: Baking 5%<br>')).toEqual({ Baking: 5 })
+    expect(skillModsOf('Skill Mod: [[Pick Lock]] +10%<br>Skill Mod: Fishing +5%  (75 Max)')).toEqual({ 'Pick Lock': 10, Fishing: 5 })
+    expect(instrumentModsOf('Wind Resonance: 12 | STR: +8')).toEqual({ Wind: 12 })
+    expect(instrumentModsOf('Stringed Instrument: 9<br>Brass Instruments: 4')).toEqual({ String: 9, Brass: 4 })
+  })
+  it('keeps the best of each skill and each instrument, ties all, and nothing without a modifier', () => {
+    const kept = modifierKeeps([
+      { name: 'Worn Corpse Chopper', statsblock: 'Skill Mod: Baking 5%' },
+      { name: 'Rolling Pin', statsblock: 'Skill Mod: Baking 3%' },
+      { name: "Ervaj's Flute of Flight", statsblock: 'Wind Resonance: 12' },
+      { name: 'Old Flute', statsblock: 'Wind Resonance: 8' },
+      { name: 'Lute A', statsblock: 'String Resonance: 9' },
+      { name: 'Lute B', statsblock: 'String Resonance: 9' },
+      { name: 'Sword', statsblock: 'DMG: 10' }
+    ])
+    expect(Object.fromEntries([...kept].map(([n, k]) => [n, k.why]))).toEqual({
+      'Worn Corpse Chopper': 'the best Baking modifier you own (+5%)',
+      "Ervaj's Flute of Flight": 'the best Wind instrument modifier you own (12)',
+      'Lute A': 'the best String instrument modifier you own (9)',
+      'Lute B': 'the best String instrument modifier you own (9)'
+    })
+  })
+})
+
+describe('rangedKeeps', () => {
+  const ranged = (name: string, classes: string, delay: number, dmg: number) => {
+    const sb = `Slot: RANGE AMMO<br>Skill: Throwing Atk Delay: ${delay}<br>DMG: ${dmg}<br>Class: ${classes}<br>Race: ALL<br>`
+    return { item: { location: 'General1', name, id: 0, count: 1, augs: [] }, r: restrictions(sb), stats: parseStatsBlock(sb) }
+  }
+  it("keeps each trio's best-ratio ranged weapon it can use, in each pass", () => {
+    const now = [ranged('Shuriken', 'MNK', 20, 12), ranged('Boulder', 'WAR ROG', 35, 18), ranged('Rock', 'WAR', 35, 10)]
+    const full = [ranged('Shuriken', 'MNK', 20, 12), ranged('Boulder', 'WAR ROG', 35, 18), ranged('Rock', 'WAR', 35, 40)]
+    const kept = rangedKeeps(
+      [
+        { pieces: now, label: 'as merged now' },
+        { pieces: full, label: 'at +10' }
+      ],
+      [
+        ['war', 'clr', 'mnk'],
+        ['war', 'clr', 'shm'],
+        ['clr', 'dru', 'shm']
+      ],
+      ''
+    )
+    expect(Object.fromEntries([...kept].map(([n, k]) => [n, k.why]))).toEqual({
+      Shuriken: "War/Clr/Mnk's best ranged weapon (as merged now)",
+      Boulder: "War/Clr/Shm's best ranged weapon (as merged now)",
+      Rock: "War/Clr/Mnk's best ranged weapon (at +10)"
+    })
   })
 })
