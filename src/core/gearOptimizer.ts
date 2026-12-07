@@ -428,6 +428,13 @@ export function optimizeGear(o: OptimizeOptions): Plan {
   // The search starts with every locked piece on: off any other slot it was in, the other copies of a
   // lore piece off, and Secondary empty for a locked two-hander.
   const first = (o.from ?? start).slice()
+  // Nothing the wearer cannot wear, though it is worn now: another trio's search (the every-trio sweep)
+  // starts from the character's own gear, and one move at a time never took a Monk's worn fists off a
+  // Berserker trio, as a two-hander needs both hands free (Dan, 2026-12-07: Cudgel of the Fool).
+  for (let k = 0; k < first.length; k++) {
+    const q = first[k]
+    if (q?.r && !canWear(q.r, o.wearer, slots[k])) first[k] = null
+  }
   for (const [i, l] of lockedAt) {
     for (let k = 0; k < first.length; k++) {
       const q = first[k]

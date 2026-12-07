@@ -16,6 +16,8 @@ import {
   runSweepJobs,
   sweepFingerprint,
   sweepResult,
+  swingCapsOf,
+  trioHands,
   trioName,
   type SweepJob
 } from '../../src/core/trioSweep'
@@ -81,6 +83,59 @@ describe('runSweepJobs and sweepResult', () => {
     expect(r2.fingerprint).toBe(sweepFingerprint(input))
     expect(readSweep(JSON.parse(JSON.stringify(r2)))).toEqual(r2)
     expect(readSweep({ version: 2 })).toBeNull()
+  })
+})
+
+describe('trioHands', () => {
+  const caps = { ber: { dualWield: 200, doubleAttack: 200, tripleAttack: 100 }, clr: { dualWield: 0, doubleAttack: 0, tripleAttack: 0 } }
+  it('counts the offhand only as often as it swings, and not at all for a trio that cannot dual wield', () => {
+    const ber = trioHands(['ber', 'clr', 'shm'], caps)
+    expect(ber.main).toBeGreaterThan(1)
+    expect(ber.off).toBeLessThan(1)
+    expect(ber.main + ber.off).toBeCloseTo(2)
+    expect(trioHands(['clr', 'dru', 'shm'], caps)).toEqual({ main: 2, off: 0 })
+    expect(trioHands(['clr', 'dru', 'shm'], caps, 0, 100)).toEqual({ main: 200, off: 0 })
+  })
+  it("reads the swing skills from a class's caps", () =>
+    expect(
+      swingCapsOf([
+        { id: 22, cap: 210 },
+        { id: 20, cap: 200 },
+        { id: 76, cap: 50 },
+        { id: 1, cap: 9 }
+      ])
+    ).toEqual({ dualWield: 210, doubleAttack: 200, tripleAttack: 50 }))
+
+  it("keeps a Berserker's two-hander though the character wears a Monk's fists", () => {
+    const weapon = (name: string, slot: string, skill: string, delay: number, dmg: number, classes: string, location = 'General1'): Piece => {
+      const sb = `Slot: ${slot}<br>Skill: ${skill} Atk Delay: ${delay}<br>DMG: ${dmg}<br>Class: ${classes}<br>Race: ALL<br>`
+      const from = location === 'General1' ? 'storage' : 'worn'
+      return {
+        item: { location, name, id: 0, count: 1, augs: [] },
+        from,
+        key: `${name}@${location}`.toLowerCase(),
+        r: restrictions(sb),
+        stats: parseStatsBlock(sb),
+        foci: [],
+        lore: false
+      }
+    }
+    const cudgel = weapon('Cudgel', 'PRIMARY', '2H Blunt', 52, 63, 'BER')
+    const fists = [weapon('Fist', 'PRIMARY SECONDARY', 'Hand to Hand', 22, 32, 'MNK', 'Primary'), weapon('Fist', 'PRIMARY SECONDARY', 'Hand to Hand', 22, 32, 'MNK', 'Secondary')]
+    const ratio = { ...weights, hp: 0, ratio: 1 } as SweepJob['weights']
+    const input: GearInput = {
+      pieces: [...fists, cudgel],
+      exaltations: [],
+      wearer: { classes: ['mnk'], race: '', level: 50 },
+      weights: ratio,
+      twoHanders: true,
+      hands: null,
+      worth: null,
+      effects: null
+    }
+    const wears = (trio: string[]) => runSweepJobs(input, [{ trio, role: 'Melee', weights: ratio, hands: trioHands(trio, caps) }])[0].pieces.map((i) => input.pieces[i].item.name)
+    expect(wears(['ber', 'clr', 'shm'])).toEqual(['Cudgel'])
+    expect(wears(['mnk', 'clr', 'shm'])).toEqual(['Fist', 'Fist'])
   })
 })
 

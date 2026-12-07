@@ -1,5 +1,6 @@
 import { CLASS_TABLE } from '../shared/game/classes'
-import { ANY_SLOT, canWear, isTwoHanded, score, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { ANY_SLOT, canWear, handWeights, isTwoHanded, score, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { DOUBLE_ATTACK, DUAL_WIELD, doubleAttackChance, dualWieldChance, handSwings, TRIPLE_ATTACK, tripleAttackChance, TRIPLE_CLASSES } from './combatModel'
 import { optimizeGear, type Plan } from './gearOptimizer'
 import { optionsOf, type GearInput } from './gearWork'
 import { optimizePetGear, petMelee, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
@@ -9,7 +10,9 @@ import type { ClassFactors } from './statValue'
 // optimiser's best use of what the character owns, worked out for every three-class trio under each
 // role preset. A piece or a Storage exaltation that none of those sets wears is not best in slot for
 // any trio, and can go. The trios are judged at the level cap, with the character's race, stats and
-// melee (for worn effects and procs) and AC as if under the soft cap; both hands count alike.
+// melee (for worn effects and procs) and AC as if under the soft cap. Each hand's weapon counts as
+// often as it swings for that trio (trioHands): counted alike, a pair of one-handers outscored a
+// Berserker's two-hander (Dan, 2026-12-07: Cudgel of the Fool marked to go).
 //
 // Focus effects are not in those searches: a focus is worth what it does to the spells a trio casts,
 // and the app knows the casting of only the trio played. Instead the best focus owned in each line is
@@ -35,6 +38,37 @@ export interface SweepJob {
   trio: string[]
   role: SweepRole
   weights: Weights
+  /** How much each hand's weapon counts for this trio (trioHands); the input's when absent. */
+  hands?: HandWeights | null
+}
+
+/** A class's caps at SWEEP_LEVEL in the skills that decide how often each hand swings. */
+export interface SwingCaps {
+  dualWield: number
+  doubleAttack: number
+  tripleAttack: number
+}
+
+/**
+ * How much each hand's weapon counts for a trio at SWEEP_LEVEL, as Gear's own hands from the log: the
+ * main hand every round with its double and triple attacks, the offhand when dual wield comes up, each
+ * skill at the best cap among the trio's classes. A trio that cannot dual wield counts the main hand
+ * only. `scale` raises both (Gear's "Weapons: best ratio first").
+ */
+export function trioHands(trio: string[], caps: Record<string, SwingCaps>, ambidexterity = 0, scale = 1): HandWeights {
+  const best = (k: keyof SwingCaps) => Math.max(0, ...trio.map((c) => caps[c]?.[k] ?? 0))
+  const da = best('doubleAttack')
+  const double = doubleAttackChance(da, SWEEP_LEVEL)
+  const triple = trio.some((c) => TRIPLE_CLASSES.includes(c)) ? tripleAttackChance(best('tripleAttack')) : 0
+  const dual = dualWieldChance(best('dualWield'), SWEEP_LEVEL, ambidexterity)
+  const h = handWeights(handSwings({ double, triple, dual, doubleSkill: da }))
+  return { main: h.main * scale, off: h.off * scale }
+}
+
+/** SwingCaps from a class's skill caps (the stats:caps channel's skills). */
+export function swingCapsOf(skills: { id: number; cap: number }[]): SwingCaps {
+  const cap = (id: number) => skills.find((s) => s.id === id)?.cap ?? 0
+  return { dualWield: cap(DUAL_WIELD), doubleAttack: cap(DOUBLE_ATTACK), tripleAttack: cap(TRIPLE_ATTACK) }
 }
 
 /** What one search's set wears: places in the input's pieces (hosts) and exaltations. */
@@ -63,7 +97,7 @@ export function usedIn(plan: Plan, input: Pick<GearInput, 'pieces' | 'exaltation
 export function runSweepJobs(input: GearInput, jobs: SweepJob[]): SweepUse[] {
   return jobs.map((j) => {
     const wearer: Wearer = { classes: j.trio, race: input.wearer.race, level: SWEEP_LEVEL }
-    const job: GearInput = { ...input, wearer, weights: j.weights, locks: [] }
+    const job: GearInput = { ...input, wearer, weights: j.weights, hands: j.hands === undefined ? input.hands : j.hands, locks: [] }
     return usedIn(optimizeGear(optionsOf(job)), job)
   })
 }

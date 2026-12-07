@@ -19,7 +19,10 @@ import {
   sweepResult,
   SWEEP_LEVEL,
   SWEEP_ROLES,
+  swingCapsOf,
+  trioHands,
   type FocusCarrier,
+  type SwingCaps,
   type PetSweepPet,
   type SweepJob
 } from '../../../core/trioSweep'
@@ -106,7 +109,19 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       SWEEP_LEVEL
     )
     if (!caps) return
-    const jobs: SweepJob[] = allTrios().flatMap((trio) => SWEEP_ROLES.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors) })))
+    // Each class's swing skills, for how much each hand's weapon counts per trio; Ambidexterity is the
+    // character's own, and "best ratio first" as Gear's page has it.
+    const swing: Record<string, SwingCaps> = {}
+    for (const c of CLASS_TABLE) {
+      const own = await act('stats:caps', [c.id], SWEEP_LEVEL)
+      if (!own) return
+      swing[c.id] = swingCapsOf(own.skills)
+    }
+    const scale = (m.weaponHands?.main ?? 1) / (m.hands?.main ?? 1)
+    const jobs: SweepJob[] = allTrios().flatMap((trio) => {
+      const hands = trioHands(trio, swing, m.hands?.ambidexterity ?? 0, scale)
+      return SWEEP_ROLES.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors), hands }))
+    })
     setRunning({ done: 0, total: jobs.length })
     try {
       const uses = await runSweep(
@@ -183,13 +198,14 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       </div>
       <span className="faint small">
         What you own (worn aside) that no trio would wear: the best use of what you own is worked out for every trio of three classes ({num(allTrios().length)}) under each of the{' '}
-        {SWEEP_ROLES.length} roles ({SWEEP_ROLES.join(', ')}), at level {SWEEP_LEVEL} with your race and stats and your melee for worn effects and procs. A piece or a Storage
-        exaltation none of those sets wears can go, unless a pet&apos;s best set wears it or it is the best focus you own in its line for some class (focus effects are worth what
-        they do to a trio&apos;s spells, which only the trio you play shows). The pets are a Magician&apos;s newest of each element, each a Warrior with a second class of its own,
-        that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots, under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s
-        rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best two-hander stay too, ranked by damage and stats against modest fists, and the pets may
-        wear gear up to level {SWEEP_LEVEL}. What your pet wears now (<span className="mono">/pet inventory check</span>) always stays. A spare of something you wear stays too, to
-        merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you starred still keeps what it takes.
+        {SWEEP_ROLES.length} roles ({SWEEP_ROLES.join(', ')}), at level {SWEEP_LEVEL} with your race and stats and your melee for worn effects and procs, each hand's weapon counted
+        as often as it swings for that trio's classes (the offhand only when they dual wield). A piece or a Storage exaltation none of those sets wears can go, unless a pet&apos;s
+        best set wears it or it is the best focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play
+        shows). The pets are a Magician&apos;s newest of each element, each a Warrior with a second class of its own, that may wear what their classes or a Magician could, with{' '}
+        {PET_SWEEP_SLOTS} slots, under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3
+        one-handers and best two-hander stay too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What your pet wears now (
+        <span className="mono">/pet inventory check</span>) always stays. A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo;
+        marks each item; a recipe you starred still keeps what it takes.
       </span>
       {running && (
         <div className="stack gap-4">
