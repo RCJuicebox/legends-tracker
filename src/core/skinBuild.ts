@@ -37,6 +37,8 @@ export interface SkinBuild {
   onGameStart?: SkinCommand
   /** The skin labels the rows of the Loadouts tab with names the player gives (Settings › UI). */
   loadoutNames?: LoadoutNamesSpec
+  /** The skin draws a best-in-slot panel beside the Storage window's lists (src/core/storageMarks.ts). */
+  storageMarks?: boolean
   /** How that command last went, this session (added by the app, not read from the file). */
   lastStart?: SkinStartRun
 }
@@ -176,6 +178,8 @@ export function readBagSlots(exportText: string, spec: BagLayoutSpec): BagSlot[]
 
 /** The file in a skin's folder that keeps the Loadouts tab's names. */
 export const LOADOUT_NAMES_FILE = 'loadout-names.json'
+/** The file in a skin's folder that keeps the Storage window's best-in-slot marks (src/core/storageMarks.ts), for a skin whose file says `"storageMarks": { "version": 1 }`. */
+export const STORAGE_MARKS_FILE = 'storage-marks.json'
 
 /** What a skin's file says about the names it draws on the Loadouts tab. */
 export interface LoadoutNamesSpec {
@@ -240,12 +244,13 @@ export function parseSkinBuild(skin: string, text: string): SkinBuild | null {
     return null
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
-  const { label, command, bagLayout, onGameStart, loadoutNames } = data as {
+  const { label, command, bagLayout, onGameStart, loadoutNames, storageMarks } = data as {
     label?: unknown
     command?: unknown
     bagLayout?: unknown
     onGameStart?: unknown
     loadoutNames?: unknown
+    storageMarks?: unknown
   }
   if (!isCommand(command)) return null
   const named = typeof label === 'string' ? label.trim().slice(0, 60) : ''
@@ -258,9 +263,13 @@ export function parseSkinBuild(skin: string, text: string): SkinBuild | null {
     command,
     ...(layout ? { bagLayout: layout } : {}),
     ...(start ? { onGameStart: start } : {}),
-    ...(names ? { loadoutNames: names } : {})
+    ...(names ? { loadoutNames: names } : {}),
+    ...(isStorageMarksSpec(storageMarks) ? { storageMarks: true } : {})
   }
 }
+
+/** A file's `storageMarks`: the version of the marks file the skin reads. */
+const isStorageMarksSpec = (v: unknown): boolean => !!v && typeof v === 'object' && !Array.isArray(v) && (v as { version?: unknown }).version === 1
 
 /** A program named by its full path (an .exe) and its arguments, each a short string with no control characters. */
 function isCommand(v: unknown): v is string[] {

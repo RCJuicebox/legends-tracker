@@ -8,6 +8,7 @@ import {
   BAG_LAYOUT_FILE,
   LOADOUT_NAMES_FILE,
   SKIN_BUILD_FILE,
+  STORAGE_MARKS_FILE,
   isSkinName,
   parseSkinBuild,
   parseSkinGroupHealth,
@@ -22,6 +23,7 @@ import {
   type SkinStartRun
 } from '../core/skinBuild'
 import type { GroupHealthProfile } from '../core/groupHealth'
+import { sanitizeStorageMarks, type StorageMarks } from '../core/storageMarks'
 import { log } from './log'
 import { newerBuildWrote } from './schema'
 
@@ -233,5 +235,15 @@ export async function saveLoadoutNames(gameDir: string, skin: string, names: unk
   if (!build) throw new Error(`The ${String(skin)} skin does not draw loadout names.`)
   const kept = sanitizeLoadoutNames(names, build.loadoutNames)
   await writeFileAtomic(join(gameDir, 'uifiles', build.skin, LOADOUT_NAMES_FILE), JSON.stringify({ version: 1, names: kept }, null, 2))
+  return kept
+}
+
+/** Keeps the Storage window's best-in-slot marks in the folder of a skin that draws them (its rebuild still to run); returns what was kept. */
+export async function saveStorageMarks(gameDir: string, skin: string, marks: unknown): Promise<StorageMarks> {
+  const build = isSkinName(skin) && gameDir ? await readSkinBuild(join(gameDir, 'uifiles'), skin) : null
+  if (!build?.storageMarks) throw new Error(`The ${String(skin)} skin does not draw Storage marks.`)
+  const kept = sanitizeStorageMarks(marks)
+  if (!kept) throw new Error('Nothing to mark.')
+  await writeFileAtomic(join(gameDir, 'uifiles', build.skin, STORAGE_MARKS_FILE), JSON.stringify(kept, null, 2))
   return kept
 }

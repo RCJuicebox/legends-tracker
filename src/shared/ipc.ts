@@ -33,6 +33,7 @@ import type { RespawnTimerSpec, RespawnView, SpawnLink } from '../core/respawns'
 import type { MyClass, SpellCastRow } from '../core/spellMotes'
 import type { BagLayoutView, SkinBuild, SkinBuildResult } from '../core/skinBuild'
 import type { LoadoutNamesSaved, LoadoutNamesView } from '../core/loadoutNames'
+import type { StorageMarks } from '../core/storageMarks'
 import type { LiveModelsStatus } from '../core/liveModels'
 import type { Calibration } from '../core/groupHealth'
 import type { Offer, Purchase, Recipe } from '../core/tradeskills'
@@ -603,6 +604,8 @@ export interface Invokes {
   'skins:loadoutNames': () => LoadoutNamesView
   /** Keeps the names and writes them to a skin: a copy of it, or its own folder when it draws them (its rebuild still to run). */
   'skins:saveLoadoutNames': (skin: string, names: Record<string, string>) => LoadoutNamesSaved
+  /** Gear › Optimize: writes the best set's Storage picks into a skin that draws them (src/core/storageMarks.ts), its rebuild still to run. */
+  'skins:saveStorageMarks': (skin: string, marks: StorageMarks) => StorageMarks
   'dialog:folder': () => string | null
 
   'sources:list': () => SourceView[]
@@ -855,6 +858,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'skins:saveLayout': true,
   'skins:loadoutNames': true,
   'skins:saveLoadoutNames': true,
+  'skins:saveStorageMarks': true,
   'dialog:folder': true,
   'sources:list': true,
   'sources:refresh': true,

@@ -8,7 +8,7 @@ import { setupHandlers } from './setup'
 import { sources } from '../sources/registry'
 import { jobs } from '../sources/jobs'
 import { checkGameFolder, findInstall, isGameFolder, resolveGameFolder } from '../game'
-import { approvedCommands, listSkinBuilds, listSkins, readBagLayout, runSkinBuild, saveBagLayout } from '../skinBuilds'
+import { approvedCommands, listSkinBuilds, listSkins, readBagLayout, runSkinBuild, saveBagLayout, saveStorageMarks } from '../skinBuilds'
 import { loadoutNamesStore, loadoutNamesView, saveLoadoutNamesTo } from '../loadoutNames'
 import { liveModelsStatus } from '../liveModels'
 import { join } from 'node:path'
@@ -128,6 +128,7 @@ export function registerAppIpc(ctx: AppContext): void {
   const loadoutNames = loadoutNamesStore(join(app.getPath('userData'), 'loadout-names.json'))
   handle('skins:loadoutNames', () => loadoutNamesView(ctx.installDir(), ctx.characterKey(), loadoutNames))
   handle('skins:saveLoadoutNames', (skin, names) => saveLoadoutNamesTo(ctx.installDir(), skin, names, loadoutNames))
+  handle('skins:saveStorageMarks', (skin, marks) => saveStorageMarks(ctx.installDir(), skin, marks))
   handle('game:find', async () => {
     const dir = await findInstall()
     if (dir) ctx.saveSettings({ ...store.settings.get(), installDir: dir })

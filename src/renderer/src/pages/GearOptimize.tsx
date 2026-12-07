@@ -13,6 +13,7 @@ import { Disclosure, Info, LoadError, Pending, Segmented } from '../components/u
 import { num, wikiUrl } from '../../../core/format'
 import { source, whereText } from './gearBits'
 import { pct } from './GearFocus'
+import { StorageMarksCard } from '../gear/StorageMarksCard'
 
 // Gear › Gear optimiser: the whole set worn as well as it can be by your weights, with pieces locked in where you want them.
 
@@ -199,6 +200,8 @@ export function OptimizeTab({ m }: { m: GearModel }) {
       </div>
 
       <LockCard plan={plan} pieces={pieces} m={m} refs={lockRefs} found={lockPieces} all={all} lock={lock} unlock={unlock} clear={() => setLockRefs([])} />
+
+      <StorageMarksCard plan={plan} character={character} inventory={m.view.inventory} all={all} />
 
       {changes.length > 0 && (
         <div className="card lt-opt">

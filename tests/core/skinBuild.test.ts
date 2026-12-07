@@ -135,6 +135,9 @@ describe('loadout names', () => {
     expect(parseSkinBuild('S', file({ command: [PY], loadoutNames: { rows: 6 } }))?.loadoutNames).toEqual({ rows: 6, maxLength: 28 })
     expect(parseSkinBuild('S', file({ command: [PY], loadoutNames: { rows: 0 } }))?.loadoutNames).toBeUndefined()
     expect(parseSkinBuild('S', file({ command: [PY] }))?.loadoutNames).toBeUndefined()
+    expect(parseSkinBuild('S', file({ command: [PY], storageMarks: { version: 1 } }))?.storageMarks).toBe(true)
+    expect(parseSkinBuild('S', file({ command: [PY], storageMarks: { version: 2 } }))?.storageMarks).toBeUndefined()
+    expect(parseSkinBuild('S', file({ command: [PY] }))?.storageMarks).toBeUndefined()
   })
 
   it('keeps names for rows the skin has, as plain text cut to its length, and drops blank ones', () => {
