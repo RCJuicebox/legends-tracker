@@ -266,8 +266,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best
         two-hander stay too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic or class spell quest takes (Goals ›
         Epics&apos; lists) stays, as do the best tradeskill (or other skill) modifier you own for each skill, the best bard instrument modifier for each kind of instrument, and
-        each trio&apos;s best ranged or throwing weapon by its ratio, and so does what your pet wears now (<span className="mono">/pet inventory check</span>). A spare of something
-        you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item; a recipe you starred still keeps what it takes.
+        each trio&apos;s best ranged or throwing weapon by its ratio (a bow with your best arrow), and so does what your pet wears now (
+        <span className="mono">/pet inventory check</span>). A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item;
+        a recipe you starred still keeps what it takes.
       </span>
       {running && (
         <div className="stack gap-4">

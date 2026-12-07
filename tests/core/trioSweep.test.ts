@@ -364,3 +364,25 @@ describe('rangedKeeps', () => {
     })
   })
 })
+
+describe('rangedKeeps with bows', () => {
+  const piece = (name: string, slot: string, skill: string, delay: number, dmg: number, classes: string) => {
+    const sb = `Slot: ${slot}<br>Skill: ${skill} Atk Delay: ${delay}<br>DMG: ${dmg}<br>Class: ${classes}<br>Race: ALL<br>`
+    return { item: { location: 'General1', name, id: 0, count: 1, augs: [] }, r: restrictions(sb), stats: parseStatsBlock(sb) }
+  }
+  it("counts a bow with the trio's best arrow, and keeps that arrow with it", () => {
+    const pieces = [
+      piece('Bow', 'RANGE', 'Archery', 50, 20, 'RNG'),
+      piece('Boulder', 'RANGE AMMO', 'Throwing', 35, 18, 'RNG'),
+      piece('Good Arrow', 'AMMO', 'Archery', 0, 11, 'RNG'),
+      piece('Poor Arrow', 'AMMO', 'Archery', 0, 6, 'RNG')
+    ]
+    const kept = rangedKeeps([{ pieces, label: 'as merged now' }], [['rng', 'clr', 'shm']], '')
+    // Alone the bow (0.4) loses to the boulder (0.51); with its best arrow (31 / 50 = 0.62) it wins.
+    expect(Object.fromEntries([...kept].map(([n, k]) => [n, k.why]))).toEqual({
+      Bow: "Rng/Clr/Shm's best ranged weapon (as merged now)",
+      'Good Arrow': "the best arrow for Rng/Clr/Shm's best ranged weapon (as merged now)"
+    })
+    expect(rangedKeeps([{ pieces: pieces.slice(0, 2), label: 'now' }], [['rng', 'clr', 'shm']], '').has('Boulder')).toBe(true)
+  })
+})

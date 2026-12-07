@@ -441,18 +441,28 @@ export function modifierKeeps(items: { name: string; statsblock: string }[]): Ma
 /**
  * Each trio's best ranged or throwing weapon by its ratio, in each pass (as merged now, at +10), ties all
  * kept (Dan, 2026-12-07: "Keep the best throwing or ranged weapon for each trio"): the role presets weigh
- * the Range slot little, so a trio's best set may leave it to stats.
+ * the Range slot little, so a trio's best set may leave it to stats. A bow shoots arrows: its damage is
+ * counted with the best arrow owned that the trio can use (Dan: "For bows just use my best arrow"), and
+ * that arrow stays with it; with none owned, the bow alone.
  */
 export function rangedKeeps(passes: { pieces: Pick<Piece, 'item' | 'r' | 'stats'>[]; label: string }[], trios: string[][], race: string): Map<string, Kept> {
   const out = new Map<string, Kept>()
+  const isBow = (p: Pick<Piece, 'r'>) => /archery/i.test(p.r?.skill ?? '')
   for (const pass of passes) {
     const ranged = pass.pieces.filter((p) => p.r && p.stats && p.stats.damage > 0 && p.stats.delay > 0)
+    const arrows = pass.pieces.filter((p) => p.r && p.stats && p.stats.damage > 0 && isBow(p) && !p.r.slots.includes('RANGE') && p.r.slots.includes('AMMO'))
     for (const trio of trios) {
       const wearer: Wearer = { classes: trio, race, level: SWEEP_LEVEL }
+      const arrow = arrows.filter((p) => canWear(p.r!, wearer, 'Ammo')).sort((x, y) => y.stats!.damage - x.stats!.damage)[0]
       const mine = ranged.filter((p) => canWear(p.r!, wearer, 'Range'))
-      const ratio = (p: (typeof mine)[number]) => p.stats!.damage / p.stats!.delay
+      const ratio = (p: (typeof mine)[number]) => (p.stats!.damage + (isBow(p) && arrow ? arrow.stats!.damage : 0)) / p.stats!.delay
       const top = Math.max(0, ...mine.map(ratio))
-      for (const p of mine) if (top > 0 && ratio(p) >= top - 1e-9 && !out.has(p.item.name)) out.set(p.item.name, { why: `${trioName(trio)}'s best ranged weapon (${pass.label})` })
+      const why = `${trioName(trio)}'s best ranged weapon (${pass.label})`
+      for (const p of mine) {
+        if (!(top > 0 && ratio(p) >= top - 1e-9)) continue
+        if (!out.has(p.item.name)) out.set(p.item.name, { why })
+        if (isBow(p) && arrow && !out.has(arrow.item.name)) out.set(arrow.item.name, { why: `the best arrow for ${why}` })
+      }
     }
   }
   return out
