@@ -6,6 +6,7 @@ import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimize
 import type { GearInput } from '../../src/core/gearWork'
 import {
   allTrios,
+  atSweepMerge,
   bestFocusCarriers,
   onPetKeeps,
   petSweepKeeps,
@@ -136,6 +137,21 @@ describe('trioHands', () => {
     const wears = (trio: string[]) => runSweepJobs(input, [{ trio, role: 'Melee', weights: ratio, hands: trioHands(trio, caps) }])[0].pieces.map((i) => input.pieces[i].item.name)
     expect(wears(['ber', 'clr', 'shm'])).toEqual(['Cudgel'])
     expect(wears(['mnk', 'clr', 'shm'])).toEqual(['Fist', 'Fist'])
+  })
+})
+
+describe('atSweepMerge', () => {
+  it('judges every piece at +10 from its base stats: an unmerged faster weapon beats a merged slower one', () => {
+    const sb = (dmg: number, delay: number) => `Slot: PRIMARY<br>Skill: 2H Slashing Atk Delay: ${delay}<br>DMG: ${dmg}<br>STR: 10<br>Class: WAR<br>`
+    const base: Record<string, string> = { Fangol: sb(29, 35), Monsoon: sb(30, 45) }
+    const owned = [
+      { item: { name: 'Fangol' }, stats: parseStatsBlock(sb(29, 35)) },
+      { item: { name: 'Monsoon +5' }, stats: parseStatsBlock(sb(45, 45)) },
+      { item: { name: 'Mystery +3' }, stats: parseStatsBlock(sb(10, 20)) },
+      { item: { name: 'Charm' }, stats: null }
+    ]
+    const at = atSweepMerge(owned, (name) => (base[name.replace(/ \+\d+$/, '')] ? parseStatsBlock(base[name.replace(/ \+\d+$/, '')]) : null))
+    expect(at.map((p) => p.stats && `${p.stats.damage}/${p.stats.delay} STR ${p.stats.stats.STR}`)).toEqual(['58/35 STR 20', '60/45 STR 20', '10/20 STR 10', null])
   })
 })
 

@@ -2,6 +2,7 @@ import { CLASS_TABLE } from '../shared/game/classes'
 import { ANY_SLOT, canWear, handWeights, isTwoHanded, score, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { DOUBLE_ATTACK, DUAL_WIELD, doubleAttackChance, dualWieldChance, handSwings, TRIPLE_ATTACK, tripleAttackChance, TRIPLE_CLASSES } from './combatModel'
 import { optimizeGear, type Plan } from './gearOptimizer'
+import { scaledStats, type ItemStats } from './inventory'
 import { optionsOf, type GearInput } from './gearWork'
 import { optimizePetGear, petMelee, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
 import type { ClassFactors } from './statValue'
@@ -10,7 +11,8 @@ import type { ClassFactors } from './statValue'
 // optimiser's best use of what the character owns, worked out for every three-class trio under each
 // role preset. A piece or a Storage exaltation that none of those sets wears is not best in slot for
 // any trio, and can go. The trios are judged at the level cap, with the character's race, stats and
-// melee (for worn effects and procs) and AC as if under the soft cap. Each hand's weapon counts as
+// melee (for worn effects and procs) and AC as if under the soft cap, every piece as if merged to +10
+// (SWEEP_MERGE). Each hand's weapon counts as
 // often as it swings for that trio (trioHands): counted alike, a pair of one-handers outscored a
 // Berserker's two-hander (Dan, 2026-12-07: Cudgel of the Fool marked to go).
 //
@@ -24,6 +26,21 @@ export type SweepRole = (typeof SWEEP_ROLES)[number]
 
 /** The level trios are judged at. */
 export const SWEEP_LEVEL = 50
+
+/**
+ * The merge level every piece is judged at (Dan, 2026-12-07: "as if every weapon was either the same
+ * mote level or always +10"): motes take any item up, so an unmerged Fangol is weighed as the +10 it
+ * can become, not lost to a Monsoon +5 that is merged and it is not.
+ */
+export const SWEEP_MERGE = 10
+
+/** Pieces with their stats at SWEEP_MERGE, from their base stats; a piece whose base is unknown keeps its own. */
+export function atSweepMerge<P extends { item: { name: string }; stats: ItemStats | null }>(pieces: P[], baseOf: (name: string) => ItemStats | null): P[] {
+  return pieces.map((p) => {
+    const base = p.stats ? baseOf(p.item.name) : null
+    return base ? { ...p, stats: scaledStats(base, SWEEP_MERGE) } : p
+  })
+}
 
 /** Every trio of three different classes, by class id, each in class-number order: 560 of them. */
 export function allTrios(): string[][] {
@@ -272,7 +289,8 @@ export interface SweepResult {
 
 /** The pieces' and exaltations' names, sorted: what a sweep judges. */
 export function sweepFingerprint(input: Pick<GearInput, 'pieces' | 'exaltations'>): string {
-  return [...input.pieces.map((p) => `${p.from}:${p.item.name}`), ...input.exaltations.map((e) => `exalt:${e.item.name}`)].sort().join('|')
+  // The merge level judged at goes in too, so a check made before pieces were judged at +10 shows as stale.
+  return [`merge:${SWEEP_MERGE}`, ...[...input.pieces.map((p) => `${p.from}:${p.item.name}`), ...input.exaltations.map((e) => `exalt:${e.item.name}`)].sort()].join('|')
 }
 
 /** The sweep's verdicts from each job's use, in the jobs' order, then the other keepers (the pets', the best foci) in turn. */
