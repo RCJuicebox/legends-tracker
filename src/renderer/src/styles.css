@@ -2499,6 +2499,62 @@ details:not(.info) > summary::before {
   color: var(--accent-2);
 }
 
+/* ---------- gear: what can go, by where it is ---------- */
+
+.lt-go-section {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  background: var(--panel-2);
+}
+.lt-go-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.lt-go-head h3 {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+.lt-go-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px 18px;
+  align-items: start;
+}
+.lt-go-box {
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+.lt-go-box-head {
+  font-weight: 650;
+  margin-bottom: 2px;
+}
+/* A to Z down the first column, then the next, as a list reads. */
+.lt-go-cols {
+  column-width: 340px;
+  column-gap: 18px;
+}
+.lt-go-cols .lt-go-row {
+  break-inside: avoid;
+}
+.lt-go-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 54px;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.lt-go-row.noslot {
+  grid-template-columns: minmax(0, 1fr) 54px;
+}
+
 /* ---------- gear: upgrade finder ---------- */
 
 .lt-finder {

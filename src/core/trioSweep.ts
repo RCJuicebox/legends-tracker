@@ -330,54 +330,72 @@ export function epicKeeps(names: Iterable<string>, usesOf: (name: string) => rea
   return out
 }
 
-/** One copy of something that can go, where it is. */
+/** One copy of something that can go: its name and the slot it is in, where the box has slots. */
 export interface GoRow {
   name: string
-  /** "Bag 3, slot 5", "Bank 12, slot 2"; empty in Storage and on the pet, where the group says it all. */
-  place: string
+  /** "Slot 3"; "In the slot itself" for a piece not in a bag; empty where the place has no slots (Storage, the pet). */
+  slot: string
 }
 
-/** The copies in one kind of place. */
-export interface GoGroup {
+/** A bag (or bank slot) of copies, or a whole place that has no bags. */
+export interface GoBox {
+  /** "Bag 3", "Bank slot 12"; empty for a place with no bags. */
   label: string
   rows: GoRow[]
 }
 
-const GO_GROUPS: { label: string; from: string[] }[] = [
-  { label: 'Bags', from: ['bags'] },
-  { label: 'Bank', from: ['bank'] },
-  { label: 'Shared bank', from: ['sharedBank'] },
-  { label: 'Storage › Equipment', from: ['storage'] },
-  { label: 'On your pet', from: ['pet'] },
-  { label: 'Looted since the export', from: ['looted'] }
+/** One kind of place: its name, what to do there, and its boxes. */
+export interface GoSection {
+  label: string
+  hint: string
+  count: number
+  boxes: GoBox[]
+}
+
+const GO_PLACES: { label: string; hint: string; from: string; box: string | null }[] = [
+  { label: 'Bags', hint: 'in your inventory, bag by bag', from: 'bags', box: 'Bag' },
+  { label: 'Bank', hint: 'at a banker, bank slot by bank slot', from: 'bank', box: 'Bank slot' },
+  { label: 'Shared bank', hint: 'at a banker, shared slot by slot', from: 'sharedBank', box: 'Shared bank slot' },
+  { label: 'Storage', hint: 'Inventory window › Storage › Equipment, A to Z as the game lists it', from: 'storage', box: null },
+  { label: 'On your pet', hint: 'as /pet inventory check last saw it', from: 'pet', box: null },
+  { label: 'Looted since the export', hint: 'not placed yet: /outputfile inventory places it', from: 'looted', box: null }
 ]
 
-/** A location's bag (or bank slot) and slot, as numbers to sort by: "General 3-Slot5" → [3, 5]. */
-function placeOrder(location: string): [number, number] {
+/** A location's bag (or bank slot) and slot: "General 3-Slot5" -> [3, 5]; [3, 0] for a piece in the slot itself. */
+function bagAndSlot(location: string): [number, number] {
   const [top, slot] = location.split('-')
   return [Number(/(\d+)$/.exec(top)?.[1] ?? 0), Number(/^Slot(\d+)$/.exec(slot ?? '')?.[1] ?? 0)]
 }
 
 /**
- * What can go, a row a copy, grouped by where it is (Dan, 2026-12-07: "a better job of sorting it by
- * its location"): bags, bank and shared bank in bag then slot order, so a pass through them finds each
- * in turn; Storage and the pet A to Z, as the game lists them.
+ * What can go, a row a copy, by where it is (Dan, 2026-12-07: "sorting it by its location", then
+ * "make the sections more definitive in where the gear is located"): a section a kind of place; in
+ * bags and the bank a box a bag, its rows in slot order; Storage and the pet A to Z, as the game lists them.
  */
-export function goByPlace(copies: { name: string; from: string; location: string }[], placeOf: (location: string) => string): GoGroup[] {
-  const out: GoGroup[] = []
-  for (const g of GO_GROUPS) {
-    const mine = copies.filter((c) => g.from.includes(c.from))
+export function goByPlace(copies: { name: string; from: string; location: string }[]): GoSection[] {
+  const out: GoSection[] = []
+  const places = [...GO_PLACES, { label: 'Elsewhere', hint: '', from: '', box: null }]
+  for (const pl of places) {
+    const mine = copies.filter((c) => (pl.from ? c.from === pl.from : !GO_PLACES.some((g) => g.from === c.from)))
     if (!mine.length) continue
-    const listed = g.from.includes('storage') || g.from.includes('pet') || g.from.includes('looted')
-    mine.sort((a, b) => {
-      if (listed) return a.name.localeCompare(b.name)
-      const [x, y] = [placeOrder(a.location), placeOrder(b.location)]
-      return x[0] - y[0] || x[1] - y[1] || a.name.localeCompare(b.name)
-    })
-    out.push({ label: g.label, rows: mine.map((c) => ({ name: c.name, place: listed ? '' : placeOf(c.location) })) })
+    let boxes: GoBox[]
+    if (pl.box) {
+      const byBag = new Map<number, { name: string; slot: number }[]>()
+      for (const c of mine) {
+        const [bag, slot] = bagAndSlot(c.location)
+        byBag.set(bag, [...(byBag.get(bag) ?? []), { name: c.name, slot }])
+      }
+      boxes = [...byBag]
+        .sort((x, y) => x[0] - y[0])
+        .map(([bag, rows]) => ({
+          label: `${pl.box} ${bag}`,
+          rows: rows.sort((x, y) => x.slot - y.slot || x.name.localeCompare(y.name)).map((r) => ({ name: r.name, slot: r.slot ? `Slot ${r.slot}` : 'In the slot itself' }))
+        }))
+    } else {
+      boxes = [{ label: '', rows: mine.map((c) => ({ name: c.name, slot: '' })).sort((x, y) => x.name.localeCompare(y.name)) }]
+    }
+    out.push({ label: pl.label, hint: pl.hint, count: mine.length, boxes })
   }
-  const rest = copies.filter((c) => !GO_GROUPS.some((g) => g.from.includes(c.from)))
-  if (rest.length) out.push({ label: 'Elsewhere', rows: rest.sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ name: c.name, place: placeOf(c.location) })) })
   return out
 }
 

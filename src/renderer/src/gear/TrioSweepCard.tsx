@@ -4,7 +4,7 @@ import { useInvoke } from '../hooks'
 import { remember, useRemembered } from '../remember'
 import { CLASS_TABLE } from '../../../shared/game/classes'
 import { num } from '../../../core/format'
-import { itemKey, parseStatsBlock, placeLabel } from '../../../core/inventory'
+import { itemKey, parseStatsBlock } from '../../../core/inventory'
 import { isMergeSpare, storageMarksOf } from '../../../core/storageMarks'
 import {
   allTrios,
@@ -91,9 +91,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
     const copies = m.pieces
       .filter((p) => p.from !== 'worn' && sweep.keep[p.item.name] === undefined && judged.has(p.item.name) && !isMergeSpare(p.item.name, worn))
       .map((p) => ({ name: p.item.name, from: p.from, location: p.item.location }))
-    return goByPlace(copies, placeLabel)
+    return goByPlace(copies)
   }, [sweep, m.pieces])
-  const go = useMemo(() => [...new Set(groups.flatMap((g) => g.rows.map((r) => r.name)))], [groups])
+  const go = useMemo(() => [...new Set(groups.flatMap((g) => g.boxes.flatMap((b) => b.rows.map((r) => r.name))))], [groups])
 
   // The Magician's newest pet of each kind by SWEEP_LEVEL (core/trioSweep.ts's petSweepSpells), dressed
   // from what is owned but not worn: the pet cannot wear what you do. (Let it pick from worn gear and it
@@ -280,24 +280,32 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
               </Disclosure>
               {open &&
                 groups.map((g) => (
-                  <div key={g.label} className="stack gap-4">
-                    <span className="small muted">
-                      {g.label} ({num(g.rows.length)})
-                    </span>
-                    <div className="lt-list">
-                      {g.rows.map((r, i) => (
-                        <div key={`${r.name}|${r.place}|${i}`} className="lt-row">
-                          <span className="lt-row-name" title={r.name}>
-                            {r.name}
-                          </span>
-                          <span className="muted small">{r.place}</span>
-                          <button className="btn small ghost" title="Keep it: off this list" onClick={() => choose(r.name, true)}>
-                            Keep
-                          </button>
+                  <section key={g.label} className="lt-go-section">
+                    <div className="lt-go-head">
+                      <h3>{g.label}</h3>
+                      <span className="small muted">
+                        {num(g.count)} {g.count === 1 ? 'piece' : 'pieces'} · {g.hint}
+                      </span>
+                    </div>
+                    <div className={g.boxes.length > 1 || g.boxes[0].label ? 'lt-go-boxes' : 'lt-go-flat'}>
+                      {g.boxes.map((b) => (
+                        <div key={b.label || g.label} className={b.label ? 'lt-go-box' : 'lt-go-cols'}>
+                          {b.label && <div className="lt-go-box-head">{b.label}</div>}
+                          {b.rows.map((r, i) => (
+                            <div key={`${r.name}|${r.slot}|${i}`} className={`lt-go-row${r.slot ? '' : ' noslot'}`}>
+                              {r.slot && <span className="muted small">{r.slot}</span>}
+                              <span className="lt-row-name" title={r.name}>
+                                {r.name}
+                              </span>
+                              <button className="btn small ghost" title="Keep it: off this list" onClick={() => choose(r.name, true)}>
+                                Keep
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </section>
                 ))}
             </>
           )}

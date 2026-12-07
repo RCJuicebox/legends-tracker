@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { restrictions } from '../../src/core/gearFinder'
-import { parseStatsBlock, placeLabel } from '../../src/core/inventory'
+import { parseStatsBlock } from '../../src/core/inventory'
 import { PRESETS } from '../helpers'
 import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimizer'
 import type { GearInput } from '../../src/core/gearWork'
@@ -278,24 +278,31 @@ describe('epicKeeps', () => {
 })
 
 describe('goByPlace', () => {
-  it('groups copies by where they are, bags and bank in bag then slot order, Storage and the pet A to Z', () => {
-    const groups = goByPlace(
+  it('a section a kind of place; bags and bank a box a bag in slot order; Storage and the pet A to Z', () => {
+    const sections = goByPlace([
+      { name: 'Zed', from: 'bags', location: 'General 10-Slot2' },
+      { name: 'Amber', from: 'bags', location: 'General 2-Slot11' },
+      { name: 'Bolt', from: 'bags', location: 'General 2-Slot3' },
+      { name: 'Loose', from: 'bags', location: 'General 5' },
+      { name: 'Cape', from: 'storage', location: 'Equipment' },
+      { name: 'Axe', from: 'storage', location: 'Equipment' },
+      { name: 'Ring', from: 'bank', location: 'Bank3-Slot1' },
+      { name: 'Fang', from: 'pet', location: 'Primary' }
+    ])
+    const flat = sections.map((s) => [s.label, s.count, s.boxes.map((b) => [b.label, b.rows.map((r) => (r.slot ? `${r.slot}: ${r.name}` : r.name))])])
+    expect(flat).toEqual([
       [
-        { name: 'Zed', from: 'bags', location: 'General 10-Slot2' },
-        { name: 'Amber', from: 'bags', location: 'General 2-Slot11' },
-        { name: 'Bolt', from: 'bags', location: 'General 2-Slot3' },
-        { name: 'Cape', from: 'storage', location: 'Equipment' },
-        { name: 'Axe', from: 'storage', location: 'Equipment' },
-        { name: 'Ring', from: 'bank', location: 'Bank3-Slot1' },
-        { name: 'Fang', from: 'pet', location: 'Primary' }
+        'Bags',
+        4,
+        [
+          ['Bag 2', ['Slot 3: Bolt', 'Slot 11: Amber']],
+          ['Bag 5', ['In the slot itself: Loose']],
+          ['Bag 10', ['Slot 2: Zed']]
+        ]
       ],
-      placeLabel
-    )
-    expect(groups.map((g) => [g.label, g.rows.map((r) => `${r.name}${r.place ? ` @ ${r.place}` : ''}`)])).toEqual([
-      ['Bags', ['Bolt @ Bag 2, slot 3', 'Amber @ Bag 2, slot 11', 'Zed @ Bag 10, slot 2']],
-      ['Bank', ['Ring @ Bank 3, slot 1']],
-      ['Storage › Equipment', ['Axe', 'Cape']],
-      ['On your pet', ['Fang']]
+      ['Bank', 1, [['Bank slot 3', ['Slot 1: Ring']]]],
+      ['Storage', 2, [['', ['Axe', 'Cape']]]],
+      ['On your pet', 1, [['', ['Fang']]]]
     ])
   })
 })
