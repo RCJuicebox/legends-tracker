@@ -1,7 +1,7 @@
 import { itemKey, mergeLevel, type Inventory } from './inventory'
 import type { SweepResult } from './trioSweep'
 
-// What can go from the Storage window (Gear › Optimize's every-trio sweep, core/trioSweep.ts): the game's
+// What can go from the Storage window (Gear › What can go's every-trio sweep, core/trioSweep.ts): the game's
 // Storage › Equipment and › Exaltations tabs are scrolling lists the client fills itself, so a mark cannot
 // sit on an item's row (a label pinned to a row stays put when the list scrolls). A skin that says
 // `storageMarks` in its legends-tracker.json (src/core/skinBuild.ts) instead draws a panel beside each

@@ -8,7 +8,7 @@ import type { CatalogItem } from './wikiItem'
 // classes can wear, that no starred recipe takes: sell, at the wiki's merchant value. Anything else
 // gets no word: a quest item or a tradeskill one is not the app's to judge.
 //
-// Once Gear › Optimize has checked every trio (core/trioSweep.ts), a piece or Storage exaltation it
+// Once Gear › What can go has checked every trio (core/trioSweep.ts), a piece or Storage exaltation it
 // judged is kept when some trio's best set wears it (or it is a best focus), and can go when none does:
 // that takes the place of "sell", which asked only about the classes played now.
 

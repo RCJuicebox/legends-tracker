@@ -17,6 +17,7 @@ import { useCharacterWeights } from '../gear/useCharacterWeights'
 import { ItemIcon, source } from './gearBits'
 import { FocusTab } from './GearFocus'
 import { OptimizeTab } from './GearOptimize'
+import { TrioSweepCard } from '../gear/TrioSweepCard'
 import { PetTab } from './GearPet'
 import { EffectsTab } from './GearEffects'
 import { MergeTab } from './GearMerge'
@@ -125,6 +126,16 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
     ) : (
       <div className="card empty">
         Set your classes and level on the <PageLink page="stats">Stats page</PageLink>, and the pet tools will know what your pet can wear.
+      </div>
+    )
+
+  // What can go weighs every trio by its own role presets: Gear's settings for the trio played are not its.
+  if (mode === 'sweep')
+    return classes.length ? (
+      <TrioSweepCard m={model} />
+    ) : (
+      <div className="card empty">
+        Set your classes and level on the <PageLink page="stats">Stats page</PageLink>, and the check will know your race and stats.
       </div>
     )
 

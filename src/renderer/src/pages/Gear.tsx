@@ -28,13 +28,14 @@ import { CHARMS, HANDS, LEFT, MAX_MERGE, MergePips, MergePlus, RIGHT, SLOT_NAMES
 
 type Filter = 'all' | 'worn' | 'bags' | 'bank' | 'keyring'
 
-type GearTab = 'sheet' | 'effects' | 'finder' | 'optimize' | 'pet'
+type GearTab = 'sheet' | 'effects' | 'finder' | 'optimize' | 'sweep' | 'pet'
 
 const TABS: [GearTab, string][] = [
   ['sheet', 'Character sheet'],
   ['effects', 'Effects'],
   ['finder', 'Upgrade finder'],
   ['optimize', 'Gear optimiser'],
+  ['sweep', 'What can go'],
   ['pet', 'Pet']
 ]
 
@@ -411,7 +412,7 @@ function Carried({ view, classes }: { view: InventoryView; classes: string[] }) 
   const wantedQ = useInvoke('trade:wanted')
   const wanted = useMemo(() => new Set(Object.keys(wantedQ.data ?? {})), [wantedQ.data])
   const wornNames = useMemo(() => inv.worn.map((it) => it.name), [inv])
-  // Gear › Optimize's every-trio check, once run for this character.
+  // Gear › What can go's every-trio check, once run for this character.
   const [sweepSaved] = useRemembered<unknown>(`${SWEEP_KEY}.${view.character}`, null)
   const [chosen] = useRemembered<string[]>(`${CHOSEN_KEY}.${view.character}`, [])
   const trios = useMemo<TrioVerdicts | null>(() => {

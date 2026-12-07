@@ -40,7 +40,7 @@ import { epicUsesOf } from '../../../features/epics/core'
 import { Disclosure } from '../components/ui'
 import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
 
-// Gear › Optimize: what is best in slot for no trio (core/trioSweep.ts), so it can go. The sweep's verdicts
+// Gear › What can go (its own tab since 2026-12-07; under the optimiser before): what is best in slot for no trio (core/trioSweep.ts), so it can go. The sweep's verdicts
 // are kept per character for Gear's "Where everything is", and a skin that draws them (storageMarks in its
 // legends-tracker.json) lists what can go from Storage beside its lists (core/storageMarks.ts).
 
@@ -61,7 +61,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   const rebuild = useSkinBuild(character)
   const [marking, setMarking] = useState(false)
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const cancel = useRef(false)
   // Every piece owned, whoever may use it; the trio is each search's own. Storage exaltations are left out,
   // neither judged nor put into pieces (Dan, 2026-12-07: "They require too much judgement": the check had
@@ -290,7 +290,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
                           <span className="lt-row-name" title={r.name}>
                             {r.name}
                           </span>
-                          {r.place && <span className="muted small">{r.place}</span>}
+                          <span className="muted small">{r.place}</span>
                           <button className="btn small ghost" title="Keep it: off this list" onClick={() => choose(r.name, true)}>
                             Keep
                           </button>

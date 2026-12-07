@@ -12,7 +12,7 @@ import type { CatalogItem } from '../../../core/wikiItem'
 import type { InventoryView } from '../../../shared/types'
 import type { GearEffects } from './useEffectsModel'
 
-export type GearMode = 'finder' | 'focus' | 'effects' | 'procs' | 'optimize' | 'merge' | 'pet'
+export type GearMode = 'finder' | 'focus' | 'effects' | 'procs' | 'optimize' | 'sweep' | 'merge' | 'pet'
 
 export function useFinderResults({
   mode,

@@ -7,7 +7,7 @@ import { optionsOf, type GearInput } from './gearWork'
 import { optimizePetGear, petMelee, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
 import type { ClassFactors } from './statValue'
 
-// Every trio (Gear › Optimize, Dan 2026-12-07: "get rid of items that aren't bis for any trio"): the
+// Every trio (Gear › What can go, Dan 2026-12-07: "get rid of items that aren't bis for any trio"): the
 // optimiser's best use of what the character owns, worked out for every three-class trio under each
 // role preset. A piece or a Storage exaltation that none of those sets wears is not best in slot for
 // any trio, and can go. The trios are judged at the level cap, with the character's race, stats and
@@ -381,7 +381,7 @@ export function goByPlace(copies: { name: string; from: string; location: string
   return out
 }
 
-/** Why a piece stays that the player chose to keep (Gear › Optimize's "Keep" on what can go). */
+/** Why a piece stays that the player chose to keep (Gear › What can go's "Keep"). */
 export const CHOSEN_WHY = 'you chose to keep it'
 
 /** The sweep with what the player chose to keep kept too: off the can-go list, here and in the game. */

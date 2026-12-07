@@ -13,7 +13,6 @@ import { Disclosure, Info, LoadError, Pending, Segmented } from '../components/u
 import { num, wikiUrl } from '../../../core/format'
 import { source, whereText } from './gearBits'
 import { pct } from './GearFocus'
-import { TrioSweepCard } from '../gear/TrioSweepCard'
 
 // Gear › Gear optimiser: the whole set worn as well as it can be by your weights, with pieces locked in where you want them.
 
@@ -200,8 +199,6 @@ export function OptimizeTab({ m }: { m: GearModel }) {
       </div>
 
       <LockCard plan={plan} pieces={pieces} m={m} refs={lockRefs} found={lockPieces} all={all} lock={lock} unlock={unlock} clear={() => setLockRefs([])} />
-
-      <TrioSweepCard m={m} />
 
       {changes.length > 0 && (
         <div className="card lt-opt">
