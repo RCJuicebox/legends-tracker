@@ -131,7 +131,8 @@ try {
 
   // Two real save paths, clicked as a player would (LT-755): a page that draws but whose save is broken
   // is what nothing else here would catch. Settings › General's "Yield CPU to EverQuest" switch turned
-  // off, and a new trigger added on Triggers and saved; both files are read once the app has quit.
+  // off, and a new trigger added on Triggers and saved; both files are read once the app has quit. The
+  // What's new window, closed first, is the third: its version is kept in settings.json.
   // Once, not retried: a second try would turn the switch back on.
   const clicked = await evaluate(
     page.webSocketDebuggerUrl,
@@ -146,8 +147,14 @@ try {
           throw new Error('no ' + what)
         }
         const go = (label) => [...document.querySelectorAll('button.nav-item')].find((b) => b.title === label).click()
+        // What's new: the profile was not a fresh install, so the version before this one was seen and
+        // this one's notes show, read from the changelog built into the app. Got it closes it for good.
+        const dialog = await find("the What's new window", () => document.querySelector('dialog.whats-new[open]'))
+        if (!dialog.querySelector('.whats-new-notes p')) throw new Error("the What's new window had no notes")
+        ;[...dialog.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Got it').click()
+        await find("the What's new window to close", () => !document.querySelector('dialog.whats-new'))
         go('Settings')
-        const row = await find('the Yield CPU switch', () => [...document.querySelectorAll('label.row')].find((l) => l.textContent.includes('Yield CPU to EverQuest')))
+        const row = await find('the Yield CPU switch', () => [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Yield CPU to EverQuest')))
         const sw = row.querySelector('[role=switch]')
         if (sw.getAttribute('aria-checked') !== 'true') throw new Error('the switch was not on to start with')
         sw.click()
@@ -173,6 +180,8 @@ try {
   // What the clicks saved, from the files themselves.
   const saved = JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8'))
   if (saved.yieldToGame !== false) fail(`settings.json did not keep the switch turned off (yieldToGame ${saved.yieldToGame})`)
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  if (saved.seenVersion !== version) fail(`settings.json did not keep What's new as seen (seenVersion ${saved.seenVersion}, running ${version})`)
   const triggers = JSON.parse(readFileSync(join(profile, 'triggers.json'), 'utf8'))
   const list = Array.isArray(triggers) ? triggers : (triggers.triggers ?? [])
   if (!list.some((t) => t.name === 'New trigger')) fail('triggers.json does not have the trigger saved on Triggers')
