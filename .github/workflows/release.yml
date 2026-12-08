@@ -154,3 +154,18 @@ jobs:
           fi
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true >/dev/null
           echo "Published release $id"
+
+  # The changelog to Discord once the release is out, through the webhook in the repository secret
+  # DISCORD_CHANGELOG_WEBHOOK (with none set it posts nothing). Runs no npm, and its token reads only.
+  announce:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Post the changelog to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node scripts/discord-changelog.mjs "$VERSION"
