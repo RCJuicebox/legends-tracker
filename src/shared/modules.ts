@@ -154,7 +154,7 @@ export const MODULES = [
     label: 'World Map',
     group: 'Play',
     page: 'worldmap',
-    defaultOn: false,
+    defaultOn: true,
     channels: ['worldmap:'],
     summary:
       'Every zone in play as a block, with the zone lines between them, the translocators’ routes, and every druid and wizard port and port potion on the zone it lands in. Which zone leads to which and where each port lands are read from the game’s own map and spell files.',

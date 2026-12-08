@@ -97,7 +97,7 @@ describe('whether a module is at work', () => {
       expect(moduleOn(m.id, {}), m.id).toBe(m.defaultOn && (m.requires ?? []).every((r) => moduleOn(r, {})))
       expect(switchedOn(m.id, undefined)).toBe(m.defaultOn)
     }
-    // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07); the other planners added as optional stay off.
+    // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07) and the World Map (2026-12-08); the other planners added as optional stay off.
     expect(ids.filter((id) => moduleOn(id, {}))).toEqual([
       'meter',
       'loot',
@@ -106,6 +106,7 @@ describe('whether a module is at work', () => {
       'community',
       'tradeskills',
       'crawl',
+      'worldmap',
       'factions',
       'slayer',
       'hunter',
@@ -155,10 +156,10 @@ describe('what goes with a module', () => {
     expect(pageShown('sky', {})).toBe(false)
     expect(pageShown('sky', { sky: true })).toBe(true)
     expect(pageShown('hunter', { slayer: false })).toBe(false)
-    expect(pagesOff({}).map((m) => m.id)).toEqual(['worldmap', 'sky', 'epics', 'spellquests', 'reincarnation'])
-    expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['worldmap', 'slayer', 'hunter', 'epics', 'spellquests', 'reincarnation'])
+    expect(pagesOff({}).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation'])
+    expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['slayer', 'hunter', 'epics', 'spellquests', 'reincarnation'])
     // A module with no page of its own is never one of them.
-    expect(pagesOff({ lootalerts: false, screencues: false }).map((m) => m.id)).toEqual(['worldmap', 'sky', 'epics', 'spellquests', 'reincarnation'])
+    expect(pagesOff({ lootalerts: false, screencues: false }).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation'])
     // Dungeon crawls has its own page since LT-760.
     expect(pagesOff({ crawl: false }).map((m) => m.id)).toContain('crawl')
   })

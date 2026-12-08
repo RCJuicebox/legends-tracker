@@ -318,8 +318,8 @@ worth** gives each mob level's experience at your level, from the kills you /con
 
 ## World Map
 
-An optional module: off until you turn it on under Settings › Modules, when **World Map** joins Play
-in the sidebar. Every zone in play is a block, laid out roughly as the world lies, with a plain line
+An optional module, on until you turn it off under Settings › Modules: **World Map** in Play in the
+sidebar. Every zone in play is a block, laid out roughly as the world lies, with a plain line
 for each zone line between two of them and a dotted line for each translocator's hop. Nothing in it
 is a drawing of the zone: it is the kind of map that says what leads where.
 
