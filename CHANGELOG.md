@@ -2,11 +2,13 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.36.0 (2026-12-08)
 
 - **Know the moment your server is up after a patch.** A new optional module (on from the start; switch it off under Settings › Modules) follows Daybreak's own server status feed, the one behind daybreakgames.com/status, which each server reports to about once a minute, so it beats any post on Discord. While your character's server is locked or down, Live shows a Servers card with every Legends server's state, and when yours comes up you get a Windows notification, a spoken cue and, if you have set a Discord webhook on Loot › Phone alert, a message on your phone. Each can be switched off on the card, and you can watch another server, or any of them, instead of your own.
 
 - **Play › World Map: every zone, and what leads where.** A new optional module (on from the start; switch it off under Settings › Modules) draws every zone in play as a block, with a line for each zone line and a dotted line for each translocator's hop, in the manner of the old zone connection maps. The zones and the ways between them are read from the game's own zone list and map files each time, so they are Legends' and follow its patches. Every druid and wizard port is on the zone it lands in, with its level and landing `/loc`, and the ones your log shows you casting are marked; the Potion of Frost and Potion of the Swamp are there too. Each translocator has the `/loc` it stands at; the ones on Kunark's side have not been checked in play yet. Click a zone for its card and to light its lines, drag and wheel to move about, **You** goes to the zone you are in, and **Lists** opens every port and translocator beside the map.
+
+- **Slayer and Hunter know Kunark's spawns.** The spawn tables the Slayer plan, its camps and the Hunter map are built from now cover 26 Kunark zones, among them Sebilis, Karnor's Castle, Chardok, Lake of Ill Omen and the Overthere: where each mob spawns, what mix of races a spawn point brings, and how long it takes to come back. Veksar, Rujarkian Hills, Lake Nerius and Nektropos are not in them, so those zones still go by your own kills.
 
 ## 2.35.0 (2026-12-08)
 
