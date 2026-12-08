@@ -71,13 +71,31 @@ describe('eras', () => {
     const { normalizeEra, parseEraStatus } = await import('../../src/core/gearFinder')
     const one = (t: string) => normalizeEra(t)
     expect(['Classic', 'Fear', 'Hate', 'Hole', 'Temple', 'Sky', 'Paineel', 'Warrens', 'Stonebrunt'].map(one)).toEqual(Array(9).fill('Classic'))
-    expect(['Epics', 'EpicQuests', 'Chardok', 'kunark'].map(one)).toEqual(Array(4).fill('Kunark'))
+    // Kunark is live (2026-12-08) and keeps a group of its own; what the wiki still counts out beside it does not show with it.
+    expect(['Kunark', 'kunark'].map(one)).toEqual(['Kunark', 'Kunark'])
+    expect(['Epics', 'EpicQuests', 'Chardok'].map(one)).toEqual(Array(3).fill('Other OOE'))
     expect(['Velious', 'Chardok Revamp', 'Luclin', ''].map(one)).toEqual(['Velious', 'Velious', 'Luclin', ''])
     expect(['FearHateRevamp', 'HoleVP', 'WarrensFearHateRevamp', 'Unknown', 'Something New'].map(one)).toEqual(Array(5).fill('Other OOE'))
-    // The live list wins: a tag the wiki moves in era counts as Classic.
-    const status = parseEraStatus('{{#ifeq:{{#switch:{{{1}}}\n| classic = in\n| kunark = in\n| #default = out\n}}|in|x|y}}')
-    expect(status).toEqual({ classic: 'in', kunark: 'in' })
-    expect(normalizeEra('Kunark', status)).toBe('Classic')
+    // The live list wins: a tag the wiki moves in era counts as Classic, or as its expansion when it is one's.
+    const status = parseEraStatus('{{#ifeq:{{#switch:{{{1}}}\n| classic = in\n| kunark = in\n| holevp = in\n| velious = in\n| #default = out\n}}|in|x|y}}')
+    expect(status).toEqual({ classic: 'in', kunark: 'in', holevp: 'in', velious: 'in' })
+    expect(normalizeEra('HoleVP', status)).toBe('Classic')
+    expect(normalizeEra('Velious', status)).toBe('Velious')
+    // Chardok Revamp is Velious', and out beside a Velious that has opened.
+    expect(normalizeEra('Chardok Revamp', status)).toBe('Other OOE')
+    // A list read before Kunark opened does not close it again.
+    expect(normalizeEra('Kunark', { classic: 'in', kunark: 'out' })).toBe('Kunark')
+  })
+
+  it('counts what drops in Veksar with Kunark, whatever era its page carries', async () => {
+    const { eraOf, DEFAULT_HIDDEN_ERAS } = await import('../../src/core/gearFinder')
+    const item = (era: string, zones: string[]) => ({ title: 'X', statsblock: '', icon: 0, focus: '', era, zones, mobs: [], quest: false, crafted: false })
+    expect(eraOf(item('Ykesha', ['Veksar']), new Map())).toEqual({ era: 'Kunark', inferred: true, by: 'zone' })
+    expect(eraOf(item('', ['Veksar']), new Map())).toEqual({ era: 'Kunark', inferred: true, by: 'zone' })
+    expect(eraOf(item('Classic', ['Veksar', 'Lower Guk']), new Map())).toEqual({ era: 'Classic', inferred: false })
+    expect(eraOf(item('Ykesha', ['Gunthak']), new Map())).toEqual({ era: 'Other OOE', inferred: false })
+    // "Live eras only" keeps Kunark shown.
+    expect(DEFAULT_HIDDEN_ERAS).toEqual(['Velious', 'Luclin', 'Other OOE'])
   })
 })
 

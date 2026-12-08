@@ -4,6 +4,8 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
+- **Gear: Kunark is live.** Kunark's gear now shows in the upgrade finder, Focus items, Worn effects, Procs and the optimiser without switching it on, and **Live eras only** keeps it shown; it still has its own button if you want it hidden. Your era buttons are set back to the live eras once. What drops in Veksar counts with Kunark, though the zone came with the Legacy of Ykesha. Chardok's own era tag and the epics stay out of era, as eqlwiki has them.
+
 - **Gear shows focus effects on Kunark and Velious gear.** eqlwiki's pages for eras Legends has not opened yet name almost no focus effects (4 of its 881 Kunark items), so with those eras switched on the Focus items tab, the upgrade finder and the optimiser found none. An item whose page names no focus now takes the one The Al'Kabor Project's item database lists for it, such as Extended Range III on the Supple Scale Armband, and is marked **TAKP, unconfirmed**: on the gear in play both know, TAKP's focus matches the wiki's every time, but Legends may change one. The wiki's word wins as soon as a page has it.
 
 - **Crawls have a page of their own.** Dungeon Crawls moved out of Motes to a Crawls page under Play, with a tab for each crawl that has a route (Kedge Keep for now; more to come) and a Runs and XP tab for the experience every run brought. The Places to sit view is gone, and its marks are taken off the game's map the next time you open a crawl's tab. A window left on Motes › Crawl route or Crawl XP opens on Crawls.

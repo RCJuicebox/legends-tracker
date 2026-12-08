@@ -1143,7 +1143,10 @@ level slider scales them. Pages are kept a week; **Refresh item stats** fetches 
   with stat weights (a preset per role, or your own) against what you wear. **Compare** takes
   candidates as they drop or merged to your level. **Judge** takes them **In the round** (everything
   you own rearranged around the candidate, so an item it pushes out may go to an Any slot and keep
-  its focus) or **This slot only**. The era buttons hide what is out of era on Legends.
+  its focus) or **This slot only**. The era buttons hide what is out of era on Legends (Velious,
+  Luclin and the revamps); **Live eras only** sets them back to that. Kunark has been live since
+  8 December 2026 and has a button of its own; what drops in Veksar counts with it, though the zone
+  came with the Legacy of Ykesha.
 - **Effects**, one kind at a time. **Focus items**: each focus effect on gear, worth what it does to the spells your log shows you
   casting, spell by spell; only the best of a kind works on a spell, as in game. What a focus does
   comes from `spells_us.txt`, which items carry it from eqlwiki. Where an item's page names no focus

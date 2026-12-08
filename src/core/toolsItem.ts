@@ -14,7 +14,7 @@ export const toolsItemUrl = (slug: string) => `${TOOLS_SITE}/items/${slug}/`
  * Zones the site lists that eqlwiki tags no era for yet, with the era tag their items take (in era,
  * as Template:PageEra's list or gearFinder's copy of it says).
  */
-const ZONE_ERAS: Record<string, string> = { 'Nektropos Castle': 'Nektropos' }
+const ZONE_ERAS: Record<string, string> = { 'Nektropos Castle': 'Nektropos', Veksar: 'Kunark' }
 
 /** The item pages the sitemap lists, by their slug ("pyrosilk-robe"); not the item lists (weapons, gear). */
 export function toolsItemSlugs(xml: string): string[] {

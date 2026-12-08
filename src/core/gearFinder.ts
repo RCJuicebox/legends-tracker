@@ -39,8 +39,11 @@ export const isLore = (statsblock: string) => /\bLORE\b/i.test(statsblock)
 
 export const OTHER_ERA = 'Other'
 export const OTHER_OUT_ERA = 'Other OOE'
-/** Groups out of era on EverQuest Legends: hidden unless the player turns them on. */
-export const DEFAULT_HIDDEN_ERAS = ['Kunark', 'Velious', 'Luclin', OTHER_OUT_ERA]
+/**
+ * Groups out of era on EverQuest Legends: hidden unless the player turns them on. Kunark went live on
+ * 2026-12-08, so it is no longer one of them.
+ */
+export const DEFAULT_HIDDEN_ERAS = ['Velious', 'Luclin', OTHER_OUT_ERA]
 /** The order the era chips appear in. */
 export const ERA_ORDER = ['Classic', OTHER_ERA, 'Kunark', 'Velious', 'Luclin', OTHER_OUT_ERA]
 
@@ -61,7 +64,8 @@ const DEFAULT_ERA_STATUS: Record<string, 'in' | 'out'> = {
   paineel: 'in',
   // Not on the wiki's list yet: the tag eqlegendstools.com's Nektropos Castle items take (toolsItem.ts).
   nektropos: 'in',
-  kunark: 'out',
+  // Live since 2026-12-08, when the wiki's list changed too. Chardok's own tag and the epics stayed out there.
+  kunark: 'in',
   velious: 'out',
   luclin: 'out',
   chardok: 'out',
@@ -82,7 +86,18 @@ export function parseEraStatus(templateSource: string): Record<string, 'in' | 'o
   return out
 }
 
-/** Out-of-era tags that belong to a named expansion. Chardok and the epics sit with Kunark for now. */
+/**
+ * Whether a tag is in era: by the wiki's list as the catalog last read it, or by the copy above. An
+ * era that has opened does not close, so a list read before Kunark opened does not put it out again.
+ */
+function inEra(key: string, status: Record<string, 'in' | 'out'>): boolean {
+  return status[key] === 'in' || DEFAULT_ERA_STATUS[key] === 'in'
+}
+
+/**
+ * Tags that belong to a named expansion. Chardok's own tag and the epics are Kunark's, but while the
+ * wiki counts them out of era they are not shown with it (normalizeEra).
+ */
 const EXPANSION_OF_TAG: Record<string, string> = {
   kunark: 'Kunark',
   chardok: 'Kunark',
@@ -94,15 +109,24 @@ const EXPANSION_OF_TAG: Record<string, string> = {
 }
 
 /**
- * The era group a wiki tag falls in: every in-era tag (Legends' live classic content) is Classic, an
- * out-of-era tag goes to its expansion, and an out-of-era tag with no expansion is Other OOE.
+ * The era group a wiki tag falls in. In era: its expansion's own group when it is an expansion's tag
+ * (Kunark, so its gear can still be hidden on its own), else Classic (Legends' live classic content).
+ * Out of era: its expansion's group while that expansion is out too, else Other OOE (no expansion, or
+ * one that has opened without it: Chardok's own tag and the epics, beside a live Kunark).
  */
 export function normalizeEra(tag: string, status: Record<string, 'in' | 'out'> = DEFAULT_ERA_STATUS): string {
   const key = tag.trim().toLowerCase().replace(/\s+/g, '')
   if (!key) return ''
-  if ((status[key] ?? DEFAULT_ERA_STATUS[key]) === 'in') return 'Classic'
-  return EXPANSION_OF_TAG[key] ?? OTHER_OUT_ERA
+  const expansion = EXPANSION_OF_TAG[key]
+  if (inEra(key, status)) return expansion ?? 'Classic'
+  return expansion && !inEra(expansion.toLowerCase(), status) ? expansion : OTHER_OUT_ERA
 }
+
+/**
+ * Zones Legends opened with an expansion they did not come in: Veksar is the Legacy of Ykesha's, and
+ * live with Kunark. What drops there counts with that group, whatever era its page carries.
+ */
+const EARLY_ZONES: Record<string, string> = { Veksar: 'Kunark' }
 
 /** Earliest first, so an item from several zones counts in the one easiest to reach. */
 function eraRank(era: string): number {
@@ -135,12 +159,15 @@ export function zoneEras(catalog: CatalogItem[], status?: Record<string, 'in' | 
 }
 
 /**
- * An item's era group: its own tag; for an untagged crafted item, the latest group its recipe's
+ * An item's era group: a zone opened early that it drops in (EARLY_ZONES), when that is sooner than its
+ * tag; its own tag; for an untagged crafted item, the latest group its recipe's
  * ingredients need (it is made only once all can be had); else the earliest group among the zones it
  * drops in (it can be had in the earliest of them). Other when none says.
  */
 export function eraOf(item: CatalogItem, zones: Map<string, string>, status?: Record<string, 'in' | 'out'>): { era: string; inferred: boolean; by?: 'zone' | 'recipe' } {
   const own = normalizeEra(item.era, status)
+  const early = item.zones.map((z) => EARLY_ZONES[z]).find(Boolean)
+  if (early && (!own || eraRank(early) < eraRank(own))) return { era: early, inferred: true, by: 'zone' }
   if (own) return { era: own, inferred: false }
   // Crafted: made only once every ingredient can be had, so the latest era among them.
   const made = (item.craftEras ?? []).map((t) => normalizeEra(t, status)).filter(Boolean)

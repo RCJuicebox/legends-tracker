@@ -34,7 +34,9 @@ function eraTip(era: string): string {
       ? 'Out of era on the wiki, in no expansion named here: FearHateRevamp, HoleVP, WarrensFearHateRevamp and Unknown Era pages'
       : era === 'Classic'
         ? "Everything the wiki counts as in era for EverQuest Legends: Classic, and Legends' live zones (Fear, Hate, Hole, Sky, Temple, Warrens, Paineel, Stonebrunt, Nektropos Castle)"
-        : `${era}: out of era on EverQuest Legends`
+        : DEFAULT_HIDDEN_ERAS.includes(era)
+          ? `${era}: out of era on EverQuest Legends`
+          : `${era}: live on EverQuest Legends (Veksar with it)`
 }
 
 export function GearFinder({ view, sheet, mode, onPlan }: { view: InventoryView; sheet: CharacterSheet | null; mode: GearMode; onPlan?: () => void }) {
@@ -246,7 +248,7 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                       <div>
                         {OTHER_OUT_ERA}: {eraTip(OTHER_OUT_ERA)}.
                       </div>
-                      <div>Every other era is out of era on EverQuest Legends.</div>
+                      <div>Kunark is live (since 8 December 2026); Velious and Luclin are out of era on EverQuest Legends.</div>
                     </>
                   }
                 />

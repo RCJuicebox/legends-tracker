@@ -97,7 +97,7 @@ export function useGearModel(view: InventoryView, sheet: CharacterSheet | null, 
   const character = useCharacterWeights(view, sheet)
   const { stats, classes, level, role, conv, weights, hands, weaponHands, acState, acFactor, overCap, secondaryInUse, twoHanders, wearer } = character
   const [compare, setCompare] = useRemembered<'drop' | 'level'>('finder.compare', 'drop')
-  const [hiddenEras, setHiddenEras] = useRemembered<string[]>('finder.hiddenEras.v3', DEFAULT_HIDDEN_ERAS)
+  const [hiddenEras, setHiddenEras] = useRemembered<string[]>('finder.hiddenEras.v4', DEFAULT_HIDDEN_ERAS)
   const [slot, setSlot] = useRemembered<string>('finder.slot', 'all')
   // 'round': every candidate judged with everything owned rearranged around it; 'slot': one slot, one item out.
   const [judge, setJudge] = useRemembered<'slot' | 'round'>('finder.judge', 'round')
