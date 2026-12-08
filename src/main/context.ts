@@ -55,6 +55,7 @@ import { LiveAchievements } from './liveAchievements'
 import { NpcPages } from './sources/npcPages'
 import { GroupHealth } from './groupHealth'
 import { LootAlerts } from './lootAlerts'
+import { ServerStatus } from './serverStatus'
 import { modulesOn, type AppFeature } from './appFeature'
 import { SkillHistory, skillConsumer } from './skillHistory'
 import { AaHistory, aaConsumer } from './aaHistory'
@@ -449,7 +450,8 @@ export function createContext(): AppContext {
     ctx.worldmap,
     ctx.liveAchievements,
     new GroupHealth(),
-    new LootAlerts()
+    new LootAlerts(),
+    new ServerStatus()
   ]
 
   ctx.refreshOverlayVisibility = () =>

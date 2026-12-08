@@ -113,6 +113,7 @@ beforeAll(async () => {
   const { LiveAchievements } = await import('../../src/main/liveAchievements')
   const { GroupHealth } = await import('../../src/main/groupHealth')
   const { LootAlerts } = await import('../../src/main/lootAlerts')
+  const { ServerStatus } = await import('../../src/main/serverStatus')
   for (const f of [
     // Every feature module, as the context builds them (src/features/main.ts).
     ...Object.values(createFeatures({ logHistory: stub() as never, dir: h.dir })),
@@ -124,7 +125,8 @@ beforeAll(async () => {
       w.terminate = () => {}
       return w as never
     }),
-    new LootAlerts()
+    new LootAlerts(),
+    new ServerStatus(async () => ({ game_server_status_list: [] }))
   ])
     f.register(ctx as never)
 }, 30_000)

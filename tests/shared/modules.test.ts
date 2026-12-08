@@ -97,12 +97,13 @@ describe('whether a module is at work', () => {
       expect(moduleOn(m.id, {}), m.id).toBe(m.defaultOn && (m.requires ?? []).every((r) => moduleOn(r, {})))
       expect(switchedOn(m.id, undefined)).toBe(m.defaultOn)
     }
-    // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07) and the World Map (2026-12-08); the other planners added as optional stay off.
+    // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07), the World Map and Server status (2026-12-08); the other planners added as optional stay off.
     expect(ids.filter((id) => moduleOn(id, {}))).toEqual([
       'meter',
       'loot',
       'respawns',
       'lootalerts',
+      'serverstatus',
       'community',
       'tradeskills',
       'crawl',
@@ -249,7 +250,9 @@ describe('who calls a module’s channels', () => {
     // Achievements asks for the Slayer plan only while Slayer is on.
     'renderer/src/pages/Achievements.tsx': ['slayer'],
     // Other players' figures: asked for only while Community data is on (useModule), by the pages that show them.
-    'renderer/src/components/Community.tsx': ['community']
+    'renderer/src/components/Community.tsx': ['community'],
+    // Live's Servers card: drawn, and its channels called, only while Server status is on (useModule).
+    'renderer/src/components/ServerStatus.tsx': ['serverstatus']
   }
   /** The feature folders each module's page lives in. */
   const FOLDER: Record<string, string[]> = { spellquests: ['epics'], hunter: ['hunter'], slayer: ['slayer', 'hunter'] }

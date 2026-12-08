@@ -12,6 +12,7 @@ import { GameFolderPrompt } from '../components/GameFolder'
 import { FactionNowCard, FightSummary, QuietLogNotice, SetupChecklist } from '../components/LiveSummary'
 import { TryLogLineLink } from '../components/TryLogLine'
 import { HuntCards } from '../components/LiveHunt'
+import { ServerStatusCard } from '../components/ServerStatus'
 import { GoContext, type Go } from '../nav'
 import { perHour, useMotes } from './MoteRuns'
 import { localDay, sessionHours, totalMotes } from '../../../core/motes'
@@ -104,6 +105,9 @@ export function Dashboard({ go }: { go: Go }) {
           </button>
         </div>
       )}
+
+      {/* Patch day: the servers while yours is locked, and the moment it comes up. */}
+      <ServerStatusCard go={go} />
 
       <StatCards go={go} />
 

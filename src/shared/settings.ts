@@ -284,6 +284,8 @@ export interface AppSettings {
   hunterToasts: boolean
   /** A message to the player's phone, through a Discord webhook, when they loot an item named on the Loot page. */
   lootAlerts: LootAlertSettings
+  /** What is done when a Legends server comes up after a patch (Live's Servers card). */
+  serverAlerts: ServerAlertSettings
   /**
    * The game-start commands UI skins offer (src/core/skinBuild.ts) that the player has switched on, each
    * kept exactly as it was shown (startKey): a skin whose file names another command runs nothing.
@@ -309,6 +311,17 @@ export interface LootAlertSettings {
   discordWebhook: string
   /** The items to be told about, by name ("Batfang Headband"); any +N of one matches. */
   items: string[]
+}
+
+export interface ServerAlertSettings {
+  /** A Windows notification. */
+  toast: boolean
+  /** Said aloud, and flashed on the alert overlay. */
+  say: boolean
+  /** A Discord message, to the webhook set on Loot › Phone alert. */
+  discord: boolean
+  /** The server watched, by name ("Neriak"); empty: the server of the character being played; "any": every live server. */
+  server: string
 }
 
 // ---------- the faction plan (Factions › Plan) ----------

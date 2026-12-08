@@ -110,6 +110,41 @@ export const MODULES = [
           : null
   },
   {
+    id: 'serverstatus',
+    label: 'Server status',
+    group: 'Play',
+    where: 'Live › Servers',
+    defaultOn: true,
+    channels: ['servers:'],
+    summary:
+      'Tells you the moment your server comes up after a patch: a Windows notification, a spoken cue and a Discord message to your phone. From Daybreak’s own status feed, which each server reports to about once a minute; Live shows the servers while yours is down or locked.',
+    stops: 'Asking Daybreak’s status feed, the Servers card on Live, and the alerts.',
+    parts: [
+      {
+        id: 'toast',
+        label: 'Windows notification',
+        summary: 'When your server comes up.',
+        on: (s) => s.serverAlerts.toast,
+        set: (s, on) => ({ ...s, serverAlerts: { ...s.serverAlerts, toast: on } })
+      },
+      {
+        id: 'say',
+        label: 'Say it',
+        summary: 'Spoken, and flashed on the alert overlay.',
+        on: (s) => s.serverAlerts.say,
+        set: (s, on) => ({ ...s, serverAlerts: { ...s.serverAlerts, say: on } })
+      },
+      {
+        id: 'discord',
+        label: 'Discord message to your phone',
+        summary: 'To the webhook set on Loot › Phone alert.',
+        on: (s) => s.serverAlerts.discord,
+        set: (s, on) => ({ ...s, serverAlerts: { ...s.serverAlerts, discord: on } })
+      }
+    ],
+    idle: (s) => (!s.serverAlerts.toast && !s.serverAlerts.say && !s.serverAlerts.discord ? 'Every alert is switched off below: Live still shows the servers.' : null)
+  },
+  {
     id: 'community',
     label: 'Community data',
     group: 'Play',

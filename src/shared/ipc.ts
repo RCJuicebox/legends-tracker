@@ -28,6 +28,7 @@ import type { PriorityEntry, ReincState } from '../features/reincarnation/core'
 import type { AchievementTrack, PlayerLocation } from './tracking'
 import type { FocusReport } from '../core/itemFocus'
 import type { LootSnapshot, MobDrops } from '../core/loot'
+import type { ServerStatusView } from '../core/serverStatus'
 import type { MeleeProfile } from '../core/meleeTally'
 import type { MoteState } from '../core/motes'
 import type { PetGearReading, PetProfile, PetSpellOption } from '../core/pets'
@@ -284,7 +285,7 @@ export interface SourceView {
   label: string
   /** What it is and what uses it, in a sentence. */
   what: string
-  kind: 'log' | 'game file' | 'wiki' | 'players' | 'screen' | 'app'
+  kind: 'log' | 'game file' | 'wiki' | 'players' | 'web' | 'screen' | 'app'
   status: SourceStatus
   /** What the last read found ("73,975 spells", "written 3 minutes ago"). */
   detail: string
@@ -437,6 +438,10 @@ export interface Invokes {
   'trade:wanted': () => Record<string, { product: string; count: number }[]>
   /** The Loot page's phone alert: a test message to the Discord webhook typed in. */
   'lootAlerts:test': (url: string) => { ok: boolean; error?: string }
+  /** Whether Legends' servers are up, as Daybreak's status feed last said (Live's Servers card). */
+  'servers:get': () => ServerStatusView
+  /** Asks the feed now; its answer. */
+  'servers:check': () => ServerStatusView
   /** Whether a wanted Hunter named that dies starts its respawn timer by itself (FEAT-038). */
   'hunter:autoTimers': (on: boolean) => boolean
   'buffs:get': () => BuffView
@@ -788,6 +793,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'loot:chatPrices': true,
   'trade:wanted': true,
   'lootAlerts:test': true,
+  'servers:get': true,
+  'servers:check': true,
   'hunter:autoTimers': true,
   'buffs:get': true,
   'buffs:setWanted': true,

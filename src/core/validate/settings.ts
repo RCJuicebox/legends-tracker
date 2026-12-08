@@ -76,6 +76,19 @@ export function sameKind(v: unknown, fb: unknown): boolean {
   return typeof v === typeof fb && Array.isArray(v) === Array.isArray(fb)
 }
 
+/** Live's Servers card: what is done when a server comes up, and which server. */
+function serverAlerts(v: unknown, fb: AppSettings['serverAlerts'] | undefined): AppSettings['serverAlerts'] {
+  const base = fb ?? { toast: true, say: true, discord: true, server: '' }
+  if (!isObj(v)) return base
+  const server = typeof v.server === 'string' ? v.server.trim() : base.server
+  return {
+    toast: bool(v.toast, base.toast),
+    say: bool(v.say, base.say),
+    discord: bool(v.discord, base.discord),
+    server: /^[\w' -]{0,40}$/.test(server) ? server : base.server
+  }
+}
+
 /** The Loot page's phone alert: only a Discord webhook's address is kept as one. */
 function lootAlerts(v: unknown, fb: AppSettings['lootAlerts'] | undefined): AppSettings['lootAlerts'] {
   const base = fb ?? { enabled: false, discordWebhook: '', items: [] }
@@ -450,6 +463,7 @@ export function sanitizeSettings(v: unknown, fb: AppSettings): AppSettings | nul
     achievementCues: bool(v.achievementCues, fb.achievementCues),
     hunterToasts: bool(v.hunterToasts, fb.hunterToasts ?? true),
     lootAlerts: lootAlerts(v.lootAlerts, fb.lootAlerts),
+    serverAlerts: serverAlerts(v.serverAlerts, fb.serverAlerts),
     skinStartCommands: Array.isArray(v.skinStartCommands) ? stringsArg(v.skinStartCommands, 20, 24000) : (fb.skinStartCommands ?? []),
     liveModels: bool(v.liveModels, fb.liveModels ?? false),
     modules: modules(v.modules, fb.modules),
