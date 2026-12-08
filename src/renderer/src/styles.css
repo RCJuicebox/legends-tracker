@@ -1359,9 +1359,6 @@ table.table {
 .source-report {
   margin-top: 4px;
 }
-.source-report summary {
-  cursor: pointer;
-}
 .source-report pre {
   max-height: 240px;
   overflow: auto;
@@ -1649,6 +1646,23 @@ details:not(.info) > summary::-webkit-details-marker {
 }
 details:not(.info) > summary::before {
   content: '';
+}
+/* Fold: the one <details> fold (LT-761): a title, a faint note after it, the caret turning before both. */
+.fold > summary {
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 2px 0;
+}
+.fold > summary:hover::before {
+  border-left-color: var(--accent);
+}
+.fold-title {
+  font-weight: 600;
+}
+.fold-note {
+  color: var(--text-3);
+  font-size: 12px;
 }
 .ach-open {
   display: flex;
@@ -2139,12 +2153,6 @@ details:not(.info) > summary::before {
 }
 .stats-notes li.tip {
   border-left-color: var(--teal);
-}
-.stats-trace summary {
-  cursor: pointer;
-  color: var(--text-2);
-  font-size: 13px;
-  padding: 4px 0;
 }
 .stats-trace td {
   padding: 4px 8px;
@@ -3901,6 +3909,9 @@ button.tree-item {
 .mb-0 {
   margin-bottom: 0;
 }
+.mt-8 {
+  margin-top: var(--space-2);
+}
 .mt-12 {
   margin-top: 12px;
 }
@@ -4058,15 +4069,6 @@ input[aria-invalid='true'] {
 }
 .fp-assume {
   margin-top: 12px;
-}
-.fp-assume > summary {
-  cursor: pointer;
-  color: var(--text-2);
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 12px;
-  font-weight: 650;
 }
 .fp-assume-grid {
   display: grid;

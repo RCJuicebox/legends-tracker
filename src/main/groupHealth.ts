@@ -110,6 +110,17 @@ const REARM_ABOVE = 10
 const CALIBRATE_WAIT_MS = 20_000
 const CALIBRATE_SETTLE_MS = 400
 
+/**
+ * What Data Sources says when nothing is wanted from the screen, worded from the modules at work (LT-763):
+ * a switch inside a module that is off cannot be turned on where the old line sent the player.
+ */
+export function groupHealthOffReason(cues: boolean, crawl: boolean): string {
+  if (!cues && !crawl) return 'Off: Health and mana cues and Dungeon crawls are switched off (Settings › Modules).'
+  if (!cues) return 'Off: Health and mana cues is switched off (Settings › Modules); the AA bar is switched on on Motes › Crawl XP.'
+  if (!crawl) return 'Off: switch it on on Triggers › Health and mana.'
+  return 'Off: switch it on on Triggers › Health and mana, or the AA bar on Motes › Crawl XP.'
+}
+
 export class GroupHealth implements AppFeature {
   readonly id = 'groupHealth'
   private worker: WorkerLike | null = null
@@ -190,7 +201,7 @@ export class GroupHealth implements AppFeature {
     const on = wanted && this.ctx.watcher.gameRunning === true
     if (!on) {
       if (this.worker) this.stop()
-      const why = wanted ? 'Waiting for the game.' : 'Off: switch it on on the Triggers page, or the AA bar on Motes › Crawl XP.'
+      const why = wanted ? 'Waiting for the game.' : groupHealthOffReason(modulesOn(this.ctx, 'screencues'), modulesOn(this.ctx, 'crawl'))
       if (why !== this.lastConfig) sources.missing('groupHealth', why)
       this.lastConfig = why
       return

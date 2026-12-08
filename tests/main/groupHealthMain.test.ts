@@ -33,7 +33,7 @@ vi.mock('../../src/main/screenPixels', () => ({
 vi.mock('../../src/main/ocr', () => ({ writeBmp: async () => undefined, ocrImage: async () => [], discardScreens: async () => undefined }))
 vi.mock('../../src/main/groupHealthWorker?modulePath', () => ({ default: 'worker.js' }))
 
-const { GroupHealth } = await import('../../src/main/groupHealth')
+const { GroupHealth, groupHealthOffReason } = await import('../../src/main/groupHealth')
 const { JUICEBOX_PROFILE } = await import('../../src/core/groupHealth')
 
 class FakeWorker extends EventEmitter {
@@ -307,5 +307,14 @@ describe('GroupHealth', () => {
     } finally {
       h.capture = () => ({ x: 0, y: 0, width: 1, height: 1, data: new Uint8Array(4) })
     }
+  })
+})
+
+describe('groupHealthOffReason (LT-763)', () => {
+  it('words the off line from the modules at work', () => {
+    expect(groupHealthOffReason(true, true)).toBe('Off: switch it on on Triggers › Health and mana, or the AA bar on Motes › Crawl XP.')
+    expect(groupHealthOffReason(true, false)).not.toMatch(/AA bar/)
+    expect(groupHealthOffReason(false, true)).toMatch(/^Off: Health and mana cues is switched off \(Settings › Modules\)/)
+    expect(groupHealthOffReason(false, false)).toBe('Off: Health and mana cues and Dungeon crawls are switched off (Settings › Modules).')
   })
 })

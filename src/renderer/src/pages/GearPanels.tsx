@@ -105,7 +105,7 @@ export function GearTotals({
         <div className="faint small mt-12">
           {found} of {worn.length} worn items on the wiki · ammo left out of AC
         </div>
-        <div className="small muted" style={{ marginTop: 8 }}>
+        <div className="small muted mt-8">
           {secondary ? (
             <label className="row tight" style={{ cursor: 'pointer' }}>
               <Switch on={shield} onChange={(on) => updateSheet((sh) => ({ ...sh, shield: on === shieldByName ? null : on }))} />

@@ -164,7 +164,8 @@ type LineReader<T> = { read(line: LogLine, into: T): void }['read']
 /**
  * `upTo` is on a live log's value whose consumer sat out a stretch (its module was off): the offset
  * its count goes to, short of the log's own. Back in, it reads from there alone before the rest go on.
- * A build from before this never wrote it, and reads a value without it as up with the rest.
+ * A build from before this does not know the mark and would take the count as up with the rest, so a
+ * file holding one is written as version 2, which such a build sets aside and reads afresh (LT-758).
  */
 type Values = Record<string, { version: number; value: unknown; upTo?: number }>
 
@@ -178,7 +179,8 @@ const SAVE_AFTER_MS = 90_000
 const SLOW_MS = 250
 
 interface CacheFile {
-  version: 1
+  /** 2 while some value carries an `upTo` mark, 1 otherwise; both are read alike here. */
+  version: 1 | 2
   /**
    * Archives never change, so each is read once. By file name for this PC's archive folder; by
    * lower-cased path for another PC's. `at` is when the file was last written to.
@@ -187,6 +189,9 @@ interface CacheFile {
   /** By lower-cased log path: how far into the live log the values go, when it was last written to and last asked about. */
   live: Record<string, { id: string; offset: number; values: Values; askedAt?: number; at?: number }>
 }
+
+/** Whether a live log's value names where its count stopped: what a build without the mark would miscount. */
+const hasMarks = (c: CacheFile): boolean => Object.values(c.live).some((l) => Object.values(l.values).some((v) => v.upTo !== undefined))
 
 /** A live log nothing has asked about in this long (a moved Logs folder, a renamed character) is forgotten (LT-423). */
 const UNASKED_MS = 60 * 86_400_000
@@ -314,7 +319,7 @@ export class LogHistory {
     if (this.cache) return this.cache
     try {
       const p = JSON.parse(await fs.readFile(this.cacheFile, 'utf8')) as CacheFile
-      if (p.version === 1 && p.archives && p.live) {
+      if ((p.version === 1 || p.version === 2) && p.archives && p.live) {
         // Values of a consumer the app no longer has (a page since removed) are dropped, not kept for ever.
         for (const entry of [...Object.values(p.archives), ...Object.values(p.live)])
           for (const k of Object.keys(entry.values ?? {})) if (!(k in this.consumers)) delete entry.values[k]
@@ -355,6 +360,7 @@ export class LogHistory {
   private async save(): Promise<void> {
     this.dirty = false
     const started = performance.now()
+    if (this.cache) this.cache.version = hasMarks(this.cache) ? 2 : 1
     const text = JSON.stringify(this.cache)
     try {
       await writeFileAtomic(this.cacheFile, text)

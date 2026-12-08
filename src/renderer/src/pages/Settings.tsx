@@ -3,7 +3,7 @@ import { api } from '../api'
 import { act, showError, showToast } from '../toast'
 import { ShareSetup } from '../components/ShareSetup'
 import { useUpdate, type UpdateState } from '../update'
-import { Ago, Field, Segmented, Switch, Tabs } from '../components/ui'
+import { Ago, Field, Fold, Segmented, Switch, Tabs } from '../components/ui'
 import type { ReactNode } from 'react'
 import { GameFolderCard } from '../components/GameFolder'
 import { TAB_KEY, type SettingsTab } from '../nav'
@@ -132,10 +132,9 @@ function General() {
               <div className="strong">Legends Tracker {update.version}</div>
               <div className="muted small">{updateText(u)}</div>
               {(u?.state === 'ready' || u?.state === 'downloading') && u.notes && (
-                <details className="small">
-                  <summary>What&apos;s new in {u.version}</summary>
+                <Fold className="small" title={`What’s new in ${u.version}`}>
                   <div className="notes">{u.notes}</div>
-                </details>
+                </Fold>
               )}
             </div>
             {u?.state === 'ready' ? (

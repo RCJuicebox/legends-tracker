@@ -1,4 +1,4 @@
-import { NumberInput, Switch } from '../../../renderer/src/components/ui'
+import { Fold, NumberInput, Switch } from '../../../renderer/src/components/ui'
 import type { PlanSettings } from '../../../shared/settings'
 import { DEFAULT_SETTINGS } from '../ways'
 import { TYPING_SAVE_MS } from './parts'
@@ -29,8 +29,7 @@ export function Assumptions({
   const kept = (s: Partial<PlanSettings>): Partial<PlanSettings> => Object.fromEntries(Object.entries(s).filter(([k]) => top.has(k as keyof PlanSettings)))
   const changed = Object.keys(stored).some((k) => !top.has(k as keyof PlanSettings))
   return (
-    <details className="fp-assume">
-      <summary>Assumptions</summary>
+    <Fold className="fp-assume" title="Assumptions">
       <div className="fp-assume-grid">
         <label>
           <span>Getting to a new zone (min)</span>
@@ -88,6 +87,6 @@ export function Assumptions({
           Back to the defaults
         </button>
       )}
-    </details>
+    </Fold>
   )
 }

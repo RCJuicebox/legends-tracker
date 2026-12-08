@@ -65,7 +65,7 @@ export function FocusTab({ m }: { m: GearModel }) {
     <div className="stack gap-12">
       <div className="card stack gap-8">
         <div className="row">
-          <h2 style={{ margin: 0 }}>Focus effects for your spells</h2>
+          <h2 className="m-0">Focus effects for your spells</h2>
           <span className="grow" />
           <button
             className="btn ghost small"
@@ -106,7 +106,7 @@ export function FocusTab({ m }: { m: GearModel }) {
               : 'No casts in your log for this window, so every spell your classes get counts alike.'}
           </span>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className="small muted m-0">
           A focus is worth what it does to the spells you actually cast, spell by spell: its strength on each (less on a spell above its level cap), times how often you cast that
           spell. Only the best focus of a kind works on a spell, as in game. Making every spell you cast 10% better counts as{' '}
           <TypedNumber step={25} value={m.points} style={{ width: 64 }} aria-label="Points for making every spell 10% better" onCommit={m.setPoints} /> points in the upgrade finder

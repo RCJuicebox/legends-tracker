@@ -139,7 +139,7 @@ export function OptimizeTab({ m }: { m: GearModel }) {
       {error && <p className="notice warn">The latest change could not be worked out, so this is the set from before it: {error}</p>}
       <div className="card stack gap-8">
         <div className="row">
-          <h2 style={{ margin: 0 }}>{all ? 'Best set from all gear' : 'Best use of what you own'}</h2>
+          <h2 className="m-0">{all ? 'Best set from all gear' : 'Best use of what you own'}</h2>
           <span className="grow" />
           <Segmented
             label="Choose from"
@@ -152,13 +152,13 @@ export function OptimizeTab({ m }: { m: GearModel }) {
           />
         </div>
         {all && (
-          <p className="small" style={{ margin: 0 }}>
+          <p className="small m-0">
             With the best of everything your classes can wear from the eras shown ({m.catalogPieces.length} pieces, the top {CATALOG_PER_SLOT} a slot by these weights, focus and
             effects), {m.compare === 'level' ? 'at the merge level of what you wear in the slot' : 'as they drop (+0)'}, as the upgrade finder compares them (its “Compare”
             setting). Pieces to get are marked; the rest is what you own.
           </p>
         )}
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className="small muted m-0">
           Every piece you wear, carry, bank, keep in Storage › Equipment or have on your pet ({m.pieces.length} of them), tried in every slot it fits, both Any slots included,
           scored with these weights plus the focus effects you want and what worn effects and procs add to your melee (Effects › Worn effects and Procs). Exaltations stay in the
           item that holds them; the {m.exaltations.length} you may use in Storage › Exaltations are tried in the focus, worn and proc slots of each piece of their own kind (a
@@ -166,7 +166,7 @@ export function OptimizeTab({ m }: { m: GearModel }) {
           haste item is all it wears for it: each you own is tried as that one, wherever it leaves the rest of the set best.
         </p>
         {plan.archer && (
-          <p className="small" style={{ margin: 0 }}>
+          <p className="small m-0">
             Ranger: your best bow, {plan.archer.bow} (ratio {num(plan.archer.ratio)} with your best arrow), beats your best melee weapon ({num(plan.archer.melee)}), so the bow
             stays in Range and the offhand takes a shield, not a weapon: bow and shield out-damage dual wielding.
           </p>

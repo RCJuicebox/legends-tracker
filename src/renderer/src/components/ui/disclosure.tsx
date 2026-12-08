@@ -46,6 +46,50 @@ export function Disclosure({
 }
 
 /**
+ * The one fold built on <details>, for what is read rarely and opens in place: an explanation, a
+ * trace, a report, a card of options (LT-761). One look everywhere: the caret Disclosure turns, the
+ * title, and an optional faint note after it. The keyboard is the browser's own: Tab reaches the
+ * summary, Enter or Space opens and folds it. Given `open` and `onToggle` it is held by the page (a
+ * remembered fold); given `open` alone that is how it starts.
+ */
+export function Fold({
+  title,
+  note,
+  open,
+  onToggle,
+  className = '',
+  children
+}: {
+  title: ReactNode
+  note?: ReactNode
+  open?: boolean
+  onToggle?: (open: boolean) => void
+  className?: string
+  children?: ReactNode
+}) {
+  return (
+    <details
+      className={`fold ${className}`.trim()}
+      open={open}
+      onToggle={
+        onToggle
+          ? (e) => {
+              const now = e.currentTarget.open
+              if (now !== open) onToggle(now)
+            }
+          : undefined
+      }
+    >
+      <summary>
+        <span className="fold-title">{title}</span>
+        {note !== undefined && note !== null && note !== false && <span className="fold-note">{note}</span>}
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+/**
  * Something with an explanation behind it: the explanation is its hover title, and it can be reached
  * by Tab, where the same words show beside it (a title alone reaches only the mouse). The words are
  * drawn fixed to the window, so a table that scrolls cannot clip them; they go on a scroll.

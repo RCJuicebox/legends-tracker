@@ -82,6 +82,12 @@ function sentence(clauses: (string | false)[]): string {
   return `${text[0].toUpperCase()}${text.slice(1)}.`
 }
 
+/** Names as one list: "a", "a and b", "a, b and c". */
+function andList(names: (string | false)[]): string {
+  const said = names.filter((n): n is string => !!n)
+  return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : (said[0] ?? '')
+}
+
 export function Overlays() {
   const go = useContext(GoContext)
   const { patchSettings } = useActions()
@@ -221,7 +227,9 @@ export function Overlays() {
                       />
                       Show &ldquo;Also here&rdquo;
                       <span className="faint small">
-                        where the faction plan, the Slayer plan and the Hunter achievements meet in the zone you are in, one block saying what each wants there
+                        {[mod.factions, mod.slayer, mod.hunter].filter(Boolean).length > 1
+                          ? `where ${andList([mod.factions && 'the faction plan', mod.slayer && 'the Slayer plan', mod.hunter && 'the Hunter achievements'])} meet in the zone you are in, one block saying what each wants there`
+                          : `what ${andList([mod.factions && 'the faction plan', mod.slayer && 'the Slayer plan', mod.hunter && 'the Hunter achievements'])} wants in the zone you are in, in one block`}
                       </span>
                     </label>
                   )}
@@ -270,7 +278,8 @@ export function Overlays() {
                       <Switch on={achievementCues} onChange={(v) => patchSettings((s) => ({ ...s, achievementCues: v }))} label="Say when a step is done" />
                       Say when a step is done
                       <span className="faint small">
-                        the faction plan's (as on its Now card) and the Slayer plan's: each achievement finished flashes on the alerts overlay, and the step to go on to is said
+                        {andList([mod.factions && 'the faction plan’s (as on its Now card)', mod.slayer && 'the Slayer plan’s'])}: each achievement finished flashes on the alerts
+                        overlay, and the step to go on to is said
                       </span>
                     </label>
                   )}

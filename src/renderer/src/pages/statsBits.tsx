@@ -1,3 +1,4 @@
+import { Fold } from '../components/ui'
 import { num } from '../../../core/format'
 import type { StatsInputs } from '../../../core/statsInputs'
 import type { Auto, Note, Row, Val } from '../../../core/statsModel'
@@ -95,8 +96,7 @@ export function Notes({ notes }: { notes: Note[] }) {
 
 export function Trace({ rows }: { rows: Row[] }) {
   return (
-    <details className="stats-trace">
-      <summary>Show every step</summary>
+    <Fold className="stats-trace" title="Show every step">
       <div className="table-scroll">
         <table className="table small">
           <thead>
@@ -127,6 +127,6 @@ export function Trace({ rows }: { rows: Row[] }) {
           </tbody>
         </table>
       </div>
-    </details>
+    </Fold>
   )
 }

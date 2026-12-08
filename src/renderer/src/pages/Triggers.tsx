@@ -8,7 +8,7 @@ import { TRIGGER_TEXT_COLOR, TRIGGER_TIMER_COLOR } from '../../../shared/overlay
 import { recall, remember, useRemembered } from '../remember'
 import { markUnsaved } from '../unsaved'
 import { GroupHealthCard } from '../components/GroupHealthCard'
-import { ConfirmButton, Field, FilterBox, Icon, LoadError, NumberInput, Pending, Switch, Tabs } from '../components/ui'
+import { ConfirmButton, Field, FilterBox, Fold, Icon, LoadError, NumberInput, Pending, Switch, Tabs } from '../components/ui'
 import { TAB_KEY, type TriggersTab } from '../nav'
 import type { Phrase, Trigger, TriggerAction, TriggerCompare, TriggerTestResult, TriggerWhen } from '../../../shared/types'
 import type { SimulateResult, TriggerError } from '../../../shared/ipc'
@@ -191,7 +191,8 @@ export function Triggers() {
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
   }, [list, query])
 
-  if (!draft) return loadError ? <LoadError what="your triggers" error={loadError} retry={() => setAttempt((n) => n + 1)} /> : <Pending what="your triggers" />
+  // The head and the tabs are drawn at once; only what needs the list waits for it (LT-759).
+  const waiting = !draft ? loadError ? <LoadError what="your triggers" error={loadError} retry={() => setAttempt((n) => n + 1)} /> : <Pending what="your triggers" /> : null
 
   // The shipped triggers this profile does not have (FEAT-043). A new one joins the list by itself at
   // the next start (offerShipped); what's left here is one the player took out.
@@ -216,36 +217,38 @@ export function Triggers() {
           <h1>Triggers</h1>
           <p>Your own alerts for any log line. Spell durations don't need a trigger: Spell Timers times every spell you cast.</p>
         </div>
-        <div className="actions">
-          {missing.length > 0 && (
+        {draft && (
+          <div className="actions">
+            {missing.length > 0 && (
+              <button
+                className="btn"
+                title={`Shipped triggers you took out of your list: ${missing.map((t) => t.name).join(', ')}`}
+                onClick={() => {
+                  setList((l) => [...l, ...missing])
+                  showToast(`Added ${missing.length} shipped trigger${missing.length === 1 ? '' : 's'}; Save changes keeps them.`)
+                }}
+              >
+                Add {missing.length} shipped
+              </button>
+            )}
             <button
               className="btn"
-              title={`Shipped triggers you took out of your list: ${missing.map((t) => t.name).join(', ')}`}
               onClick={() => {
-                setList((l) => [...l, ...missing])
-                showToast(`Added ${missing.length} shipped trigger${missing.length === 1 ? '' : 's'}; Save changes keeps them.`)
+                const t = blankTrigger(current?.folder ?? '')
+                setList((l) => [...l, t])
+                setSelected(t.id)
               }}
             >
-              Add {missing.length} shipped
+              <Icon name="plus" /> New trigger
             </button>
-          )}
-          <button
-            className="btn"
-            onClick={() => {
-              const t = blankTrigger(current?.folder ?? '')
-              setList((l) => [...l, t])
-              setSelected(t.id)
-            }}
-          >
-            <Icon name="plus" /> New trigger
-          </button>
-          <button className="btn primary" disabled={!dirty} onClick={() => void save()}>
-            {dirty ? 'Save changes' : 'Saved'}
-          </button>
-          <span className="sr-only" role="status">
-            {dirty ? 'Unsaved changes' : 'All changes saved'}
-          </span>
-        </div>
+            <button className="btn primary" disabled={!dirty} onClick={() => void save()}>
+              {dirty ? 'Save changes' : 'Saved'}
+            </button>
+            <span className="sr-only" role="status">
+              {dirty ? 'Unsaved changes' : 'All changes saved'}
+            </span>
+          </div>
+        )}
       </div>
 
       {errors.length > 0 && (
@@ -268,11 +271,12 @@ export function Triggers() {
             <h2>Legends Tracker files</h2>
             <p className="hint m-0">Your triggers as one file, to keep or to pass on. Imported triggers join the list; Save changes keeps them.</p>
             <div className="row">
-              <button className="btn" onClick={() => void importFrom('triggers:import', 'file')}>
+              <button className="btn" disabled={!draft} onClick={() => void importFrom('triggers:import', 'file')}>
                 Import…
               </button>
               <button
                 className="btn"
+                disabled={!draft}
                 onClick={() => void actDone((saved) => (saved ? `Exported ${list.length} trigger${list.length === 1 ? '' : 's'}.` : null), 'triggers:export', list)}
               >
                 Export…
@@ -283,11 +287,12 @@ export function Triggers() {
             <h2>GINA packages</h2>
             <p className="hint m-0">A .gtp package, as guilds share triggers. Speech, text and timers go across; sounds do not.</p>
             <div className="row">
-              <button className="btn" onClick={() => void importFrom('triggers:importGina', 'GINA package')}>
+              <button className="btn" disabled={!draft} onClick={() => void importFrom('triggers:importGina', 'GINA package')}>
                 Import GINA…
               </button>
               <button
                 className="btn"
+                disabled={!draft}
                 onClick={() => void actDone((saved) => (saved ? `Exported ${list.length} trigger${list.length === 1 ? '' : 's'} for GINA.` : null), 'triggers:exportGina', list)}
               >
                 Export GINA…
@@ -296,7 +301,8 @@ export function Triggers() {
           </div>
         </div>
       )}
-      {tab === 'list' && (
+      {tab === 'list' && waiting}
+      {tab === 'list' && draft && (
         <>
           <div className="split">
             <div className="card" style={{ padding: 10 }}>
@@ -442,7 +448,7 @@ function TriggerEditor({
             </div>
           ))}
         </div>
-        <p className="faint small" style={{ marginBottom: 0 }}>
+        <p className="faint small mb-0">
           Plain text matches anywhere in the line, ignoring case. Snippets: <code>{'{C}'}</code> your character, <code>{'{S1}'}</code> any text, <code>{'{N1}'}</code> a number,{' '}
           <code>{'${Name}'}</code> a named capture. Use them in the outputs below too.
         </p>
@@ -500,10 +506,7 @@ function Conditions({ t, set }: { t: Trigger; set: (patch: Partial<Trigger>) => 
   }
   const set_ = Object.keys(w).length
   return (
-    <details className="card" open={set_ > 0}>
-      <summary>
-        <b>Only when</b> <span className="faint small">{set_ ? `${set_} condition${set_ === 1 ? '' : 's'}` : 'always, as it is'}</span>
-      </summary>
+    <Fold className="card" open={set_ > 0} title="Only when" note={set_ ? `${set_} condition${set_ === 1 ? '' : 's'}` : 'always, as it is'}>
       <div className="grid three mt-8">
         <Field label="In a zone" hint="Its name holds this text, any case. Blank: anywhere.">
           <input value={w.zone ?? ''} onChange={(e) => setWhen({ zone: e.target.value || undefined })} placeholder="Plane of Fear" />
@@ -580,7 +583,7 @@ function Conditions({ t, set }: { t: Trigger; set: (patch: Partial<Trigger>) => 
           </div>
         </Field>
       </div>
-    </details>
+    </Fold>
   )
 }
 

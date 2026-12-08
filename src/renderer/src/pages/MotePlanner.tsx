@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, errorMessage } from '../api'
 import { useDebounced, useInvoke } from '../hooks'
 import { showError } from '../toast'
-import { ConfirmButton, Pending, Switch } from '../components/ui'
+import { ConfirmButton, Fold, Pending, Switch } from '../components/ui'
 import { numExact as num } from '../../../core/format'
 import { bestFor, farmPlaces, FRAGMENT_RANKS, fragmentName, fragmentSpellXp, MOTE_RANKS } from '../../../core/motes'
 import { countsToArray, fixItem, levelFromName, makeable, plan, MAX_LEVEL, type PlanUse } from '../../../core/moteCalc'
@@ -127,14 +127,13 @@ function ReadFromScreen({ stock, onApplied }: { stock: MoteStock; onApplied: (s:
             </button>
             <span className="faint small">Ranks it did not see keep their current counts.</span>
           </div>
-          <details className="small faint">
-            <summary>Rows it read</summary>
-            <div className="mono">
+          <Fold className="small" title="Rows it read">
+            <div className="mono faint">
               {read.rows.map((r, i) => (
                 <div key={i}>{r}</div>
               ))}
             </div>
-          </details>
+          </Fold>
         </div>
       )}
     </div>
@@ -191,9 +190,7 @@ export function MotePlanner() {
     <div className="grid two" style={{ alignItems: 'start' }}>
       <div className="card stack gap-16">
         <h2>Item</h2>
-        <p className="muted small" style={{ margin: 0 }}>
-          Put in the item's level and the xp in its bar. It works out which motes you need, how many, and what to combine from your stock.
-        </p>
+        <p className="muted small m-0">Put in the item's level and the xp in its bar. It works out which motes you need, how many, and what to combine from your stock.</p>
         <label className="field">
           <span>Name</span>
           <input value={stock.item.name} placeholder="Wu's Fist of Mastery +6" onChange={(e) => void setItem({ name: e.target.value }, 'name')} />
@@ -279,7 +276,7 @@ export function MotePlanner() {
             </ConfirmButton>
           </div>
         )}
-        <p className="faint small" style={{ margin: 0 }}>
+        <p className="faint small m-0">
           A mote or fragment works on any item below its rank: a Superior (rank 7) on +0 to +6. XP past a level carries on into the next. Each level takes motes first, the one
           whose xp is cheapest counted in what it would give a spell instead: that is the lowest rank that works, combined up from the ranks below when you have none. Only when no
           mote can pay does it take a fragment, and only one whose xp all lands before the level you plan to: a fragment gives a spell far more. Two motes combine into one of the
@@ -380,7 +377,7 @@ export function MotePlanner() {
             </tbody>
           </table>
         </div>
-        <p className="faint small" style={{ marginBottom: 0 }}>
+        <p className="faint small mb-0">
           Two fragments combine into one of the next rank, like motes: the same spell xp, but less item xp, so the plan combines them only to reach a rank the item still takes. The
           game hands back any the item cannot take.{' '}
           {useFragments ? 'The plan spends them only once your motes run out, and never one that would go past the level you plan to.' : 'The plan leaves them for spells.'} Read

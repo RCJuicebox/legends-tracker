@@ -131,7 +131,7 @@ export function EffectsTab({ m, kind }: { m: GearModel; kind: EffectKind }) {
   return (
     <div className="stack gap-12">
       <div className="card stack gap-8">
-        <h2 style={{ margin: 0 }}>{kind === 'worn' ? 'Worn effects' : 'Procs'}</h2>
+        <h2 className="m-0">{kind === 'worn' ? 'Worn effects' : 'Procs'}</h2>
         <div className="row small">
           <b>Judged on your melee</b>
           <Segmented label="Judged on your melee" value={m.days} onChange={m.setDays} options={DAY_WINDOWS} />
@@ -157,7 +157,7 @@ export function EffectsTab({ m, kind }: { m: GearModel; kind: EffectKind }) {
             ]}
           />
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className="small muted m-0">
           {kind === 'worn'
             ? 'A worn effect works in any slot and counts once however many pieces carry it. What it adds to your melee is worth your role’s Weapon damage (1%) weight for each 1% of the melee damage you do now; the stats it gives count as they would on an item. A worn exaltation (slot 9) brings its item’s worn effect in place of the host’s.'
             : 'A proc fires only from a weapon in your hands. What it adds to your melee is worth your role’s Weapon damage (1%) weight for each 1% of the melee damage you do now. A proc exaltation (slot 10) brings its item’s proc in place of the host’s.'}{' '}

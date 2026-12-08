@@ -108,7 +108,7 @@ function Bought({ view, list, error }: { view: AaHistoryView | null; list: AaSum
   return (
     <div className="card" style={{ padding: 0 }}>
       <div className="row" style={{ padding: '12px 14px' }}>
-        <h2 style={{ margin: 0 }}>Bought</h2>
+        <h2 className="m-0">Bought</h2>
         {view && <span className="chip">{view.bought.length}</span>}
         <span className="grow" />
         {view && view.granted.length > 0 && (
@@ -232,7 +232,7 @@ function AbilityList({ aa, status, onRead }: { aa: AaSummary | null; status: str
   return (
     <div className="card stack gap-8">
       <div className="row small gap-12">
-        <h2 style={{ margin: 0 }}>Your ability list</h2>
+        <h2 className="m-0">Your ability list</h2>
         <span className="muted">{aa ? `${aa.count} abilities, from your /alternateadv list of ${aa.when}.` : 'None read yet.'}</span>
         {status && <span className="faint">{status}</span>}
         <span className="grow" />
@@ -245,7 +245,7 @@ function AbilityList({ aa, status, onRead }: { aa: AaSummary | null; status: str
           Read the log again
         </button>
       </div>
-      <p className="faint small" style={{ margin: 0 }}>
+      <p className="faint small m-0">
         The AC and Combat tabs take their AA figures from it. Type <GameCommand cmd="/alternateadv list" /> in game after buying; the tracker reads the newest list from your log.
       </p>
       {aa && (

@@ -9,7 +9,7 @@ import { planSlayer, type CampSource } from '../../../features/slayer/core'
 import { RaceSayer } from '../../../features/slayer/RaceSayer'
 import type { SlayerStepHint } from './AchievementRows'
 import { showError, showToast } from '../toast'
-import { Ago, FilterBox, GameCommand, Pending, Switch } from '../components/ui'
+import { Ago, FilterBox, Fold, GameCommand, Pending, Switch } from '../components/ui'
 import { duration, numExact as num, who } from '../../../core/format'
 import type { RoutePlanner, RouteZone } from '../../../core/route'
 import { AchievementBook, norm, secKey, type AchMarks, type AchRef, type ObjRef } from '../../../core/achievements'
@@ -406,13 +406,13 @@ function Tonight({ route }: { route: RouteZone[] }) {
   const [open, setOpen] = useRemembered('ach.tonight', false)
   const shared = route.filter((z) => z.planners > 1).length
   return (
-    <details className="card mb-16" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>
-        <b>Where to go</b>{' '}
-        <span className="faint small">
-          {route.length} zone{route.length === 1 ? '' : 's'} your plans want{shared ? `, ${shared} by more than one` : ''}
-        </span>
-      </summary>
+    <Fold
+      className="card mb-16"
+      open={open}
+      onToggle={setOpen}
+      title="Where to go"
+      note={`${route.length} zone${route.length === 1 ? '' : 's'} your plans want${shared ? `, ${shared} by more than one` : ''}`}
+    >
       <table className="table mt-8">
         <tbody>
           {route.map((z) => (
@@ -434,6 +434,6 @@ function Tonight({ route }: { route: RouteZone[] }) {
           ))}
         </tbody>
       </table>
-    </details>
+    </Fold>
   )
 }

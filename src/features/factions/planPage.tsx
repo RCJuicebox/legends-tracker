@@ -5,7 +5,7 @@ import { useAchievementTrack, useInvoke, useSameContents, useVisibleInterval } f
 import { useActions, useSettled } from '../../renderer/src/state'
 import { useCharacterRecord } from '../../renderer/src/character'
 import { useNow } from '../../renderer/src/components/TimerBars'
-import { ConfirmButton, Disclosure, GameCommand, Info, Pending, Segmented, SettingsLink, Switch, Tip } from '../../renderer/src/components/ui'
+import { ConfirmButton, Disclosure, Fold, GameCommand, Info, Pending, Segmented, SettingsLink, Switch, Tip } from '../../renderer/src/components/ui'
 import { duration, num, who } from '../../core/format'
 import { STANDING_MAX, standingBand, type FactionView } from './core'
 import { deityName } from '../../shared/game/deities'
@@ -713,8 +713,7 @@ export function PlanTab({ character, view }: { character: string; view: FactionV
 function Unmatched({ unmatched, character }: { unmatched: FactionPlanData['wiki']['unmatched']; character: string }) {
   if (!unmatched.pages.length && !unmatched.factions.length) return null
   return (
-    <details className="fp-assume">
-      <summary>Names the wiki does not match</summary>
+    <Fold className="fp-assume" title="Names the wiki does not match">
       <p className="faint small">
         The plan joins a faction to its eqlwiki page by name. Where a faction and a page below are one thing named two ways, the plan misses what the page says: that pair is worth
         reporting.
@@ -732,7 +731,7 @@ function Unmatched({ unmatched, character }: { unmatched: FactionPlanData['wiki'
           <strong>{unmatched.pages.length} wiki pages that match none of them</strong> <span className="faint">(mostly factions not met yet)</span>: {unmatched.pages.join(', ')}
         </p>
       )}
-    </details>
+    </Fold>
   )
 }
 
@@ -746,8 +745,7 @@ function LeftOut({ left }: { left: NonNullable<FactionPlanData['catalog']['leftO
   const tough = left.filter((l) => l.why === 'tough')
   const missing = left.filter((l) => l.why === 'missing')
   return (
-    <details className="fp-assume">
-      <summary>Mobs left out of the kill camps ({left.length})</summary>
+    <Fold className="fp-assume" title={`Mobs left out of the kill camps (${left.length})`}>
       <p className="faint small">
         Allakhazam lists the NPCs of live EverQuest, and eqlwiki has a page for each named one Legends has. A named mob with no eqlwiki page, or one whose page eqlwiki marks as not
         in the game, is taken not to be in Legends, as are those found not in it in play, and every mob and quest of a zone the game does not have (the zones its Exploration
@@ -769,7 +767,7 @@ function LeftOut({ left }: { left: NonNullable<FactionPlanData['catalog']['leftO
           <strong>Not in Legends:</strong> {missing.map((l) => `${l.name} (${l.zone})`).join(', ')}
         </p>
       )}
-    </details>
+    </Fold>
   )
 }
 

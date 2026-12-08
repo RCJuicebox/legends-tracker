@@ -219,7 +219,10 @@ describe('LogHistory with a consumer whose module is off', () => {
 
     // Where it stopped is kept with its count, across a restart.
     await history.flush()
-    expect(JSON.parse(await fs.readFile(cacheFile, 'utf8')).live[logPath.toLowerCase()].values.casts.upTo).toBeGreaterThan(0)
+    const marked = JSON.parse(await fs.readFile(cacheFile, 'utf8'))
+    expect(marked.live[logPath.toLowerCase()].values.casts.upTo).toBeGreaterThan(0)
+    // Version 2 while a mark is in it: a build that does not know the mark sets the file aside (LT-758).
+    expect(marked.version).toBe(2)
     history = make()
     await history.get('purchases', where)
     expect(seen.n).toBe(0)
@@ -230,7 +233,9 @@ describe('LogHistory with a consumer whose module is off', () => {
     expect((await history.get<Days>('casts', where)).live).toEqual({ '2026-09-24': { Odium: 4 } })
     expect(seen.n).toBe(4)
     await history.flush()
-    expect(JSON.parse(await fs.readFile(cacheFile, 'utf8')).live[logPath.toLowerCase()].values.casts.upTo).toBeUndefined()
+    const level = JSON.parse(await fs.readFile(cacheFile, 'utf8'))
+    expect(level.live[logPath.toLowerCase()].values.casts.upTo).toBeUndefined()
+    expect(level.version).toBe(1)
 
     // And level with the rest from there.
     seen.n = 0

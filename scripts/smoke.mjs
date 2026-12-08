@@ -118,8 +118,14 @@ try {
   else console.log('smoke: the gear and plan workers answer')
 
   // The group-health worker starts, and loads koffi inside the worker (from app.asar.unpacked in a packaged build).
-  const health = await until('the group health worker', 20_000, () => evaluate(page.webSocketDebuggerUrl, "window.eql.invoke('groupHealth:selfTest')"))
-  if (!health.pong) fail(`the group health worker did not answer: ${health.error ?? ''}`)
+  // Its channel is refused while Health and mana cues is off (Settings › Modules), so a profile with the
+  // module off skips the check rather than waiting the full 20 s for an answer that cannot come (LT-763).
+  const cuesOff = await evaluate(page.webSocketDebuggerUrl, "window.eql.invoke('app:state').then((s) => s.settings.modules?.screencues === false)")
+  const health = cuesOff
+    ? { skipped: true }
+    : await until('the group health worker', 20_000, () => evaluate(page.webSocketDebuggerUrl, "window.eql.invoke('groupHealth:selfTest')"))
+  if (health.skipped) console.log('smoke: the group health worker was not asked (Health and mana cues is switched off)')
+  else if (!health.pong) fail(`the group health worker did not answer: ${health.error ?? ''}`)
   else if (!health.koffi) fail(`the group health worker could not load the Windows calls: ${health.error ?? ''}`)
   else console.log('smoke: the group health worker answers, with the Windows calls loaded')
 

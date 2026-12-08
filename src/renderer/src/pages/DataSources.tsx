@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { useInvoke } from '../hooks'
 import { showError, showToast } from '../toast'
-import { Ago, ErrorText, Pending, WithCommands } from '../components/ui'
+import { Ago, ErrorText, Fold, Pending, WithCommands } from '../components/ui'
 import type { SourceView } from '../../../shared/ipc'
 
 // Where everything the app shows comes from, and how each source last fared: the place to look when a
@@ -42,13 +42,12 @@ function SourceReport({ report }: { report: NonNullable<SourceView['report']> })
       (e: unknown) => showError('Could not copy it', e)
     )
   return (
-    <details className="source-report small">
-      <summary>{report.title}</summary>
+    <Fold className="source-report small" title={report.title}>
       <pre>{report.text}</pre>
       <button type="button" className="btn small" onClick={() => void copy()}>
         Copy
       </button>
-    </details>
+    </Fold>
   )
 }
 

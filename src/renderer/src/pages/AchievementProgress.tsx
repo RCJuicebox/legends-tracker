@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { day, isoDays, numExact as num, signed } from '../../../core/format'
 import { useInvoke } from '../hooks'
 import { useRemembered } from '../remember'
-import { Pending } from '../components/ui'
+import { Fold, Pending } from '../components/ui'
 import { exportChange, weeksOf } from '../../../core/progress'
 
 // Achievements › Progress over time (FEAT-032): achievements done a week from the log's completion
@@ -31,10 +31,7 @@ export function Progress({ character }: { character: string }) {
         .slice(0, DAYS)
     : []
   return (
-    <details className="card mb-16" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>
-        <b>Progress over time</b> <span className="faint small">achievements a week, each export against the last, factions moved a day</span>
-      </summary>
+    <Fold className="card mb-16" open={open} onToggle={setOpen} title="Progress over time" note="achievements a week, each export against the last, factions moved a day">
       {!p ? (
         <Pending what="your progress" error={q.error} retry={q.reload} />
       ) : (
@@ -101,6 +98,6 @@ export function Progress({ character }: { character: string }) {
           </div>
         </div>
       )}
-    </details>
+    </Fold>
   )
 }

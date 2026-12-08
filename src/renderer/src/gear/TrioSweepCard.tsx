@@ -256,7 +256,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   return (
     <div className="card stack gap-8">
       <div className="row">
-        <h2 style={{ margin: 0 }}>Best in slot for any trio</h2>
+        <h2 className="m-0">Best in slot for any trio</h2>
         <span className="grow" />
         {running ? (
           <button className="btn small ghost" onClick={() => (cancel.current = true)}>

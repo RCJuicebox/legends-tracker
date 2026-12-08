@@ -7,7 +7,7 @@ import { useLive } from '../../renderer/src/state'
 import { useAchievementTrack, useInvoke, useVisibleInterval } from '../../renderer/src/hooks'
 import { useCharacterChoice } from '../../renderer/src/character'
 import { useNow } from '../../renderer/src/components/TimerBars'
-import { Disclosure, FilterBox, GameCommand, Info, NumberInput, Pending, SettingsLink, Switch, Tip, ToggleChip } from '../../renderer/src/components/ui'
+import { Disclosure, FilterBox, Fold, GameCommand, Info, NumberInput, Pending, SettingsLink, Switch, Tip, ToggleChip } from '../../renderer/src/components/ui'
 import { duration, isoDays, num, who } from '../../core/format'
 import {
   BANESTRIKE,
@@ -811,15 +811,17 @@ export function Slayer() {
 
             {/* What the plan counts with, as Factions › Plan keeps it: a fold above the others, its values in the summary (LT-658). */}
             <div className="card mb-16">
-              <details className="fp-assume sl-assume">
-                <summary>
-                  Assumptions{' '}
-                  <span className="faint small sl-assume-now">
+              <Fold
+                className="fp-assume"
+                title="Assumptions"
+                note={
+                  <>
                     {choices.travelMin} min between camps · {num(choices.pace)}/h where nothing gives a number
                     {data.killSpeed !== null && ` · your usual pace ${num(Math.round(data.killSpeed))}/h`}
                     {data.timings.length > 0 && ` · ${num(data.timings.length)} zone respawn${data.timings.length === 1 ? '' : 's'} timed`}
-                  </span>
-                </summary>
+                  </>
+                }
+              >
                 <div className="fp-assume-grid">
                   <label>
                     <span>Minutes between camps</span>
@@ -869,7 +871,7 @@ export function Slayer() {
                     ))}
                   </div>
                 )}
-              </details>
+              </Fold>
             </div>
 
             <div className="card mb-16">

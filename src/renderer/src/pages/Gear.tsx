@@ -457,7 +457,7 @@ function Carried({ view, classes }: { view: InventoryView; classes: string[] }) 
   return (
     <div className="card lt-carried">
       <div className="row mb-12">
-        <h2 style={{ margin: 0 }}>Where everything is</h2>
+        <h2 className="m-0">Where everything is</h2>
         <span className="grow" />
         <Segmented
           label="Show"

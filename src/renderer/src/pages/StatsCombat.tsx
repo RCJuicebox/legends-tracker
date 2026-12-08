@@ -214,7 +214,7 @@ function SkillsCard({ s, set, caps, trio }: { s: StatsInputs; set: SetSheet; cap
           </button>
         </span>
       </div>
-      <p className="faint small" style={{ margin: 0 }}>
+      <p className="faint small m-0">
         Type them from your in-game Skills window, or fill them from your log above (its skill-up lines). Caps are the best of your classes at level {s.level}.
       </p>
       <div className="stats-skills">
@@ -263,7 +263,7 @@ function StanceCard({ s, set, baseAcc, weaponName }: { s: StatsInputs; set: SetS
   return (
     <div className="card stack gap-12">
       <h2>Stances and chance to hit</h2>
-      <p className="faint small" style={{ margin: 0 }}>
+      <p className="faint small m-0">
         Your Accuracy ({num(baseAcc)} with {weaponName}) is multiplied by the stance's hit bonus, then rolled against the target's avoidance. Each stance is a point on one curve.
       </p>
       <HitChart stances={stances} avoidance={D} />
@@ -340,7 +340,7 @@ function StanceCard({ s, set, baseAcc, weaponName }: { s: StatsInputs; set: SetS
         </button>
         <span className="muted">{solveNote}</span>
       </div>
-      <p className="faint small" style={{ margin: 0 }}>
+      <p className="faint small m-0">
         Against avoidance {num(D)}: {ladder} Accuracy. It never reaches 100%; each doubling of Accuracy halves your misses. Striker's +25% applies to skill attacks only and
         Ranged's to archery, so both are 0% on this melee curve.
       </p>
