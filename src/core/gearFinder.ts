@@ -49,8 +49,8 @@ export const ERA_ORDER = ['Classic', OTHER_ERA, 'Kunark', 'Velious', 'Luclin', O
 
 /**
  * Which eras eqlwiki counts as in era for EverQuest Legends, as its Template:PageEra switch lists them
- * (key: the tag lowercased, spaces out). The catalog download reads the live list; this copy is the
- * fallback. Anything not listed is out, as on the wiki.
+ * (key: the tag lowercased, spaces out), with what is known to be live ahead of that list. The catalog
+ * download reads the live list; a tag is in when either says so (inEra). Anything not listed is out.
  */
 const DEFAULT_ERA_STATUS: Record<string, 'in' | 'out'> = {
   classic: 'in',
@@ -64,17 +64,18 @@ const DEFAULT_ERA_STATUS: Record<string, 'in' | 'out'> = {
   paineel: 'in',
   // Not on the wiki's list yet: the tag eqlegendstools.com's Nektropos Castle items take (toolsItem.ts).
   nektropos: 'in',
-  // Live since 2026-12-08, when the wiki's list changed too. Chardok's own tag and the epics stayed out there.
+  // Live since 2026-12-08, when the wiki's list changed too. Chardok's own tag and the epics stayed out
+  // on the wiki's list; they are live with Kunark all the same (the player's word, 2026-12-08).
   kunark: 'in',
+  chardok: 'in',
+  epics: 'in',
+  epicquests: 'in',
   velious: 'out',
   luclin: 'out',
-  chardok: 'out',
   chardokrevamp: 'out',
   holevp: 'out',
   warrensfearhaterevamp: 'out',
   fearhaterevamp: 'out',
-  epics: 'out',
-  epicquests: 'out',
   unknown: 'out'
 }
 
@@ -94,10 +95,7 @@ function inEra(key: string, status: Record<string, 'in' | 'out'>): boolean {
   return status[key] === 'in' || DEFAULT_ERA_STATUS[key] === 'in'
 }
 
-/**
- * Tags that belong to a named expansion. Chardok's own tag and the epics are Kunark's, but while the
- * wiki counts them out of era they are not shown with it (normalizeEra).
- */
+/** Tags that belong to a named expansion. Chardok's own tag and the epics are Kunark's, and live with it. */
 const EXPANSION_OF_TAG: Record<string, string> = {
   kunark: 'Kunark',
   chardok: 'Kunark',
@@ -112,7 +110,7 @@ const EXPANSION_OF_TAG: Record<string, string> = {
  * The era group a wiki tag falls in. In era: its expansion's own group when it is an expansion's tag
  * (Kunark, so its gear can still be hidden on its own), else Classic (Legends' live classic content).
  * Out of era: its expansion's group while that expansion is out too, else Other OOE (no expansion, or
- * one that has opened without it: Chardok's own tag and the epics, beside a live Kunark).
+ * one that has opened without it).
  */
 export function normalizeEra(tag: string, status: Record<string, 'in' | 'out'> = DEFAULT_ERA_STATUS): string {
   const key = tag.trim().toLowerCase().replace(/\s+/g, '')

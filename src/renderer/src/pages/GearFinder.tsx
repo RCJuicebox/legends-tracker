@@ -36,7 +36,7 @@ function eraTip(era: string): string {
         ? "Everything the wiki counts as in era for EverQuest Legends: Classic, and Legends' live zones (Fear, Hate, Hole, Sky, Temple, Warrens, Paineel, Stonebrunt, Nektropos Castle)"
         : DEFAULT_HIDDEN_ERAS.includes(era)
           ? `${era}: out of era on EverQuest Legends`
-          : `${era}: live on EverQuest Legends (Veksar with it)`
+          : `${era}: live on EverQuest Legends (Chardok, Veksar and the epics with it)`
 }
 
 export function GearFinder({ view, sheet, mode, onPlan }: { view: InventoryView; sheet: CharacterSheet | null; mode: GearMode; onPlan?: () => void }) {

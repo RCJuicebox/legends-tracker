@@ -316,8 +316,8 @@ describe('crafted items and their eras', () => {
   it('puts a crafted item in the latest era its ingredients need', () => {
     const made = craftEras(recipes, eras)
     const item = (title: string) => ({ title, statsblock: '', icon: 0, focus: '', era: '', zones: [], mobs: [], quest: false, crafted: true, craftEras: made[title] })
-    // Epics is Kunark's, but still out of era beside a Kunark that has opened.
-    expect(eraOf(item('Enchanted Dwarven Plate Greaves'), new Map())).toEqual({ era: 'Other OOE', inferred: true, by: 'recipe' })
+    // Epics counts as Kunark, live since 2026-12-08.
+    expect(eraOf(item('Enchanted Dwarven Plate Greaves'), new Map())).toEqual({ era: 'Kunark', inferred: true, by: 'recipe' })
     expect(eraOf(item('Enchanted Folded Brellium Sheet'), new Map())).toEqual({ era: 'Classic', inferred: true, by: 'recipe' })
     // One that also drops in a Classic zone can be had there, whatever its recipe needs.
     const dropped = { ...item('Enchanted Dwarven Plate Greaves'), zones: ['Kaladim'] }

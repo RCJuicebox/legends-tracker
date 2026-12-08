@@ -71,9 +71,8 @@ describe('eras', () => {
     const { normalizeEra, parseEraStatus } = await import('../../src/core/gearFinder')
     const one = (t: string) => normalizeEra(t)
     expect(['Classic', 'Fear', 'Hate', 'Hole', 'Temple', 'Sky', 'Paineel', 'Warrens', 'Stonebrunt'].map(one)).toEqual(Array(9).fill('Classic'))
-    // Kunark is live (2026-12-08) and keeps a group of its own; what the wiki still counts out beside it does not show with it.
-    expect(['Kunark', 'kunark'].map(one)).toEqual(['Kunark', 'Kunark'])
-    expect(['Epics', 'EpicQuests', 'Chardok'].map(one)).toEqual(Array(3).fill('Other OOE'))
+    // Kunark is live (2026-12-08) and keeps a group of its own, Chardok's own tag and the epics with it.
+    expect(['Kunark', 'kunark', 'Epics', 'EpicQuests', 'Chardok'].map(one)).toEqual(Array(5).fill('Kunark'))
     expect(['Velious', 'Chardok Revamp', 'Luclin', ''].map(one)).toEqual(['Velious', 'Velious', 'Luclin', ''])
     expect(['FearHateRevamp', 'HoleVP', 'WarrensFearHateRevamp', 'Unknown', 'Something New'].map(one)).toEqual(Array(5).fill('Other OOE'))
     // The live list wins: a tag the wiki moves in era counts as Classic, or as its expansion when it is one's.
@@ -83,8 +82,10 @@ describe('eras', () => {
     expect(normalizeEra('Velious', status)).toBe('Velious')
     // Chardok Revamp is Velious', and out beside a Velious that has opened.
     expect(normalizeEra('Chardok Revamp', status)).toBe('Other OOE')
-    // A list read before Kunark opened does not close it again.
+    // A list read before Kunark opened does not close it again, nor does the wiki's leaving the epics out.
     expect(normalizeEra('Kunark', { classic: 'in', kunark: 'out' })).toBe('Kunark')
+    expect(normalizeEra('Epics', { kunark: 'in', epics: 'out', chardok: 'out' })).toBe('Kunark')
+    expect(normalizeEra('Chardok', { kunark: 'in', epics: 'out', chardok: 'out' })).toBe('Kunark')
   })
 
   it('counts what drops in Veksar with Kunark, whatever era its page carries', async () => {
