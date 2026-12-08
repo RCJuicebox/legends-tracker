@@ -10,6 +10,7 @@ import { SpellQuests } from './epics/spellPage'
 import { Reincarnation } from './reincarnation/page'
 import { Collections } from './collections/page'
 import { Crawls } from './crawl/page'
+import { WorldMap } from './worldmap/page'
 
 // Each feature module's page (src/features/<name>/page.tsx), by the id src/features/index.ts lists it
 // under: the shell draws them from here, so a new feature's page is one line in each of the two (LT-632).
@@ -17,6 +18,7 @@ import { Crawls } from './crawl/page'
 
 export const FEATURE_ELEMENTS: Record<FeaturePageId, ComponentType<{ go: Go }>> = {
   crawl: Crawls,
+  worldmap: WorldMap,
   factions: Factions,
   slayer: Slayer,
   hunter: Hunter,

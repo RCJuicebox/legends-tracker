@@ -68,6 +68,7 @@ const PAGE_NAMES = [
   'SpellQuests',
   'Reincarnation',
   'Collections',
+  'WorldMap',
   'Crawls'
 ]
 let pages: Record<string, Page>

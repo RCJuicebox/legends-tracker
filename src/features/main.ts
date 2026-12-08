@@ -8,6 +8,7 @@ import { EpicTracker } from './epics/main'
 import { ReincarnationTracker } from './reincarnation/main'
 import { CrawlGuide } from './crawl/main'
 import { CollectionsTracker } from './collections/main'
+import { WorldMap } from './worldmap/main'
 
 // The feature modules' main sides, built one way (LT-632): each class's static create takes the same
 // FeatureDeps, and each one's log-history counts are spread into the LogHistory's from here. A new
@@ -45,6 +46,7 @@ export function createFeatures(d: FeatureDeps) {
     epics: EpicTracker.create(d),
     reincarnation: ReincarnationTracker.create(d),
     crawl: CrawlGuide.create(d),
-    collections: CollectionsTracker.create(d)
+    collections: CollectionsTracker.create(d),
+    worldmap: WorldMap.create()
   }
 }

@@ -316,6 +316,38 @@ kills gave; the game never logs it). Difficulty adds a tenth per tier. With **Re
 Player window's AA bar is read off the screen, and each run shows the AA it brought. **What a kill is
 worth** gives each mob level's experience at your level, from the kills you /con'd.
 
+## World Map
+
+An optional module: off until you turn it on under Settings › Modules, when **World Map** joins Play
+in the sidebar. Every zone in play is a block, laid out roughly as the world lies, with a plain line
+for each zone line between two of them and a dotted line for each translocator's hop. Nothing in it
+is a drawing of the zone: it is the kind of map that says what leads where.
+
+- **Zones and zone lines** come from the game's own files each time the page opens: the zones are
+  the ones its zone list (`Resources\ZoneNames.txt`) has in play, and which leads to which is read
+  from the `to_<zone>` labels of its map files, so a zone or a way a patch opens shows without an
+  update. No line runs over a block: one that cannot go straight steps round. A zone in play that the
+  board has no place for yet is named under the map.
+- **Ports** are the druid and wizard teleports of the game's spell file, each on the zone it lands in
+  with its level, whether it takes a group, and the `/loc` it lands at; a port the log of the
+  character you are playing shows them casting is marked. The **Potion of Frost** and **Potion of the
+  Swamp** are there with them. Badges on a block say what it has: druid ports, wizard ports, a
+  potion, a translocator.
+- **Translocators** are the NPCs who send you over the sea, each with the `/loc` it stands at and
+  where it sends you. They are in no file the game ships: their spots and routes come from eqlwiki's
+  NPC pages, a log that hailed them, and the map labels that sit on them. One whose name has not been
+  seen in Legends yet (Timorous Deep's, the Field of Bone's, the Overthere's, and the second ones of
+  Butcherblock and the Oasis) says so, and the Overthere's route is marked unconfirmed.
+- **One-way portals** (The Hole's two, and Veeshan's Peak's way out) are listed on their zone's card
+  and not drawn; South Qeynos and East Freeport, a whole map apart, have a translocator route that
+  shows as a tag on each instead of a line across the world.
+
+Click a block for its card: the zones it leads to (click one to go on), its ports, its translocators
+and its one-way portals, with its lines lit on the map. Drag to move, wheel to zoom, **Fit** for the
+whole world and **You** for the zone your log has you in, which is outlined. The chips hide druid
+ports, wizard ports, potions, the translocators or the cities and dungeons, and **Lists** opens every
+port and translocator as a list beside the map.
+
 ## Tradeskills
 
 For the consumables you keep making. **Download the recipes** reads every page in eqlwiki's Player
@@ -1213,7 +1245,7 @@ sessions under the meter, and what Spell Timers tracks and says by default on Sp
 ### Modules
 
 The parts of the app you can do without, each with a switch, listed under the sidebar group it belongs
-to: **Damage Meter**, **Loot**, **Respawns**, [Dungeon crawls](#crawls), **Loot phone alert** and
+to: **Damage Meter**, **Loot**, **Respawns**, [Dungeon crawls](#crawls), [World Map](#world-map), **Loot phone alert** and
 **Community data** (Play); **Tradeskills** (Character); **Factions**, **Slayer**, **Hunter**, [Plane of
 Sky](#plane-of-sky), [Epics](#epics), **Spell Quests**, [Reincarnation](#reincarnation) and
 [Collections](#collections) (Goals); **Health and mana cues** (Cues). Live, Stats, Gear, Motes,
@@ -1373,7 +1405,7 @@ of the skin's Group window (and the Player window's mana and endurance bars for 
 | Path | What |
 |---|---|
 | `src/core` | Log parsing and tailing, spell book, duration model, spell tracker, triggers, archiver, log check, the damage meter (`combatLines` reads the lines, `combatRoster` knows who is on which side, `combatMeter` keeps the fights, `combatTimeline` their seconds for the chart, `combatView` sums them for display), the loot ledger (`loot`), motes (`motes` counts them, `moteCalc` plans item upgrades, `mergeValue` picks the best merge, `spellMotes` the best spell to upgrade). Plain TypeScript with no Electron dependency, so it is unit-tested directly |
-| `src/features` | Feature modules, one folder each (factions, slayer, hunter, sky, epics, reincarnation, collections, crawl): the feature's logic (`core.ts`; for factions also `attribution.ts`, what caused each change, `questPages.ts`, eqlwiki's quest pages, and the achievement plan: `catalog.ts`, what can raise each faction, `names.ts`, `ways.ts`, one faction's ways to 2000, and `planner.ts` with its `model.ts`, `search.ts` and `steps.ts`; `cities.ts`, the Cities plan's guards), its main-process side (`main.ts`: the log-history consumers and what the page asks for; for slayer also `liveSource.ts`, the kills counted since the achievements export as the game is played, and for factions `followSource.ts`, the plan followed on the achievements overlay) and its pages (`page.tsx`, `planPage.tsx`, with the Plan tab's parts in `plan/`). `index.ts` lists their pages for the sidebar; which of them are optional modules, and what each stops when it is off, is `src/shared/modules.ts` |
+| `src/features` | Feature modules, one folder each (factions, slayer, hunter, sky, epics, reincarnation, collections, crawl, worldmap): the feature's logic (`core.ts`; for worldmap also `board.ts`, where each zone's block sits and how the lines are led round them; for factions also `attribution.ts`, what caused each change, `questPages.ts`, eqlwiki's quest pages, and the achievement plan: `catalog.ts`, what can raise each faction, `names.ts`, `ways.ts`, one faction's ways to 2000, and `planner.ts` with its `model.ts`, `search.ts` and `steps.ts`; `cities.ts`, the Cities plan's guards), its main-process side (`main.ts`: the log-history consumers and what the page asks for; for slayer also `liveSource.ts`, the kills counted since the achievements export as the game is played, and for factions `followSource.ts`, the plan followed on the achievements overlay) and its pages (`page.tsx`, `planPage.tsx`, with the Plan tab's parts in `plan/`). `index.ts` lists their pages for the sidebar; which of them are optional modules, and what each stops when it is off, is `src/shared/modules.ts` |
 | `src/shared` | What both processes use: the IPC contract (`ipc.ts`), the optional modules (`modules.ts`: the one list the sidebar, Settings › Modules and the main process's gates all read), settings and view types, the game's tables and what is known of the game beyond them (`game/`: classes, spell effect numbers, guide bonuses; `factions.ts`, the faction planner's lore from play and Allakhazam; `hunt.ts`, where to hunt each Slayer race; `skyQuests.json`, the Plane of Sky Tests, built by `scripts/sky-quests.mjs`; `epicItems.json`, the epic checklist, built by `scripts/epic-items.mjs`), the default overlays and hotkeys |
 | `src/main` | Electron main process: windows, tray, overlays, speech, icons, persistence, the engine that joins it all (`engine/`, with the contract its parts keep in `feature.ts`), the data sources and long jobs (`sources/`), IPC handlers by family (`ipc/`) |
 | `src/preload` | The IPC bridge, which lets a page use only the channels in the contract |

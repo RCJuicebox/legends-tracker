@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Play › World Map: every zone, and what leads where.** A new optional module (off until you switch it on under Settings › Modules) draws every zone in play as a block, with a line for each zone line and a dotted line for each translocator's hop, in the manner of the old zone connection maps. The zones and the ways between them are read from the game's own zone list and map files each time, so they are Legends' and follow its patches. Every druid and wizard port is on the zone it lands in, with its level and landing `/loc`, and the ones your log shows you casting are marked; the Potion of Frost and Potion of the Swamp are there too. Each translocator has the `/loc` it stands at; the ones on Kunark's side have not been checked in play yet. Click a zone for its card and to light its lines, drag and wheel to move about, **You** goes to the zone you are in, and **Lists** opens every port and translocator beside the map.
+
 ## 2.35.0 (2026-12-08)
 
 - **What's new shows in the app after an update.** The first time a new version starts, a window lists what changed in it, and in every version you skipped since the last one you saw, so you don't have to look for the notes on Discord. Got it (or Esc) closes it until the next version. Settings › General has a Changelog link to every version's notes.

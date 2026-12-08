@@ -21,6 +21,8 @@ export interface FeaturePage {
 export const FEATURE_PAGES = [
   // Run beside the game, as Respawns is: the route, spoken stops and overlay during a run, and the XP after it.
   { id: 'crawl', group: 'Play', label: 'Crawls', icon: 'route', after: 'respawns' },
+  // A reference beside the game: where a zone line, a translocator or a port takes you.
+  { id: 'worldmap', group: 'Play', label: 'World Map', icon: 'map', after: 'crawl' },
   { id: 'factions', group: 'Goals', label: 'Factions', icon: 'flag', after: 'achievements' },
   { id: 'slayer', group: 'Goals', label: 'Slayer', icon: 'sword', after: 'factions' },
   { id: 'hunter', group: 'Goals', label: 'Hunter', icon: 'crosshair', after: 'slayer' },

@@ -21,6 +21,7 @@ import type { HunterPlanData } from '../features/hunter/core'
 import type { SkyState } from '../features/sky/core'
 import type { EpicState } from '../features/epics/core'
 import type { CollectionState } from '../features/collections/core'
+import type { WorldMapData } from '../features/worldmap/core'
 import type { CrawlData } from '../features/crawl/core'
 import type { CrawlXpData } from '../features/crawl/xp'
 import type { PriorityEntry, ReincState } from '../features/reincarnation/core'
@@ -564,6 +565,8 @@ export interface Invokes {
   /** Whether the epic pieces wanted in a zone are said on zoning in; turns it on or off when given. */
   'epics:zoneAlert': (on?: boolean) => boolean
   /** What Goals › Collections shows for a character: the books, the Collections lines its logs hold, what is in hand from its inventory export and loot since, the chapters' achievements done, and the slots ticked by hand. */
+  /** Play › World Map: every zone in play as a block, the zone lines, translocator routes and ports, read from the game folder; with a character, the ports their logs show them casting are marked. */
+  'worldmap:map': (character?: string) => WorldMapData
   'collections:state': (character: string) => CollectionState
   /** Ticks a slot ("page:slot") collected or not by hand, or null to go back to what the log and the exports say; the state after. */
   'collections:mark': (character: string, key: string, on: boolean | null) => CollectionState
@@ -865,6 +868,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'epics:tick': true,
   'epics:have': true,
   'epics:zoneAlert': true,
+  'worldmap:map': true,
   'collections:state': true,
   'collections:mark': true,
   'community:status': true,

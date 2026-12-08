@@ -5458,3 +5458,585 @@ button.rc-part:hover {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+
+/* ---------- Play › World Map: zones as blocks, zone lines and translocator routes as lines ---------- */
+:root {
+  --wm-blk: #202831;
+  --wm-blk-dim: #12171c;
+  --wm-sea: #16262f;
+  --wm-sea-line: #2f5566;
+  --wm-wire: #77838f;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.overlay-html) {
+    --wm-blk: #fbfcfd;
+    --wm-blk-dim: #eceff2;
+    --wm-sea: #d3e4ec;
+    --wm-sea-line: #8fb6c8;
+    --wm-wire: #6f7b86;
+  }
+}
+.toggle-chip.wm-c-druid {
+  color: var(--green-text);
+}
+.toggle-chip.wm-c-wizard {
+  color: var(--violet-text);
+}
+.toggle-chip.wm-c-potion {
+  color: var(--sky-text);
+}
+.toggle-chip.wm-c-tl {
+  color: var(--blue-text);
+}
+.wm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 12px;
+  /* The map fills what the window has left under the page's head and the filters. */
+  height: calc(100vh - 202px);
+  min-height: 420px;
+}
+.wm.no-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wm-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--well);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.wm-stage.drag {
+  cursor: grabbing;
+}
+.wm-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  --wm-lw: 1;
+}
+.wm-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.wm-lines path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wm-walk {
+  stroke: var(--wm-wire);
+  stroke-width: calc(1.5px * var(--wm-lw));
+}
+.wm-walk.on {
+  stroke: var(--accent);
+  stroke-width: calc(2.2px * var(--wm-lw));
+}
+.wm-tl {
+  stroke: var(--blue);
+  stroke-width: calc(2px * var(--wm-lw));
+  stroke-dasharray: calc(6px * var(--wm-lw)) calc(5px * var(--wm-lw));
+}
+.wm-tl.unsure {
+  opacity: 0.5;
+}
+.wm-tl.on,
+.wm-tl.hot {
+  stroke-width: calc(3px * var(--wm-lw));
+  opacity: 1;
+}
+.wm-hit {
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.wm-world.no-tl .wm-tl,
+.wm-world.no-tl .wm-hit,
+.wm-world.no-tl .wm-tag {
+  display: none;
+}
+.wm-blk {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  margin: 0;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--wm-blk);
+  border: 1px solid var(--line-3);
+  font: 600 11.5px/1.08 var(--font-display);
+  font-stretch: 84%;
+  color: var(--text);
+  cursor: pointer;
+}
+.wm-blk:hover {
+  border-color: var(--text);
+}
+.wm-blk.dungeon,
+.wm-blk.city,
+.wm-blk.plane {
+  background: var(--wm-blk-dim);
+  border-color: var(--line-2);
+  color: var(--text-2);
+  font-weight: 500;
+}
+.wm-blk.dungeon:hover,
+.wm-blk.city:hover,
+.wm-blk.plane:hover {
+  border-color: var(--text);
+}
+.wm-blk.sea {
+  background: var(--wm-sea);
+  border-color: var(--wm-sea-line);
+  color: var(--sky-text);
+  letter-spacing: 0.08em;
+}
+.wm-blk.here {
+  border-color: var(--accent);
+}
+.wm-blk.here::after {
+  content: 'You';
+  position: absolute;
+  left: 5px;
+  top: -8px;
+  font: 700 8.5px/1 var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--on-accent);
+  background: var(--accent);
+  padding: 2px 4px 1px;
+  border-radius: 2px;
+}
+.wm-blk.sel {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--text);
+}
+.wm-blk.target {
+  box-shadow: 0 0 0 1.5px var(--blue);
+}
+.wm-world.no-pins .wm-blk.dungeon,
+.wm-world.no-pins .wm-blk.city,
+.wm-world.no-pins .wm-blk.plane,
+.wm-world.no-pins .wm-walk.pin {
+  display: none;
+}
+/* A port that lands in the zone: a badge on the block's corner, in its class's colour. */
+.wm-bd {
+  position: absolute;
+  right: -5px;
+  top: -10px;
+  display: flex;
+  gap: 2px;
+}
+.wm-bg,
+.wm-row .ic {
+  border-radius: 50%;
+  border: 1.5px solid var(--c);
+  display: grid;
+  place-items: center;
+}
+.wm-bg {
+  width: 15px;
+  height: 15px;
+  background: var(--panel);
+}
+.wm-bg svg,
+.wm-row .ic svg {
+  stroke: var(--c);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wm-bg svg {
+  width: 9px;
+  height: 9px;
+}
+.wm-bg:hover {
+  background: var(--c);
+}
+.wm-bg:hover svg {
+  stroke: var(--well);
+}
+.wm-bg.druid,
+.wm-row.druid,
+.wm-key .dot.druid {
+  --c: var(--green);
+}
+.wm-bg.wizard,
+.wm-row.wizard,
+.wm-key .dot.wizard {
+  --c: var(--violet);
+}
+.wm-bg.potion,
+.wm-row.potion,
+.wm-key .dot.potion {
+  --c: var(--sky);
+}
+.wm-world.no-druid .wm-bg.druid,
+.wm-world.no-wizard .wm-bg.wizard,
+.wm-world.no-potion .wm-bg.potion {
+  display: none;
+}
+/* The end of a way too far to draw as a line. */
+.wm-tag {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 0 8px;
+  border: 1.5px dashed var(--blue);
+  border-radius: 18px;
+  background: var(--well);
+  color: var(--blue-text);
+  font: 600 10.5px/1.1 var(--font-display);
+  font-stretch: 86%;
+  cursor: pointer;
+}
+.wm-tag:hover {
+  background: var(--panel);
+}
+.wm-cn {
+  position: absolute;
+  font: 600 30px/1 var(--font-display);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgb(var(--ink) / 0.13);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-float {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 290px;
+  max-height: calc(100% - 64px);
+  overflow: auto;
+  padding: 10px 12px;
+  cursor: default;
+  user-select: text;
+}
+.wm-float h3,
+.wm-side h3 {
+  margin: 0 0 2px;
+  font: 600 14px var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wm-x {
+  position: absolute;
+  right: 6px;
+  top: 5px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+}
+.wm-x:hover {
+  color: var(--text);
+}
+.wm-meta {
+  color: var(--text-3);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.wm-lbl,
+.wm-cont {
+  font: 600 10.5px var(--font-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-top: 7px;
+}
+.wm-cont {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 2px 2px;
+  margin-top: 0;
+}
+.wm-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  margin: 3px 0 2px;
+}
+.wm-npc .wm-links {
+  display: inline-flex;
+  margin: 0;
+  vertical-align: middle;
+}
+.wm-link {
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+.wm-link:hover {
+  border-color: var(--accent);
+}
+.wm-npc {
+  font-size: 12.5px;
+  padding: 2px 3px;
+}
+.wm-at {
+  display: block;
+  margin-top: 1px;
+  font: 11.5px var(--font-mono);
+  color: var(--text-3);
+}
+.wm-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 7px;
+  align-items: start;
+  width: 100%;
+  margin-top: 5px;
+  padding: 1px 2px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.wm-row {
+  cursor: pointer;
+}
+button.wm-row:hover,
+.wm-trow:hover {
+  background: rgb(var(--ink) / 0.05);
+}
+.wm-row .ic {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.wm-row .ic svg {
+  width: 10px;
+  height: 10px;
+}
+.wm-sp {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-2);
+  margin-right: 9px;
+}
+.wm-sp .lv {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.wm-sp.cast {
+  color: var(--text);
+}
+/* Cast by the character being played. */
+.wm-sp.cast::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c);
+  margin-right: 4px;
+  vertical-align: 2px;
+}
+.wm-zoom {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wm-zoom .btn {
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--panel);
+}
+.wm-zoom .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.wm-key {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: calc(100% - 20px);
+  font-size: 11.5px;
+  color: var(--text-3);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  padding: 5px 9px;
+  border-radius: 3px;
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+.wm-key i {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 5px;
+}
+.wm-key .ln {
+  width: 18px;
+  height: 0;
+  border-top: 1.5px solid var(--wm-wire);
+  vertical-align: 3px;
+}
+.wm-key .ln.d {
+  border-top: 2px dashed var(--blue);
+}
+.wm-key .bx {
+  width: 14px;
+  height: 9px;
+  border: 1px solid var(--line-3);
+  background: var(--wm-blk);
+  border-radius: 2px;
+}
+.wm-key .bx.dim {
+  background: var(--wm-blk-dim);
+  border-color: var(--line-2);
+}
+.wm-key .bx.sea {
+  background: var(--wm-sea);
+  border-color: var(--wm-sea-line);
+}
+.wm-key .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--c);
+}
+.wm-tip {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  background: var(--panel);
+  box-shadow:
+    var(--shadow),
+    0 6px 18px rgb(0 0 0 / 0.35);
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  max-width: 350px;
+}
+.wm-tip h4 {
+  margin: 0 0 3px;
+  font: 600 12px var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wm-tip h4.wm-hop {
+  color: var(--blue-text);
+}
+.wm-tip h5 {
+  margin: 7px 0 1px;
+  font: 600 10.5px var(--font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.wm-tip h5.druid {
+  color: var(--green-text);
+}
+.wm-tip h5.wizard {
+  color: var(--violet-text);
+}
+.wm-tip h5.potion {
+  color: var(--sky-text);
+}
+.wm-tip h5.tl {
+  color: var(--blue-text);
+}
+.wm-tip table {
+  border-collapse: collapse;
+}
+.wm-tip td {
+  padding: 1px 10px 1px 0;
+  white-space: nowrap;
+}
+.wm-tip td.n {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.wm-side {
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 1px 1px 12px;
+}
+.wm-side .card {
+  padding: 10px 12px;
+}
+.wm-dest {
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border-radius: 4px;
+  padding: 7px 10px 8px;
+  margin-top: 5px;
+}
+.wm-zn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text);
+  font: 600 12.5px var(--font-display);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.wm-zn:hover {
+  color: var(--accent);
+}
+.wm-trow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 2px 3px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.wm-trow i {
+  font-style: normal;
+  color: var(--blue-text);
+  text-align: center;
+}
+.wm-trow span:first-child {
+  text-align: right;
+}
+.wm-trow.unseen span:first-child {
+  color: var(--text-3);
+}

@@ -43,6 +43,7 @@ import type { SkyTracker } from '../features/sky/main'
 import type { ReincarnationTracker } from '../features/reincarnation/main'
 import type { EpicTracker } from '../features/epics/main'
 import type { CollectionsTracker } from '../features/collections/main'
+import type { WorldMap } from '../features/worldmap/main'
 import type { CrawlGuide } from '../features/crawl/main'
 import { BestDpsStore } from './bestDps'
 import { MemorizedSpells, memorizedConsumer } from './memorizedSpells'
@@ -130,6 +131,7 @@ export interface AppContext {
   epics: EpicTracker
   /** Goals › Collections' side (an optional module): the Collections lines counted over the logs, and each character's slots ticked by hand. */
   collections: CollectionsTracker
+  worldmap: WorldMap
   /** The Crawls page's side: the Dungeon Crawl routes, and the run in hand. */
   crawl: CrawlGuide
   /** Goals › Reincarnation's side (an optional module): each character's ranks set by hand and plan of trios. */
@@ -434,6 +436,7 @@ export function createContext(): AppContext {
   ctx.reincarnation = features.reincarnation
   ctx.crawl = features.crawl
   ctx.collections = features.collections
+  ctx.worldmap = features.worldmap
   ctx.features = [
     ctx.factions,
     ctx.slayer,
@@ -443,6 +446,7 @@ export function createContext(): AppContext {
     ctx.reincarnation,
     ctx.crawl,
     ctx.collections,
+    ctx.worldmap,
     ctx.liveAchievements,
     new GroupHealth(),
     new LootAlerts()
