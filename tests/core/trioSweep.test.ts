@@ -14,6 +14,7 @@ import {
   epicKeeps,
   CHOSEN_WHY,
   withChosen,
+  withCollections,
   atSweepMerge,
   bestFocusCarriers,
   onPetKeeps,
@@ -267,6 +268,23 @@ describe('withChosen', () => {
     const s = { version: 1 as const, at: 1, fingerprint: '', searches: 2, judged: ['A', 'B', 'C'], keep: { A: 'a trio wears it' } }
     expect(withChosen(s, ['A', 'B']).keep).toEqual({ A: 'a trio wears it', B: CHOSEN_WHY })
     expect(withChosen(s, [])).toBe(s)
+  })
+})
+
+describe('withCollections', () => {
+  it('keeps what a Collections page takes, naming the place, and leaves the check its own reasons', () => {
+    const s = { version: 1 as const, at: 1, fingerprint: '', searches: 2, judged: ['A', 'Claw', 'Crown', 'Rusty Axe'], keep: { A: 'a trio wears it' } }
+    const places: Record<string, string[]> = {
+      A: ['EverQuest › Sky › Druid'],
+      Claw: ['X › Y › Bst', 'X › Z › Bst'],
+      Crown: ['EverQuest › The Planes of Hate and Fear › Apothic Armor']
+    }
+    expect(withCollections(s, (n) => places[n] ?? []).keep).toEqual({
+      A: 'a trio wears it',
+      Claw: 'the Collections take it (X › Y › Bst and 1 more)',
+      Crown: 'the Collections take it (EverQuest › The Planes of Hate and Fear › Apothic Armor)'
+    })
+    expect(withCollections(s, () => [])).toBe(s)
   })
 })
 

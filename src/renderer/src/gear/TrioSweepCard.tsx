@@ -29,6 +29,7 @@ import {
   swingCapsOf,
   trioHands,
   withChosen,
+  withCollections,
   type FocusCarrier,
   type SwingCaps,
   type PetSweepPet,
@@ -51,12 +52,23 @@ export const SWEEP_KEY = 'gear.trioSweep'
 /** What the player chose to keep off the can-go list, by item name: remembered under `${CHOSEN_KEY}.${character}`. */
 export const CHOSEN_KEY = 'gear.trioSweep.chosen'
 
+/** Where the game's Collections take an item, by name: none when no page does (or before the game folder is read). */
+export function useCollections(): (name: string) => readonly string[] {
+  const q = useInvoke('gear:collections')
+  return useMemo(() => {
+    const places = q.data ?? {}
+    return (name: string) => places[itemKey(name)] ?? []
+  }, [q.data])
+}
+
 export function TrioSweepCard({ m }: { m: GearModel }) {
   const character = m.view.character
   const [saved] = useRemembered<unknown>(`${SWEEP_KEY}.${character}`, null)
   const [chosen, setChosen] = useRemembered<string[]>(`${CHOSEN_KEY}.${character}`, [])
   const checked = useMemo(() => readSweep(saved), [saved])
-  const sweep = useMemo(() => (checked ? withChosen(checked, chosen) : null), [checked, chosen])
+  const collections = useCollections()
+  // Kept for the Collections as the list is shown, so a check run before the patch needs no rerun.
+  const sweep = useMemo(() => (checked ? withCollections(withChosen(checked, chosen), collections) : null), [checked, chosen, collections])
   const [chosenOpen, setChosenOpen] = useState(false)
   const builds = useInvoke('skins:builds')
   const skins = (builds.data ?? []).filter((b) => b.storageMarks)

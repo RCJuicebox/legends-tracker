@@ -202,6 +202,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'gear:catalogRefresh': none,
   'gear:foci': args(strs, strs, num, str, num),
   'gear:effects': args(strs, str, num),
+  'gear:collections': none,
   'stats:caps': args(strs, num),
   'stats:fromLog': args(str, num),
   'stats:readAAs': args(str),

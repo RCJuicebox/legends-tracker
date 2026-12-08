@@ -479,6 +479,23 @@ export function withChosen(sweep: SweepResult, chosen: readonly string[]): Sweep
   return { ...sweep, keep }
 }
 
+/**
+ * The sweep with what the game's Collections take kept too (Dan, 2026-12-07: "exclude things that are part
+ * of the new Collections feature"). Applied as the list is shown, so a check run before needs no rerun;
+ * `placesOf` gives an item's places ("Book › Chapter › Page"), none when no page takes it.
+ */
+export function withCollections(sweep: SweepResult, placesOf: (name: string) => readonly string[]): SweepResult {
+  let keep: Record<string, string> | null = null
+  for (const name of sweep.judged) {
+    if (sweep.keep[name]) continue
+    const places = placesOf(name)
+    if (!places.length) continue
+    keep ??= { ...sweep.keep }
+    keep[name] = `the Collections take it (${places[0]}${places.length > 1 ? ` and ${places.length - 1} more` : ''})`
+  }
+  return keep ? { ...sweep, keep } : sweep
+}
+
 /** A remembered sweep, if it is one. */
 export function readSweep(v: unknown): SweepResult | null {
   if (!v || typeof v !== 'object') return null

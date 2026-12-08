@@ -6,8 +6,8 @@ import { useInvoke } from '../hooks'
 import { useCatalog } from '../gear/useCatalog'
 import { OPTIMIZED_KEY, type OptimizedPick } from '../gear/optimized'
 import { judgeOwned, type TrioVerdicts } from '../../../core/gearJudge'
-import { readSweep, withChosen } from '../../../core/trioSweep'
-import { CHOSEN_KEY, SWEEP_KEY } from '../gear/TrioSweepCard'
+import { readSweep, withChosen, withCollections } from '../../../core/trioSweep'
+import { CHOSEN_KEY, SWEEP_KEY, useCollections } from '../gear/TrioSweepCard'
 import type { Wearer } from '../../../core/gearFinder'
 import { showError } from '../toast'
 import { Ago, FilterBox, GameCommand, Pending, Segmented, Tabs } from '../components/ui'
@@ -415,11 +415,12 @@ function Carried({ view, classes }: { view: InventoryView; classes: string[] }) 
   // Gear › What can go's every-trio check, once run for this character.
   const [sweepSaved] = useRemembered<unknown>(`${SWEEP_KEY}.${view.character}`, null)
   const [chosen] = useRemembered<string[]>(`${CHOSEN_KEY}.${view.character}`, [])
+  const collections = useCollections()
   const trios = useMemo<TrioVerdicts | null>(() => {
     const read = readSweep(sweepSaved)
-    const s = read && withChosen(read, chosen)
+    const s = read && withCollections(withChosen(read, chosen), collections)
     return s ? { judged: new Set(s.judged), keep: s.keep, searches: s.searches } : null
-  }, [sweepSaved, chosen])
+  }, [sweepSaved, chosen, collections])
   const wearer = useMemo<Wearer | null>(() => (classes.length ? { classes, race: '', level: 100 } : null), [classes])
   const judge = (name: string, kind: Filter) =>
     kind === 'all' ? null : judgeOwned({ name, kind, worn: wornNames, picks: pickNames, catalog: byKey, wearer, wanted, value: view.items[itemKey(name)]?.use?.value, trios })

@@ -576,6 +576,8 @@ export interface Invokes {
   'gear:catalogRefresh': () => CatalogState
   'gear:foci': (names: string[], classes: string[], level: number, character: string, days: number) => FocusData | null
   'gear:effects': (names: string[], character: string, days: number) => GearEffects
+  /** What the game's Collections take: item name key → "Book › Chapter › Page", every place (Resources/Collection*.txt). */
+  'gear:collections': () => Record<string, string[]>
 
   'stats:caps': (classes: string[], level: number) => Caps
   /** Crit and hit rates, skills, weapon skill and item ATK from the log and worn gear (LT-739). */
@@ -845,6 +847,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'gear:catalogRefresh': true,
   'gear:foci': true,
   'gear:effects': true,
+  'gear:collections': true,
   'stats:caps': true,
   'stats:fromLog': true,
   'stats:readAAs': true,

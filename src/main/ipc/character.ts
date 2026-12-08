@@ -9,6 +9,7 @@ import { meleeProfile } from '../../core/meleeTally'
 import { statsFromLog } from '../../core/statsFromLog'
 import { craftEras, starredIngredients } from '../../core/tradeskills'
 import { itemKey } from '../../core/inventory'
+import { COLLECTION_ITEMS } from '../../core/collections'
 import { petSpells, petSummonName } from '../../core/pets'
 import type { EffectSpell } from '../../core/itemEffects'
 import { assertCharacterKey, intArg, isCharacterKey, sanitizeSheet, stringsArg } from '../../core/validate'
@@ -98,6 +99,9 @@ export function registerCharacterIpc(ctx: AppContext): void {
     const report = focusReport(specs, castableSpells(book.all(), classes, level), classes, level, casts)
     return { ...report, window: recent ? { total: recent.total, from: recent.from, to: recent.to } : null }
   })
+
+  // What the game's Collections take, read from its Resources folder (Gear › What can go keeps them).
+  handle('gear:collections', async () => Object.fromEntries(await ctx.gameTables.get(COLLECTION_ITEMS)))
 
   // Worn effects and procs: what their spells do, and the character's melee over the last `days` days
   // of play (0 for all of it) to weigh them against.
