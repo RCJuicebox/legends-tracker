@@ -95,8 +95,8 @@ describe('whether a module is at work', () => {
       expect(moduleOn(m.id, {}), m.id).toBe(m.defaultOn && (m.requires ?? []).every((r) => moduleOn(r, {})))
       expect(switchedOn(m.id, undefined)).toBe(m.defaultOn)
     }
-    // What the app did before modules could be switched stays on; the planners added as optional stay off.
-    expect(ids.filter((id) => moduleOn(id, {}))).toEqual(['lootalerts', 'tradeskills', 'crawl', 'factions', 'slayer', 'hunter', 'screencues'])
+    // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07); the other planners added as optional stay off.
+    expect(ids.filter((id) => moduleOn(id, {}))).toEqual(['lootalerts', 'tradeskills', 'crawl', 'factions', 'slayer', 'hunter', 'collections', 'screencues'])
     expect(moduleOn('sky', { sky: true })).toBe(true)
     expect(moduleOn('slayer', { slayer: false })).toBe(false)
   })
@@ -140,8 +140,8 @@ describe('what goes with a module', () => {
     expect(pageShown('sky', {})).toBe(false)
     expect(pageShown('sky', { sky: true })).toBe(true)
     expect(pageShown('hunter', { slayer: false })).toBe(false)
-    expect(pagesOff({}).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation', 'collections'])
-    expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['slayer', 'hunter', 'epics', 'spellquests', 'reincarnation', 'collections'])
+    expect(pagesOff({}).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation'])
+    expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['slayer', 'hunter', 'epics', 'spellquests', 'reincarnation'])
     // A module with no page of its own is never one of them.
     expect(pagesOff({ crawl: false, lootalerts: false, screencues: false }).map((m) => m.id)).not.toContain('crawl')
   })

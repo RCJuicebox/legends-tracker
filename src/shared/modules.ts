@@ -203,7 +203,7 @@ export const MODULES = [
     label: 'Collections',
     group: 'Goals',
     page: 'collections',
-    defaultOn: false,
+    defaultOn: true,
     channels: ['collections:'],
     summary:
       'The game’s Collections, book by book and page by page: which pieces are collected, which are in your bags or bank ready to add, and which are still to find. Looting a piece a page still wants is said on the Live feed and the alert overlay.',

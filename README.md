@@ -1035,8 +1035,8 @@ loadout on your record is at level 50 in all three classes.
 
 ## Collections
 
-An optional module: off until you turn it on under Settings › Modules, when **Collections** joins
-Goals in the sidebar. The game's Collections (the 2026-12-01 patch) are books of chapters of pages,
+An optional module, on until you turn it off under Settings › Modules: **Collections** in Goals in
+the sidebar. The game's Collections (the 2026-12-01 patch) are books of chapters of pages,
 each page a set of items you right-click to add; each chapter done is an achievement. The page reads
 the books from the game's own files (`Resources\CollectionBooks.txt` and the four beside it) and shows
 every piece as one of three:
@@ -1178,7 +1178,7 @@ to: **Loot phone alert** (Play); **Tradeskills** and **Dungeon crawls** (Charact
 [Reincarnation](#reincarnation) and [Collections](#collections) (Goals); **Health and mana cues** (Cues). Live, Damage Meter, Loot,
 Respawns, Stats, Gear, Motes, Achievements, Spell Timers, Buffs and Triggers are the app itself and
 are always on. Everything the app did before it had switches is on until you turn it off; Plane of
-Sky, Epics, Spell Quests, Reincarnation and Collections are off until you turn them on.
+Sky, Epics, Spell Quests and Reincarnation are off until you turn them on.
 
 A module that is off does no work, and is not merely hidden: its page leaves the sidebar (or its tab
 leaves the page it is on: Motes › Crawl route and Crawl XP, Loot › Phone alert, Triggers › Health and
