@@ -20,7 +20,7 @@
 // no other slot takes it, and the rest of the set is worn around it.
 
 import { itemKey, storedEquipment, type Inventory, type InvItem, type ItemStats } from './inventory'
-import { ANY_SLOT, canWear, isTwoHanded, score, weightsForSlot, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { ANY_SLOT, canWear, isArchery, isTwoHanded, score, weightsForSlot, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { offHandProcShare, procRateFactor } from './itemEffects'
 
 /** Every slot gear is worn in, one entry per slot: two ears, two wrists, two rings, two Any slots. */
@@ -526,9 +526,6 @@ export function optimizeGear(o: OptimizeOptions): Plan {
   }
 }
 
-/** A bow: an Archery weapon. Arrows are Archery too, in the Ammo slot. */
-const isArchery = (p: Piece) => /archery/i.test(p.r?.skill ?? '')
-
 /**
  * The bow a Ranger fights with: the best that fits Range, its ratio counted with the best arrow owned
  * that the wearer can use (as the every-trio sweep counts it), when it is at least the best melee
@@ -539,14 +536,14 @@ export function archerBow(range: Piece[], primary: Piece[], pieces: Piece[], wea
   const arrow = Math.max(
     0,
     ...pieces
-      .filter((p) => p.r && p.stats && isArchery(p) && p.r.slots.includes('AMMO') && !p.r.slots.includes('RANGE') && canWear(p.r, wearer, 'Ammo'))
+      .filter((p) => p.r && p.stats && isArchery(p.r) && p.r.slots.includes('AMMO') && !p.r.slots.includes('RANGE') && canWear(p.r, wearer, 'Ammo'))
       .map((p) => p.stats!.damage)
   )
   const ratioOf = (p: Piece, extra = 0) => (p.stats && p.stats.damage > 0 && p.stats.delay > 0 ? (p.stats.damage + extra) / p.stats.delay : 0)
   let bow: Piece | null = null
   let ratio = 0
   for (const p of range) {
-    if (!isArchery(p)) continue
+    if (!isArchery(p.r)) continue
     const r = ratioOf(p, arrow)
     if (r > ratio) [bow, ratio] = [p, r]
   }

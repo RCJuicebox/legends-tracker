@@ -202,6 +202,9 @@ export function canWear(r: Restrictions, who: Wearer, slot: string): boolean {
 /** Two-handed: it takes the secondary hand too. */
 export const isTwoHanded = (r: Restrictions) => /^2H\b/i.test(r.skill)
 
+/** A bow, or an arrow (in the Ammo slot): an Archery item. */
+export const isArchery = (r: Restrictions | null | undefined) => /archery/i.test(r?.skill ?? '')
+
 /**
  * The weights as a slot reads them. A weapon's damage and delay count in the hands (weapon ratio) and
  * in the Range slot (ranged ratio, weighed apart so a melee's range slot can go to stats); anywhere
@@ -340,6 +343,12 @@ export interface SlotResult {
   /** The worn item this would replace: the weaker one where the slot comes in pairs. */
   current: { item: InvItem; score: number; stats: ItemStats | null; focusLoss: number; effectLoss?: number } | null
   candidates: Candidate[]
+  /**
+   * In Secondary and Range for a Ranger whose bow, with the best arrow owned, beats the main hand by
+   * ratio: the bow's ratio and the main hand's. Secondary then suggests no weapons, Range only bows
+   * at least as good (Dan, 2026-12-07: bow and shield out-damage dual wielding).
+   */
+  archer?: { ratio: number; melee: number }
 }
 
 /** What an item carries: its worn effects, its procs, and its proc's rate bonus in percent. */
@@ -456,7 +465,9 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
   const HANDS = ['Primary', 'Secondary']
   // An offhand proc fires as often as measured against the main hand's, by the main hand's delay.
   const primary = o.worn.find((w) => w.location === 'Primary')
-  const offShare = offHandProcShare(primary ? o.statsOf(primary)?.delay : undefined)
+  // A Ranger fighting with the bow swings no offhand: a weapon there counts nothing as a weapon.
+  const archer = archerOf(o, parsed, primary)
+  const offShare = archer ? 0 : offHandProcShare(primary ? o.statsOf(primary)?.delay : undefined)
   const procShare = (slot: string) => (slot === 'Secondary' ? offShare : 1)
   const wornFx = o.worn.map((w) => o.effects?.of(w) ?? { worn: [], procs: [] })
   const effectsWith = (item: InvItem | undefined, add: FinderItemEffects | null, slot: string): number => {
@@ -477,7 +488,9 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
   }
   const effectsNow = effectsWith(undefined, null, '')
   return slots.map((slot) => {
-    const shown = weightsForSlot(o.weights, slot, o.hands)
+    const forSlot = weightsForSlot(o.weights, slot, archer && slot === 'Secondary' ? { main: o.hands?.main ?? 1, off: 0 } : o.hands)
+    // The bow is an archer's weapon: its ratio counts in Range as a main hand's does.
+    const shown = archer && slot === 'Range' ? { ...forSlot, rangedRatio: Math.max(forSlot.rangedRatio, weightsForSlot(o.weights, 'Primary', o.hands).ratio) } : forSlot
     const weights: Weights = { ...shown, haste: 0 }
     const worn = o.worn.filter((w) => w.location === slot)
     const scored = worn.map((item) => {
@@ -504,6 +517,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       if (wornKeys.has(key) || (wornAnywhere.has(key) && isLore(p.item.statsblock))) continue
       const mine = o.owned.has(key) ? o.ownedStats?.(key) : null
       const stats = mine ?? (o.compare === 'level' && level ? scaledStats(p.base, level) : p.base)
+      if (archer && slot === 'Secondary' && stats.damage > 0) continue
+      if (archer && slot === 'Range' && !(isArchery(p.r) && archer.ratioOf(stats) >= archer.ratio - 1e-9)) continue
       const hasteChange = Math.max(hasteLeft, stats.haste) - hasteNow
       const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste
       const focusGain = !o.focus ? 0 : (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow
@@ -536,7 +551,35 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     return {
       slot,
       current: current ? { item: current.item, score: current.score, stats: current.stats, focusLoss: current.focusLoss, effectLoss: current.effectLoss } : null,
-      candidates: candidates.slice(0, perSlot)
+      candidates: candidates.slice(0, perSlot),
+      ...(archer && (slot === 'Secondary' || slot === 'Range') ? { archer: { ratio: round2(archer.ratio), melee: round2(archer.melee) } } : {})
     }
   })
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * A Ranger who fights with the bow: the bow worn in Range, its ratio counted with the best arrow owned
+ * that the wearer can use, at least the main hand's. Null for a wearer with no Ranger or no bow worn,
+ * or when the main hand is better. `ratioOf` gives a bow's ratio with that arrow.
+ */
+function archerOf(o: FinderOptions, parsed: ParsedItem[], primary: InvItem | undefined): { ratio: number; melee: number; ratioOf: (s: ItemStats) => number } | null {
+  if (!o.wearer.classes.includes('rng')) return null
+  const bow = o.worn.find((w) => w.location === 'Range')
+  const bowStats = bow ? o.statsOf(bow) : null
+  const bowKey = bow ? itemKey(bow.name) : ''
+  if (!bowStats || !parsed.some((p) => isArchery(p.r) && itemKey(p.item.title) === bowKey)) return null
+  let arrow = 0
+  for (const p of parsed) {
+    if (!isArchery(p.r) || !p.r.slots.includes('AMMO') || p.r.slots.includes('RANGE') || !canWear(p.r, o.wearer, 'Ammo')) continue
+    const key = itemKey(p.item.title)
+    if (!o.owned.has(key)) continue
+    arrow = Math.max(arrow, (o.ownedStats?.(key) ?? p.base).damage)
+  }
+  const ratioOf = (s: ItemStats) => (s.damage > 0 && s.delay > 0 ? (s.damage + arrow) / s.delay : 0)
+  const mainStats = primary ? o.statsOf(primary) : null
+  const melee = mainStats && mainStats.damage > 0 && mainStats.delay > 0 ? mainStats.damage / mainStats.delay : 0
+  const ratio = ratioOf(bowStats)
+  return ratio > 0 && ratio >= melee ? { ratio, melee, ratioOf } : null
 }

@@ -138,3 +138,54 @@ describe('race lines the wiki has wrong', () => {
       expect(restrictions(withRaceFix({ ...greaves, title: t }).statsblock).races).toEqual(['DWF', 'HFL', 'GNM', 'FRG'])
   })
 })
+
+describe('a Ranger who fights with the bow, in the finder', () => {
+  // Dan, 2026-12-07: when the bow is a Ranger's best ratio weapon, bow and shield out-damage dual
+  // wielding. Worn: Fine Blade (16 / 20, 0.8), Keen Blade in the offhand, Long Bow (20 / 30, 0.67);
+  // with the Sharp Arrow owned the bow is (20 + 10) / 30, 1.0, and beats the main hand.
+  const item = (title: string, block: string) => parseItemPage(title, page(title, 'Classic', block))!
+  const blocks: Record<string, string> = {
+    'Fine Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 16<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Keen Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 14<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Long Bow': 'Slot: RANGE<br>\nSkill: Archery Atk Delay: 30<br>\nDMG: 20<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Sharp Arrow': 'Slot: AMMO<br>\nSkill: Archery Atk Delay: 0<br>\nDMG: 10<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Swift Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 18<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Round Shield': 'Slot: SECONDARY<br>\nAC: 12<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Stout Idol': 'Slot: RANGE<br>\nAC: 10<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Slow Bow': 'Slot: RANGE<br>\nSkill: Archery Atk Delay: 40<br>\nDMG: 20<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Great Bow': 'Slot: RANGE<br>\nSkill: Archery Atk Delay: 30<br>\nDMG: 24<br>\nClass: ALL<br>\nRace: ALL<br>'
+  }
+  const catalog: CatalogItem[] = Object.entries(blocks).map(([t, b]) => item(t, b))
+  const inv = parseInventory(['Location\tName\tID\tCount\tSlots', 'Primary\tFine Blade\t1\t1\t10', 'Secondary\tKeen Blade\t2\t1\t10', 'Range\tLong Bow\t3\t1\t10'].join('\n'))
+  const weights = { ...PRESETS.Melee, ac: 1, hp: 0, str: 0, sta: 0, agi: 0, dex: 0, haste: 0, attack: 0, ratio: 40, rangedRatio: 0 }
+  const run = (classes: string[], owned: string[]) =>
+    findUpgrades({
+      worn: inv.worn,
+      statsOf: (it) => parseStatsBlock(blocks[it.name]),
+      catalog,
+      wearer: { classes, race: '', level: 50 },
+      weights,
+      compare: 'drop',
+      hiddenEras: [],
+      owned: new Set(owned)
+    })
+  const titles = (slots: ReturnType<typeof run>, slot: string) => slots.find((s) => s.slot === slot)!.candidates.map((c) => c.item.title)
+  const ranger = ['rng', 'war', 'mnk']
+
+  it('suggests a shield, not a weapon, for the offhand, and only better bows for Range', () => {
+    const slots = run(ranger, ['sharp arrow'])
+    expect(titles(slots, 'Secondary')).toEqual(['Round Shield'])
+    expect(titles(slots, 'Range')).toEqual(['Great Bow'])
+    expect(slots.find((s) => s.slot === 'Secondary')!.archer).toEqual({ ratio: 1, melee: 0.8 })
+    // The main hand is still a weapon's.
+    expect(titles(slots, 'Primary')).toEqual(['Swift Blade'])
+  })
+
+  it('suggests offhand weapons when the main hand beats the bow, or for no Ranger', () => {
+    for (const slots of [run(ranger, []), run(['war', 'mnk', 'ber'], ['sharp arrow'])]) {
+      expect(titles(slots, 'Secondary')[0]).toBe('Swift Blade')
+      expect(titles(slots, 'Secondary')).not.toContain('Round Shield')
+      expect(slots.find((s) => s.slot === 'Secondary')!.archer).toBeUndefined()
+    }
+  })
+})

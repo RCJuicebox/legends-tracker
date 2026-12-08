@@ -414,7 +414,15 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
               <div key={r.slot} className="card lt-finder-slot">
                 <div className="lt-finder-head">
                   <span className="lt-slot">{slotLabel(r.slot)}</span>
-                  {ratioFirst && (r.slot === 'Primary' || r.slot === 'Secondary') && (
+                  {r.archer && (
+                    <span
+                      className="chip pill"
+                      title={`Ranger: your bow with your best arrow (ratio ${num(r.archer.ratio)}) beats your main hand (${num(r.archer.melee)}), so you fight with the bow. Bow and shield out-damage dual wielding: the offhand gets no weapons, and Range only bows at least as good`}
+                    >
+                      bow and shield
+                    </span>
+                  )}
+                  {ratioFirst && (r.slot === 'Primary' || (r.slot === 'Secondary' && !r.archer)) && (
                     <span
                       className="chip pill"
                       title="Weapons go by ratio first: gains in the hands count weapon ratio 100 times over, so a better-ratio weapon always comes first"
