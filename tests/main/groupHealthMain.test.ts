@@ -312,7 +312,7 @@ describe('GroupHealth', () => {
 
 describe('groupHealthOffReason (LT-763)', () => {
   it('words the off line from the modules at work', () => {
-    expect(groupHealthOffReason(true, true)).toBe('Off: switch it on on Triggers › Health and mana, or the AA bar on Motes › Crawl XP.')
+    expect(groupHealthOffReason(true, true)).toBe('Off: switch it on on Triggers › Health and mana, or the AA bar on Crawls › Runs and XP.')
     expect(groupHealthOffReason(true, false)).not.toMatch(/AA bar/)
     expect(groupHealthOffReason(false, true)).toMatch(/^Off: Health and mana cues is switched off \(Settings › Modules\)/)
     expect(groupHealthOffReason(false, false)).toBe('Off: Health and mana cues and Dungeon crawls are switched off (Settings › Modules).')

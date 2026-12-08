@@ -292,6 +292,30 @@ and the character's log on your other PCs. A kill is one by you or by any killer
 name (your pet, your group, another player nearby), as the Slayer plan counts them. Filter by mob or
 zone, sort by any column, and pick another character at the right.
 
+## Crawls
+
+A page for Dungeon Crawls, with a tab for each crawl that has a route (Kedge Keep so far; more as
+they are worked out) and one for the experience every run brought. Crawls are their own module
+(Dungeon crawls, under Settings › Modules).
+
+**A crawl's tab** is the shortest way past every rare of the zone: the stops in order from the
+zone-in, each with what pops there and its `/waypoint`, along the zone's real tunnels and shafts (worked
+out from the game's own zone files, so no leg crosses a wall). The map is the game's own, cut by depth:
+every floor at once, one floor at a time, or the whole zone from the side. The rares are the game's
+Hunter list for the zone, those a /con called "a rare creature" in your log, and the zone's other
+named; named a crawl does not ask for (Kedge's seahorses, Priestess Auraia, Auraline) are left out. In
+an instance of the zone the run is followed from your log: the stops done are ticked, the next is
+marked, **Say the next stop** says it aloud ("Move to fierce impaler.") as each is done, and **On the
+overlay** puts it on the achievements overlay. **Draw it on the game's map** puts the route and its
+numbered stops on layer 2 of the LegendsTracker map set (a copy of the game's maps, so its own stay as
+they are).
+
+**Runs and XP** lists every run in an instance from the experience lines of your log: each kill's
+share of a level added up, and the crawl's completion reward worked out (a fifth of what the run's
+kills gave; the game never logs it). Difficulty adds a tenth per tier. With **Read the AA bar** on, the
+Player window's AA bar is read off the screen, and each run shows the AA it brought. **What a kill is
+worth** gives each mob level's experience at your level, from the kills you /con'd.
+
 ## Tradeskills
 
 For the consumables you keep making. **Download the recipes** reads every page in eqlwiki's Player
@@ -1181,8 +1205,8 @@ sessions under the meter, and what Spell Timers tracks and says by default on Sp
 ### Modules
 
 The parts of the app you can do without, each with a switch, listed under the sidebar group it belongs
-to: **Damage Meter**, **Loot**, **Respawns**, **Loot phone alert** and **Community data** (Play);
-**Tradeskills** and **Dungeon crawls** (Character); **Factions**, **Slayer**, **Hunter**, [Plane of
+to: **Damage Meter**, **Loot**, **Respawns**, [Dungeon crawls](#crawls), **Loot phone alert** and
+**Community data** (Play); **Tradeskills** (Character); **Factions**, **Slayer**, **Hunter**, [Plane of
 Sky](#plane-of-sky), [Epics](#epics), **Spell Quests**, [Reincarnation](#reincarnation) and
 [Collections](#collections) (Goals); **Health and mana cues** (Cues). Live, Stats, Gear, Motes,
 Achievements, Spell Timers, Buffs and Triggers are the app itself and are always on.
@@ -1199,8 +1223,7 @@ so on Settings › Overlays. Everything the app did before it had switches is on
 Sky, Epics, Spell Quests and Reincarnation are off until you turn them on.
 
 A module that is off does no work, and is not merely hidden: its page leaves the sidebar (or its tab
-leaves the page it is on: Motes › Crawl route and Crawl XP, Loot › Phone alert, Triggers › Health and
-mana), it is given no log lines and no laps of the clock, it counts nothing over your logs, it has no
+leaves the page it is on: Loot › Phone alert, Triggers › Health and mana), it is given no log lines and no laps of the clock, it counts nothing over your logs, it has no
 part of the achievements overlay, the screen is not read for it, and the app refuses calls to it.
 What it saved is kept, and is there when you switch it on again; one that counts over your logs (Plane
 of Sky, Epics, Collections, the crawl runs) reads what it missed then. Each card says where the module stands:

@@ -169,7 +169,7 @@ export interface CrawlStopRow {
   length: number
 }
 
-/** How a Dungeon Crawl run stands against the zone's route (Motes › Crawl route), in an instance of a zone that has one. */
+/** How a Dungeon Crawl run stands against the zone's route (Crawls), in an instance of a zone that has one. */
 export interface CrawlTrackView {
   /** The instance, as the log names it. */
   zone: string

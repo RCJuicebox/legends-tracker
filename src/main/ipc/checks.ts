@@ -177,7 +177,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'sky:mark': args(str, str, oneOf('favorite', 'ignored'), bool),
   'sky:turnIns': args(str, str, num),
   'crawl:route': args(opt(str)),
-  'crawl:mark': args(str, bool, opt(oneOf('route', 'camps'))),
+  'crawl:mark': args(str, bool),
   'crawl:cues': args(bool),
   'crawl:xp': args(str),
   'epics:state': args(str),

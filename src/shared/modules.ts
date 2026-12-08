@@ -132,18 +132,18 @@ export const MODULES = [
   {
     id: 'crawl',
     label: 'Dungeon crawls',
-    group: 'Character',
-    where: 'Motes › Crawl route and Crawl XP',
+    group: 'Play',
+    page: 'crawl',
     defaultOn: true,
     channels: ['crawl:'],
     summary: 'A route through each crawl dungeon with every rare on it, spoken stops, the route on the overlay and the game’s map, and the experience each run brought.',
     stops:
-      'The log is no longer followed for crawl progress or counted for run experience, the spoken stops stop, and the two tabs leave Motes. A run in hand is kept as it was, without the rares killed meanwhile.',
+      'The log is no longer followed for crawl progress or counted for run experience, the spoken stops stop, and the Crawls page leaves the sidebar. A run in hand is kept as it was, without the rares killed meanwhile.',
     parts: [
       {
         id: 'aa',
         label: 'Read the AA bar off the screen',
-        summary: 'The Player window’s AA bar, read while the game runs, for the AA each run brought (Motes › Crawl XP).',
+        summary: 'The Player window’s AA bar, read while the game runs, for the AA each run brought (Crawls › Runs and XP).',
         on: (s) => s.groupHealth.readAa,
         set: (s, on) => ({ ...s, groupHealth: { ...s.groupHealth, readAa: on } })
       }

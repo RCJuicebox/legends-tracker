@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aaGained, emptyXpTally, joinXp, readXpLine, runAaPerHour, runPerHour, runReward, runTime, tierOf, type AaReading, type XpTally } from '../../../src/features/crawl/xp'
 
-// Motes › Crawl XP read from the log: a run from entering an instance on, its kills' experience added
+// Crawls › Runs and XP read from the log: a run from entering an instance on, its kills' experience added
 // up, the completion's reward worked out, and what each level of mob is worth from a /con just before
 // its kill. The lines are a real log's (Nagafen's Lair crawls, 2026-11-23), the character renamed.
 

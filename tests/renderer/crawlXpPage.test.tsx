@@ -7,7 +7,7 @@ import { DEFAULT_CHARACTER } from '../../src/shared/types'
 import type { AppState } from '../../src/shared/ipc'
 import type { CrawlXpData, XpRun } from '../../src/features/crawl/xp'
 
-// Motes › Crawl XP drawn: the run in hand, the runs with their worked-out reward and rate (completed
+// Crawls › Runs and XP drawn: the run in hand, the runs with their worked-out reward and rate (completed
 // crawls only until switched), and what a kill of each level is worth at the player's level.
 
 const seen = (el: Element) => {

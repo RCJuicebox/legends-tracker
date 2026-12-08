@@ -13,45 +13,29 @@ import { mapSet } from '../../main/mapSet'
 import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/sources/logHistory'
 import { isCharacterKey } from '../../core/validate'
 import { aaGained, emptyXpTally, joinXp, readXpLine, type AaReading, type CrawlXpData, type XpRun, type XpTally } from './xp'
-import {
-  campMarks,
-  crawlCue,
-  crawlView,
-  createdInstance,
-  isInstance,
-  newRun,
-  parseMapLines,
-  readRunLine,
-  routeMarks,
-  routeOf,
-  type CrawlData,
-  type CrawlRoutes,
-  type CrawlRun
-} from './core'
+import { crawlCue, crawlView, createdInstance, isInstance, newRun, parseMapLines, readRunLine, routeMarks, routeOf, type CrawlData, type CrawlRoutes, type CrawlRun } from './core'
 
-// Motes › Crawl route's side of the app: the routes (crawlRoutes.json, as scripts/crawl-routes.mjs
+// Crawls' side of the app: the routes (crawlRoutes.json, as scripts/crawl-routes.mjs
 // wrote them), the game's own map of a route's zone with its heights kept, the route drawn on the game's
 // map (a layer of its own in the LegendsTracker map set, beside Hunter's marks), and the run in hand:
 // the rares the log has shown dying since the instance was entered, kept in crawl.json so a restart
 // mid-run loses nothing. The achievements overlay shows the next stops while the player is in the instance.
-// The zone's places to sit go on the game's map too, on a third layer, so neither crowds the other.
 // While a run goes on, the stop to go to next is said aloud ("Move to fierce impaler."), all of it on one
 // switch on the page, kept with the run in crawl.json.
-// Motes › Crawl XP's AA bar readings (the group health watch reads the bar off the screen and hands each
+// Crawls › Runs and XP's AA bar readings (the group health watch reads the bar off the screen and hands each
 // one here) are kept by character in crawl-aa.json.
 
 const routes = ROUTES.zones as unknown as CrawlRoutes
 
 /**
- * What goes on the game's map, each on a layer of its own: the game's maps use the first for labels (and
- * Hunter's marks go there). `mark` is the line its part of the layer starts with: what tells a layer
+ * The route goes on the game's map on a layer of its own: the game's maps use the first for labels (and
+ * Hunter's marks go there). MARK is the line its part of the layer starts with: what tells a layer
  * holding the app's lines from the game's own.
  */
-const LAYERS = {
-  route: { layer: 2, mark: 'LegendsTracker_crawl_route' },
-  camps: { layer: 3, mark: 'LegendsTracker_places_to_sit' }
-} as const
-type CrawlMarks = keyof typeof LAYERS
+const LAYER = 2
+const MARK = 'LegendsTracker_crawl_route'
+/** Layer 3 held the zone's places to sit (a view since taken out, LT-760): the app takes them off the game's map. */
+const OLD_SITS = { layer: 3, mark: 'LegendsTracker_places_to_sit' }
 /** A run this old is not the one being entered again. */
 const RUN_STALE_MS = 6 * 3600_000
 /** "Player Juicebox creating instance Kedge Keep 453.", "Juicebox has been added to Kedge Keep - Group.": the next instance entered is a new one. */
@@ -59,7 +43,7 @@ const NEW_INSTANCE = /^(?:Player .+ creating instance .+ \d+\.|.+ has been (?:ad
 
 const readText = (path: string) => readFile(path, 'latin1').catch(() => null)
 
-/** Each stretch of log's runs in instances and the experience each brought (Motes › Crawl XP), as a LogHistory consumer. */
+/** Each stretch of log's runs in instances and the experience each brought (Crawls › Runs and XP), as a LogHistory consumer. */
 const xpConsumer: HistoryConsumer<XpTally> = {
   // 2: AA points gained.
   version: 2,
@@ -266,15 +250,14 @@ export class CrawlGuide implements AppFeature {
       this.file.set({ ...this.file.get(), cues: on })
       return on
     })
-    handle('crawl:mark', async (zone, on, what) => {
+    handle('crawl:mark', async (zone, on) => {
       const found = typeof zone === 'string' ? routeOf(routes, zone) : undefined
       if (!found || typeof on !== 'boolean') throw new Error('No route for that zone.')
-      const camps = what === 'camps'
-      return markRoute(ctx.installDir(), found.short, !on ? [] : camps ? campMarks(found.route) : routeMarks(found.route), camps ? 'camps' : 'route')
+      return markRoute(ctx.installDir(), found.short, on ? routeMarks(found.route) : [])
     })
   }
 
-  /** Motes › Crawl XP: every run in an instance over the character's logs, and what each level of mob is worth. */
+  /** Crawls › Runs and XP: every run in an instance over the character's logs, and what each level of mob is worth. */
   private async xp(ctx: AppContext, character: string): Promise<CrawlXpData> {
     const readings = this.aaFile.get()[character] ?? []
     const last = readings.at(-1)
@@ -299,18 +282,18 @@ export class CrawlGuide implements AppFeature {
     const zones = Object.values(routes).map((r) => r.name)
     const found = routeOf(routes, zone) ?? routeOf(routes, ctx.engine?.status.zone ?? '') ?? routeOf(routes, zones[0] ?? '')
     const cues = this.file.get().cues
-    if (!found) return { zones, route: null, lines: [], marked: false, campsMarked: false, run: null, here: false, cues }
+    if (!found) return { zones, route: null, lines: [], marked: false, run: null, here: false, cues }
     const dir = ctx.installDir()
     const maps = dir ? join(dir, 'maps') : ''
     const files = maps ? await Promise.all([`${found.short}.txt`, `${found.short}_1.txt`].map((f) => readText(join(maps, f)))) : []
-    const marked = async (what: CrawlMarks) => !!maps && !!(await readText(join(maps, 'LegendsTracker', `${found.short}_${LAYERS[what].layer}.txt`)))?.includes(LAYERS[what].mark)
+    const holds = async (layer: number, mark: string) => !!maps && !!(await readText(join(maps, 'LegendsTracker', `${found.short}_${layer}.txt`)))?.includes(mark)
+    if (await holds(OLD_SITS.layer, OLD_SITS.mark)) await markRoute(dir, found.short, [], OLD_SITS.layer).catch(() => undefined)
     const run = this.runIn(found.route.name)
     return {
       zones,
       route: found.route,
       lines: parseMapLines(files.filter((t): t is string => t !== null).join('\n')),
-      marked: await marked('route'),
-      campsMarked: await marked('camps'),
+      marked: await holds(LAYER, MARK),
       run,
       here: !!run && this.inside && run.instance === (ctx.engine?.status.zone ?? ''),
       cues
@@ -319,13 +302,12 @@ export class CrawlGuide implements AppFeature {
 }
 
 /**
- * Draws a route (or the places to sit) on the game's map, in the app's own map set (maps\LegendsTracker):
- * its layer written as the game's own (where it has one) and then the lines; no lines takes them off
- * again. The layer can be switched off in the game's map window on its own.
+ * Draws a route on the game's map, in the app's own map set (maps\LegendsTracker): its layer written as
+ * the game's own (where it has one) and then the lines; no lines takes them off again (`layer` to take an
+ * old one off). The layer can be switched off in the game's map window on its own.
  */
-export async function markRoute(installDir: string, short: string, lines: string[], what: CrawlMarks = 'route'): Promise<{ folder: string; lines: number }> {
+export async function markRoute(installDir: string, short: string, lines: string[], layer = LAYER): Promise<{ folder: string; lines: number }> {
   const { maps, set } = await mapSet(installDir)
-  const { layer, mark: MARK } = LAYERS[what]
   const file = `${short}_${layer}.txt`
   const base = await readText(join(maps, file))
   if (!lines.length) {

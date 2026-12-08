@@ -42,7 +42,6 @@ let StateProvider: ComponentType<{ children: ReactNode }>
 let GoContext: React.Context<((p: PageId, tab?: string) => void) | null>
 let Modules: ComponentType
 let Triggers: Page
-let Motes: Page
 let Loot: Page
 
 beforeAll(async () => {
@@ -52,7 +51,6 @@ beforeAll(async () => {
   ;({ GoContext } = (await import('../../src/renderer/src/nav')) as unknown as { GoContext: typeof GoContext })
   ;({ Modules } = await import('../../src/renderer/src/pages/Modules'))
   ;({ Triggers } = (await import('../../src/renderer/src/pages/Triggers')) as unknown as { Triggers: Page })
-  ;({ Motes } = (await import('../../src/renderer/src/pages/Motes')) as unknown as { Motes: Page })
   ;({ Loot } = (await import('../../src/renderer/src/pages/Loot')) as unknown as { Loot: Page })
 })
 
@@ -170,12 +168,6 @@ describe('a module’s tabs on a page that is always there', () => {
     act(() => root?.unmount())
     // And is where it was left once the module is back.
     expect((await draw(<Triggers go={() => {}} />)).querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Health and mana')
-  })
-
-  it('Motes › Crawl route and Crawl XP, only while Dungeon crawls is on', async () => {
-    expect(tabs(await draw(<Motes go={() => {}} />))).toContain('Crawl route')
-    act(() => root?.unmount())
-    expect(tabs(await draw(<Motes go={() => {}} />, { crawl: false }))).toEqual(['Runs', 'Best merge', 'Merge planner', 'Spell upgrades', 'Best upgrade'])
   })
 
   it('Loot › Phone alert, only while the loot phone alert is on', async () => {

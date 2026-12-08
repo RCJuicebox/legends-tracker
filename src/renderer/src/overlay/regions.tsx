@@ -414,7 +414,7 @@ function AchievementsRegion({ config, track, arranging }: { config: OverlayConfi
   const hunter = config.achievements?.hunter === false ? [] : (track?.hunter?.rows ?? []).filter((r) => !trackedNames.has(r.achievement))
   // The epic pieces still wanted from this zone (Goals › Epics), at the player's choice.
   const epics = config.achievements?.epics === false ? null : (track?.epics ?? null)
-  // The Dungeon Crawl route's next stops, in an instance of a zone that has a route (Motes › Crawl route).
+  // The Dungeon Crawl route's next stops, in an instance of a zone that has a route (Crawls).
   const crawl = config.achievements?.crawl === false ? null : (track?.crawl ?? null)
   // Shown on purpose and empty would look broken; one faint line says what it waits for.
   if (!tracked.length && !plan && !slayerPlan && !slayer.length && !skills.length && !hunter.length && !epics && !crawl)

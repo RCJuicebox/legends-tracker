@@ -4,7 +4,7 @@ import { mobKey } from '../../core/respawnSeen'
 import { zoneKey } from '../../core/zones'
 import { CRAWL_DONE, createdInstance, isInstance } from './core'
 
-// Motes › Crawl XP: the experience each run in an instance brought, read from the log. Every kill that
+// Crawls › Runs and XP: the experience each run in an instance brought, read from the log. Every kill that
 // gives experience says how much of a level it was ("You gain experience! (0.553%)"); a run's kills are
 // added up from entering the instance to leaving it. What the completion pays is never said: measured
 // on 2026-11-23 (three Nagafen's Lair crawls, D0, D1 and D4, the bar read before and after), it is a
@@ -330,7 +330,7 @@ export function runAaPerHour(run: XpRun): number | null {
   return run.aa === undefined || ms < 60_000 ? null : (run.aa * 3_600_000) / ms
 }
 
-/** What Motes › Crawl XP shows. */
+/** What Crawls › Runs and XP shows. */
 export interface CrawlXpData {
   /** The runs, newest first. */
   runs: XpRun[]

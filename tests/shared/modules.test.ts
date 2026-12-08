@@ -158,7 +158,9 @@ describe('what goes with a module', () => {
     expect(pagesOff({}).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation'])
     expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['slayer', 'hunter', 'epics', 'spellquests', 'reincarnation'])
     // A module with no page of its own is never one of them.
-    expect(pagesOff({ crawl: false, lootalerts: false, screencues: false }).map((m) => m.id)).not.toContain('crawl')
+    expect(pagesOff({ lootalerts: false, screencues: false }).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation'])
+    // Dungeon crawls has its own page since LT-760.
+    expect(pagesOff({ crawl: false }).map((m) => m.id)).toContain('crawl')
   })
 
   it('its channels, refused while it is off and answered otherwise', () => {

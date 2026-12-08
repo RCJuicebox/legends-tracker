@@ -6,7 +6,7 @@ import type { EngineFeature } from '../../../src/main/engine/feature'
 import type { CrawlData } from '../../../src/features/crawl/core'
 import { tempDir } from '../../tempDir'
 
-// Motes › Crawl route's main side against a game folder on disk: the run followed line by line as the
+// The Crawls page's main side against a game folder on disk: the run followed line by line as the
 // engine hands them over, kept in crawl.json, shown on the overlay's track only in its own instance,
 // and the route drawn on (and taken off) the game's map in the app's own map set.
 
@@ -92,7 +92,7 @@ describe('a crawl run followed from the log', () => {
     expect(data.zones).toContain('Kedge Keep')
     expect(data.route?.name).toBe('Kedge Keep')
     expect(data.lines).toEqual([0, 0, 300, 10, 0, 300, 0, 0, -80, 10, 0, -80])
-    expect(data).toMatchObject({ marked: false, campsMarked: false, here: true, run: { instance: 'Kedge Keep 4 (Refined)' } })
+    expect(data).toMatchObject({ marked: false, here: true, run: { instance: 'Kedge Keep 4 (Refined)' } })
     // A zone with no route asked for: the one being played in.
     expect((await call<CrawlData>('crawl:route', 'Befallen')).route?.name).toBe('Kedge Keep')
   })
@@ -198,20 +198,17 @@ describe('the route on the game’s map', () => {
     await expect(call('crawl:mark', 'Befallen', true)).rejects.toThrow('No route')
   })
 
-  it('puts the places to sit on a layer of their own, apart from the route', async () => {
+  it('takes the places to sit, a view since taken out, off the game’s map', async () => {
     const set = join(game, 'maps', 'LegendsTracker')
-    await call('crawl:mark', 'Kedge Keep', true, 'camps')
-    const layer = readFileSync(join(set, 'kedge_3.txt'), 'latin1')
-    expect(layer).toMatch(/^P 0\.0000, 0\.0000, -9000\.0000, 0, 0, 0, 1, LegendsTracker_places_to_sit\r\nL /)
-    expect(layer).toMatch(/\r\nP [-\d.]+, [-\d.]+, [-\d.]+, \d+, \d+, \d+, 3, Sit_A_\d+_spots_levels_28-36\r\n/)
-    expect(existsSync(join(set, 'kedge_2.txt'))).toBe(false)
-    expect(await call<CrawlData>('crawl:route', 'Kedge Keep')).toMatchObject({ marked: false, campsMarked: true })
-    await call('crawl:mark', 'Kedge Keep', true)
-    expect(await call<CrawlData>('crawl:route', 'Kedge Keep')).toMatchObject({ marked: true, campsMarked: true })
-    await call('crawl:mark', 'Kedge Keep', false, 'camps')
-    expect(existsSync(join(set, 'kedge_3.txt'))).toBe(false)
-    expect(await call<CrawlData>('crawl:route', 'Kedge Keep')).toMatchObject({ marked: true, campsMarked: false })
-    await call('crawl:mark', 'Kedge Keep', false, 'route')
+    writeFileSync(join(game, 'maps', 'kedge_3.txt'), 'P 1, 2, 3, 0, 0, 0, 2, Safe_Den', 'latin1')
+    await markRoute(game, 'kedge', ['L 1, 1, 1, 2, 2, 2, 255, 0, 0'], 3)
+    writeFileSync(join(set, 'kedge_3.txt'), readFileSync(join(set, 'kedge_3.txt'), 'latin1').replace('LegendsTracker_crawl_route', 'LegendsTracker_places_to_sit'), 'latin1')
+    expect((await call<CrawlData>('crawl:route', 'Kedge Keep')).marked).toBe(false)
+    expect(readFileSync(join(set, 'kedge_3.txt'), 'latin1')).toBe('P 1, 2, 3, 0, 0, 0, 2, Safe_Den')
+    // A layer 3 of anything else is left alone.
+    writeFileSync(join(set, 'kedge_3.txt'), 'P 4, 5, 6, 0, 0, 0, 2, Mine', 'latin1')
+    await call('crawl:route', 'Kedge Keep')
+    expect(readFileSync(join(set, 'kedge_3.txt'), 'latin1')).toBe('P 4, 5, 6, 0, 0, 0, 2, Mine')
   })
 
   it('keeps a layer the game has of its own under the route, and gives it back', async () => {
@@ -227,7 +224,7 @@ describe('the route on the game’s map', () => {
   })
 })
 
-describe('the AA bar’s readings (Motes › Crawl XP)', () => {
+describe('the AA bar’s readings (Crawls › Runs and XP)', () => {
   it('keeps each change by character, an unchanged one only as the half-minute heartbeat, in crawl-aa.json', async () => {
     guide.aaRead('Kelwyn_neriak', 1000, 0.5)
     guide.aaRead('Kelwyn_neriak', 1200, 0.5)

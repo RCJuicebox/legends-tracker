@@ -8,7 +8,7 @@ import { useActions, useSettled } from '../../renderer/src/state'
 import { clock, levelPct, num1, when, who } from '../../core/format'
 import { CRAWL_REWARD_SHARE, TIER_STEP, runAaPerHour, runPerHour, runReward, runTime, type CrawlXpData, type XpRun, type XpValues } from './xp'
 
-// Motes › Crawl XP: what each run in an instance brought, from the experience lines of the log (xp.ts),
+// Crawls › Runs and XP: what each run in an instance brought, from the experience lines of the log (xp.ts),
 // with the completion's reward worked out; and what a kill of each level is worth at the player's
 // level, from the kills /con'd just before.
 

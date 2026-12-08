@@ -53,7 +53,7 @@ export interface GroupHealthProfile {
   /** The Player window's bars' inside height, and from one bar's inside top to the next's. */
   playerInner: number
   playerStep: number
-  /** The Player window's AA bar's fill (Motes › Crawl XP): under the endurance bar, its right edge the other bars'. */
+  /** The Player window's AA bar's fill (Crawls › Runs and XP): under the endurance bar, its right edge the other bars'. */
   aa: Rgb
 }
 
@@ -276,7 +276,7 @@ export interface AaBar extends GroupBar {
 const AA_BELOW = 40
 
 /**
- * Your AA experience bar (Motes › Crawl XP): the first bar under the endurance bar, filled with the AA
+ * Your AA experience bar (Crawls › Runs and XP): the first bar under the endurance bar, filled with the AA
  * colour or empty, whose right edge is the mana bar's. JBUI draws it beside the Exp bar, sharing an
  * outline with it, so it is found from its right end leftwards. Null when it is not there.
  */

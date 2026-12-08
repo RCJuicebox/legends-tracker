@@ -384,7 +384,7 @@ describe("another skin's profile (FEAT-040)", () => {
   })
 })
 
-describe('findPlayerAa (Motes › Crawl XP)', () => {
+describe('findPlayerAa (Crawls › Runs and XP)', () => {
   it('finds the AA bar beside the Exp bar under your endurance bar, and reads it past its words, shaded or flat', () => {
     const f = frame(400, 200, 2000, 100)
     playerWindow(f, 30, 40, 0.6, { shaded: true })

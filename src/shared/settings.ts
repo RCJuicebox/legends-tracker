@@ -167,7 +167,7 @@ export interface AchievementOverlayOptions {
   alsoHere?: boolean
   /** Show the epic and spell-quest pieces still wanted from the zone you are in (Goals › Epics). */
   epics?: boolean
-  /** Show the Dungeon Crawl route's next stops in an instance of a zone that has one (Motes › Crawl route). */
+  /** Show the Dungeon Crawl route's next stops in an instance of a zone that has one (Crawls). */
   crawl?: boolean
 }
 
@@ -234,7 +234,7 @@ export interface GroupHealthSettings {
   myEndPct: number
   /** What is said for your endurance: {pct}. */
   myEndSpeech: string
-  /** The Player window's AA bar read off the screen, for the AA each run brought (Motes › Crawl XP). */
+  /** The Player window's AA bar read off the screen, for the AA each run brought (Crawls › Runs and XP). */
   readAa: boolean
 }
 

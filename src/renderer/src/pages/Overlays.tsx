@@ -269,7 +269,7 @@ export function Overlays() {
                       />
                       Show the Dungeon Crawl route
                       <span className="faint small">
-                        in an instance of a zone that has a route (Motes › Crawl route): the stop to go to next, by its number on the game’s map and its floor, and the rares left
+                        in an instance of a zone that has a route (Crawls): the stop to go to next, by its number on the game’s map and its floor, and the rares left
                       </span>
                     </label>
                   )}

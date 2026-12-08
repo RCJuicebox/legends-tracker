@@ -542,13 +542,13 @@ export interface Invokes {
   'sky:mark': (character: string, quest: string, mark: 'favorite' | 'ignored', on: boolean) => SkyState
   /** Hand-ins of a Test the player adds over what the log saw (or takes away, below 0); the state after. */
   'sky:turnIns': (character: string, quest: string, hand: number) => SkyState
-  /** Motes › Crawl route: a zone's Dungeon Crawl route with its map and the run in hand; with no zone, the one being played in or the first that has a route. */
+  /** Crawls: a zone's Dungeon Crawl route with its map and the run in hand; with no zone, the one being played in or the first that has a route. */
   'crawl:route': (zone?: string) => CrawlData
-  /** Draws a zone's route on the game's map (a layer of its own in the LegendsTracker map set), or its places to sit (another layer), or takes them off. */
-  'crawl:mark': (zone: string, on: boolean, what?: 'route' | 'camps') => { folder: string; lines: number }
+  /** Draws a zone's route on the game's map (a layer of its own in the LegendsTracker map set), or takes it off. */
+  'crawl:mark': (zone: string, on: boolean) => { folder: string; lines: number }
   /** Switches a crawl run's spoken cues on or off ("Move to fierce impaler." as each stop is done); what it now is. */
   'crawl:cues': (on: boolean) => boolean
-  /** Motes › Crawl XP: a character's runs in instances over all its logs, the experience each brought, and what a kill of each level is worth. */
+  /** Crawls › Runs and XP: a character's runs in instances over all its logs, the experience each brought, and what a kill of each level is worth. */
   'crawl:xp': (character: string) => CrawlXpData
   /** What Goals › Epics shows for a character: the epic pieces its logs and inventory export count, the steps ticked off and its corrections. */
   'epics:state': (character: string) => EpicState

@@ -188,7 +188,7 @@ describe('your own mana (FEAT-043)', () => {
     expect(posted.filter((m) => m.kind === 'low')).toHaveLength(1)
   })
 
-  it('reads the AA bar under your mana bar once switched on: posted when two samples agree, and again every half minute (Crawl XP)', () => {
+  it('reads the AA bar under your mana bar once switched on: posted when two samples agree, and again every half minute (Crawls › Runs and XP)', () => {
     let aa: number | null = 0.5
     const { l, posted, captured, tick } = loop({ player: () => MANA, aa: () => aa })
     const aas = () => posted.filter((m) => m.kind === 'aa')

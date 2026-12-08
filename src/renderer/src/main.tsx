@@ -98,6 +98,13 @@ const MOVED = new Map<string, readonly [page: PageId, tab?: string]>([
 
 /** A window last left on a page that has since moved opens where that page is now. */
 function carryPage(): void {
+  // Motes' two crawl tabs are the Crawls page now (LT-760): Crawl route its first zone, Crawl XP its Runs and XP.
+  const motes = recall<string>(TAB_KEY.motes, '')
+  if (motes === 'crawl' || motes === 'xp') {
+    remember(TAB_KEY.motes, 'runs')
+    if (recall<string>('page', '') === 'motes') remember('page', 'crawl')
+    if (motes === 'xp') remember('crawl.tab', 'xp')
+  }
   const [page, tab] = MOVED.get(recall<string>('page', '')) ?? []
   if (!page) return
   const key = tabKey(page)

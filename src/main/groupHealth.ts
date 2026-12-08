@@ -67,7 +67,7 @@ export type GroupHealthToWorker =
       group?: boolean
       /** Your own mana is not read for now: Cannibalization is recasting. */
       myManaPaused?: boolean
-      /** The Player window's AA bar is read, for Motes › Crawl XP. */
+      /** The Player window's AA bar is read, for Crawls › Runs and XP. */
       aa?: boolean
     }
   | { kind: 'search' }
@@ -116,9 +116,9 @@ const CALIBRATE_SETTLE_MS = 400
  */
 export function groupHealthOffReason(cues: boolean, crawl: boolean): string {
   if (!cues && !crawl) return 'Off: Health and mana cues and Dungeon crawls are switched off (Settings › Modules).'
-  if (!cues) return 'Off: Health and mana cues is switched off (Settings › Modules); the AA bar is switched on on Motes › Crawl XP.'
+  if (!cues) return 'Off: Health and mana cues is switched off (Settings › Modules); the AA bar is switched on on Crawls › Runs and XP.'
   if (!crawl) return 'Off: switch it on on Triggers › Health and mana.'
-  return 'Off: switch it on on Triggers › Health and mana, or the AA bar on Motes › Crawl XP.'
+  return 'Off: switch it on on Triggers › Health and mana, or the AA bar on Crawls › Runs and XP.'
 }
 
 export class GroupHealth implements AppFeature {
@@ -148,7 +148,7 @@ export class GroupHealth implements AppFeature {
     sources.add('groupHealth', {
       label: 'Group health',
       kind: 'screen',
-      what: "Your group's health bars in the skin's Group window, and your own mana in its Player window when that cue is on, watched on the screen while the game runs, for the Triggers page's group health alert; and the Player window's AA bar when Motes › Crawl XP reads it."
+      what: "Your group's health bars in the skin's Group window, and your own mana in its Player window when that cue is on, watched on the screen while the game runs, for the Triggers page's group health alert; and the Player window's AA bar when Crawls › Runs and XP reads it."
     })
     handle('groupHealth:selfTest', () => this.selfTest())
     handle('groupHealth:calibrate', () => this.calibrate())

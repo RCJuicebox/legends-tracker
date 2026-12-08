@@ -130,7 +130,7 @@ export interface AppContext {
   epics: EpicTracker
   /** Goals › Collections' side (an optional module): the Collections lines counted over the logs, and each character's slots ticked by hand. */
   collections: CollectionsTracker
-  /** Motes › Crawl route's side: the Dungeon Crawl routes, and the run in hand. */
+  /** The Crawls page's side: the Dungeon Crawl routes, and the run in hand. */
   crawl: CrawlGuide
   /** Goals › Reincarnation's side (an optional module): each character's ranks set by hand and plan of trios. */
   reincarnation: ReincarnationTracker

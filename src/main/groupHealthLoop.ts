@@ -25,8 +25,8 @@ import type { GroupHealthFromWorker, GroupHealthToWorker, ScreenArea } from './g
 // second and each member going low is posted to say. With your own mana cue on (FEAT-043), each search
 // also looks for the Player window's mana bar, which is sampled with the rows, or alone when solo; it is
 // not read while the main process says your Cannibalization is recasting. Your own endurance cue reads
-// the endurance bar under it, found the same way, and is never paused. Reading the AA bar (Motes › Crawl
-// XP) finds it under those and posts how full it is whenever that changes, and every half minute while
+// the endurance bar under it, found the same way, and is never paused. Reading the AA bar (Crawls › Runs
+// and XP) finds it under those and posts how full it is whenever that changes, and every half minute while
 // it can be read, so the main process knows which stretches it saw whole.
 
 /** Between samples of the bars once found. */
@@ -92,7 +92,7 @@ export class GroupHealthLoop {
   private myManaPaused = false
   readonly myEndAlarm = new GroupHealthAlarm(0, 10)
   private myEndOn = false
-  /** The AA bar is read (Motes › Crawl XP), and where it was found under your mana bar. */
+  /** The AA bar is read (Crawls › Runs and XP), and where it was found under your mana bar. */
   private aaOn = false
   aaBar: AaBar | null = null
   /** The AA bar's last two samples' fill, and what was last posted and when: a fill is posted once two samples agree on it. */
