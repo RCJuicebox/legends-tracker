@@ -165,6 +165,12 @@ export function OptimizeTab({ m }: { m: GearModel }) {
           ring's in a ring), in place of what it has there. Your pet's pieces count without any exaltations they hold, which the game does not list. Haste does not stack, so one
           haste item is all it wears for it: each you own is tried as that one, wherever it leaves the rest of the set best.
         </p>
+        {plan.archer && (
+          <p className="small" style={{ margin: 0 }}>
+            Ranger: your best bow, {plan.archer.bow} (ratio {num(plan.archer.ratio)} with your best arrow), beats your best melee weapon ({num(plan.archer.melee)}), so the bow
+            stays in Range and the offhand takes a shield, not a weapon: bow and shield out-damage dual wielding.
+          </p>
+        )}
         {changes.length ? (
           <div className="row" style={{ gap: 18, flexWrap: 'wrap', marginTop: 4 }}>
             <span>

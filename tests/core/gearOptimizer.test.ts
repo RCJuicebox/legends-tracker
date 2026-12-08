@@ -438,3 +438,64 @@ describe('weapons by ratio first', () => {
     expect(main(optimizeGear({ ...opts, hands: { main: 100, off: 100 } }))).toBe('Fist')
   })
 })
+
+describe('a Ranger who fights with the bow', () => {
+  // Dan, 2026-12-07: when the bow is a Ranger's best ratio weapon, a shield in the offhand out-damages
+  // dual wielding. The bow alone (20 / 30, 0.67) loses to the Fine Blade (16 / 20, 0.8); with the
+  // Sharp Arrow it is (20 + 10) / 30, 1.0, and wins. The Stout Idol has more stats for Range.
+  const catalog = [
+    item('Fine Blade', 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 16<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Keen Blade', 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 14<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Long Bow', 'Slot: RANGE<br>\nSkill: Archery Atk Delay: 30<br>\nDMG: 20<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Sharp Arrow', 'Slot: AMMO<br>\nSkill: Archery Atk Delay: 0<br>\nDMG: 10<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Stout Idol', 'Slot: RANGE<br>\nAC: 10<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Round Shield', 'Slot: SECONDARY<br>\nAC: 12<br>\nClass: ALL<br>\nRace: ALL<br>')
+  ]
+  const byName = new Map(catalog.map((c) => [c.title, c]))
+  const piecesOf = (rows: string[]) =>
+    ownedPieces(parseInventory(['Location\tName\tID\tCount\tSlots', ...rows].join('\n')), (it) => {
+      const c = byName.get(it.name)
+      return c ? { r: restrictions(c.statsblock), stats: parseStatsBlock(c.statsblock), foci: [], lore: isLore(c.statsblock) } : null
+    })
+  const owned = [
+    'Primary\tFine Blade\t1\t1\t10',
+    'Secondary\tKeen Blade\t2\t1\t10',
+    'Range\tStout Idol\t3\t1\t10',
+    'General 1-Slot1\tLong Bow\t4\t1\t10',
+    'General 1-Slot2\tRound Shield\t5\t1\t10'
+  ]
+  const withArrow = [...owned, 'General 1-Slot3\tSharp Arrow\t6\t1\t10']
+  const melee: Weights = { ...PRESETS.Melee, ac: 1, hp: 0, str: 0, sta: 0, agi: 0, dex: 0, haste: 0, attack: 0, ratio: 40, rangedRatio: 0 }
+  const ranger = { classes: ['rng', 'war', 'mnk'], race: '', level: 50 }
+  const opts = { wearer: ranger, weights: melee, twoHanders: false, focusValue: () => 0 }
+  const at = (plan: ReturnType<typeof optimizeGear>, slot: string) => plan.after[plan.slots.indexOf(slot)]?.item.name
+
+  it('wears the bow and a shield when the bow, with the best arrow, beats every melee weapon', () => {
+    const plan = optimizeGear({ ...opts, pieces: piecesOf(withArrow) })
+    expect(at(plan, 'Primary')).toBe('Fine Blade')
+    expect(at(plan, 'Secondary')).toBe('Round Shield')
+    expect(at(plan, 'Range')).toBe('Long Bow')
+    expect(plan.archer).toEqual({ bow: 'Long Bow', ratio: 1, melee: 0.8 })
+  })
+
+  it('dual wields when a melee weapon beats the bow', () => {
+    const plan = optimizeGear({ ...opts, pieces: piecesOf(owned) })
+    expect([at(plan, 'Primary'), at(plan, 'Secondary')].sort()).toEqual(['Fine Blade', 'Keen Blade'])
+    expect(at(plan, 'Range')).toBe('Stout Idol')
+    expect(plan.archer).toBeUndefined()
+  })
+
+  it('is for Rangers only', () => {
+    const plan = optimizeGear({ ...opts, wearer: { ...ranger, classes: ['war', 'mnk', 'ber'] }, pieces: piecesOf(withArrow) })
+    expect(at(plan, 'Secondary')).toBe('Keen Blade')
+    expect(plan.archer).toBeUndefined()
+  })
+
+  it('keeps a weapon locked in the offhand', () => {
+    const pieces = piecesOf(withArrow)
+    const keen = pieces.find((p) => p.item.name === 'Keen Blade')!
+    const plan = optimizeGear({ ...opts, pieces, locks: [{ slot: SLOT_LAYOUT.indexOf('Secondary'), piece: keen }] })
+    expect(at(plan, 'Secondary')).toBe('Keen Blade')
+    expect(at(plan, 'Range')).toBe('Long Bow')
+  })
+})

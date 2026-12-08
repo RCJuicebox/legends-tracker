@@ -226,6 +226,11 @@ export interface Plan {
    * earlier slot, is lore like an earlier lock's piece, or wants Secondary empty for a locked two-hander.
    */
   locked: number[]
+  /**
+   * Set when a Ranger's best bow (with the best arrow owned) beats every melee weapon by ratio: the
+   * bow, its ratio and the best melee ratio. The offhand then takes a shield or another non-weapon.
+   */
+  archer?: { bow: string; ratio: number; melee: number }
 }
 
 export function optimizeGear(o: OptimizeOptions): Plan {
@@ -269,6 +274,16 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     const l = lockedAt.get(i)
     return l ? pieces.filter((p) => hostOf(p) === l) : pieces.filter((p) => fits(p, i) && !lockedPieces.has(hostOf(p)))
   })
+  // A Ranger whose best bow beats every melee weapon by ratio fights with the bow, and a shield in the
+  // offhand out-damages dual wielding (Dan, 2026-12-07): Secondary then takes no weapon, unless locked.
+  // The Range slot then wears that bow (or an exalted copy of it).
+  const range = slots.indexOf('Range')
+  const archer = archerBow(fitting[range], fitting[primary], pieces, o.wearer)
+  const offhandWeapon = (p: Piece | null) => !!p?.stats && p.stats.damage > 0
+  if (archer) {
+    if (!lockedAt.has(secondary)) fitting[secondary] = fitting[secondary].filter((p) => !offhandWeapon(p))
+    if (!lockedAt.has(range)) fitting[range] = fitting[range].filter((p) => hostOf(p) === hostOf(archer.bow))
+  }
   // Weapon ratio counts in the hands, ranged ratio in the Range slot. Haste is counted once for the
   // whole set: only the best worn works.
   const slotWeights = slots.map((s) => ({ ...weightsForSlot(o.weights, s, o.hands), haste: 0 }))
@@ -435,6 +450,14 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     const q = first[k]
     if (q?.r && !canWear(q.r, o.wearer, slots[k])) first[k] = null
   }
+  // An archer starts with the bow on, off any other slot, and no weapon in the offhand.
+  if (archer) {
+    if (!lockedAt.has(secondary) && offhandWeapon(first[secondary])) first[secondary] = null
+    if (!lockedAt.has(range) && (!first[range] || hostOf(first[range]!) !== hostOf(archer.bow))) {
+      for (let k = 0; k < first.length; k++) if (first[k] && hostOf(first[k]!) === hostOf(archer.bow)) first[k] = null
+      first[range] = archer.bow
+    }
+  }
   for (const [i, l] of lockedAt) {
     for (let k = 0; k < first.length; k++) {
       const q = first[k]
@@ -498,8 +521,38 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     focusAfter: focusOf(a),
     effectsBefore: effectsOf(start),
     effectsAfter: effectsOf(a),
-    locked: [...lockedAt.keys()].sort((x, y) => x - y)
+    locked: [...lockedAt.keys()].sort((x, y) => x - y),
+    ...(archer ? { archer: { bow: archer.bow.item.name, ratio: archer.ratio, melee: archer.melee } } : {})
   }
+}
+
+/** A bow: an Archery weapon. Arrows are Archery too, in the Ammo slot. */
+const isArchery = (p: Piece) => /archery/i.test(p.r?.skill ?? '')
+
+/**
+ * The bow a Ranger fights with: the best that fits Range, its ratio counted with the best arrow owned
+ * that the wearer can use (as the every-trio sweep counts it), when it is at least the best melee
+ * weapon's that fits Primary. Null for a wearer with no Ranger, or when a melee weapon is better.
+ */
+export function archerBow(range: Piece[], primary: Piece[], pieces: Piece[], wearer: Wearer): { bow: Piece; ratio: number; melee: number } | null {
+  if (!wearer.classes.includes('rng')) return null
+  const arrow = Math.max(
+    0,
+    ...pieces
+      .filter((p) => p.r && p.stats && isArchery(p) && p.r.slots.includes('AMMO') && !p.r.slots.includes('RANGE') && canWear(p.r, wearer, 'Ammo'))
+      .map((p) => p.stats!.damage)
+  )
+  const ratioOf = (p: Piece, extra = 0) => (p.stats && p.stats.damage > 0 && p.stats.delay > 0 ? (p.stats.damage + extra) / p.stats.delay : 0)
+  let bow: Piece | null = null
+  let ratio = 0
+  for (const p of range) {
+    if (!isArchery(p)) continue
+    const r = ratioOf(p, arrow)
+    if (r > ratio) [bow, ratio] = [p, r]
+  }
+  if (!bow) return null
+  const melee = Math.max(0, ...primary.map((p) => ratioOf(p)))
+  return ratio >= melee ? { bow, ratio: Math.round(ratio * 100) / 100, melee: Math.round(melee * 100) / 100 } : null
 }
 
 /** A piece for every item the character has: worn, in bags, in the bank, the shared bank, Storage › Equipment and on the pet. */
