@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.37.1 (2026-12-08)
 
 - **Reincarnation plans at level 55.** Reincarnation now follows the level cap: a reincarnation takes classes and a race at 55, and the XP penalty is on levels 1 to 55. What you said about a class or race being at the cap before Rulers of Kunark went live meant level 50, so every class and the race you play now count as below 55 until you press Levelled on the plan or click them on Setup; until then the plan levels trios to 55 before each reincarnation. Races you don't play are still taken as at the cap.
 
