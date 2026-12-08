@@ -11,7 +11,7 @@ import type { MobKills } from '../../../features/slayer/core'
 // instance of a zone together, counted over its logs and archives (the Slayer counts' log history).
 
 const HOW =
-  'Every kill your log saw, counted over the live log and its archives, and the same character’s log on your other PCs (Settings › Log files). ' +
+  'Every kill your log saw, counted over the live log and its archives, and the same character’s log on your other PCs (Settings › Game and logs). ' +
   'A kill is a mob slain by you or by a killer with a one-word name: your pet, your group, or another player near enough for your log to see it, so a raid’s kills count too. ' +
   'Mobs’ own pets are left out. The instances of a zone (Nektropos Castle 4 (Refined)) count as the zone.'
 

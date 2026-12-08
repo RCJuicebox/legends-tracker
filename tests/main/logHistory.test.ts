@@ -183,6 +183,78 @@ describe('LogHistory', () => {
   })
 })
 
+describe('LogHistory with a consumer whose module is off', () => {
+  const counted = (seen: { n: number }): HistoryConsumer<Days> => ({
+    ...dayConsumer(castCounter),
+    reader: () => {
+      const r = castCounter()
+      return (l, into) => {
+        seen.n++
+        r(l, into)
+      }
+    }
+  })
+  const ODIUM = (stamp: string) => line(stamp, 'You begin casting Odium.')
+
+  it('reads nothing for it, keeps its count, and reads only what it missed when it is back', async () => {
+    const logPath = join(dir, 'eqlog_Kelwyn_neriak.txt')
+    const cacheFile = join(dir, 'log-history.json')
+    const where = { logPath, archiveDir: join(dir, 'archive'), stem: 'eqlog_Kelwyn_neriak' }
+    await fs.writeFile(logPath, ODIUM('Thu Sep 24 16:00:00 2026'))
+    const seen = { n: 0 }
+    const on = { casts: true }
+    const make = () => new LogHistory(cacheFile, { casts: counted(seen), purchases: purchaseConsumer }, undefined, (key) => key !== 'casts' || on.casts)
+    let history = make()
+    await history.get('purchases', where)
+    expect(seen.n).toBe(1)
+
+    // Off: two stretches of the log go by for the others, and its reader is never called.
+    on.casts = false
+    seen.n = 0
+    await fs.appendFile(logPath, ODIUM('Thu Sep 24 16:01:00 2026') + line('Thu Sep 24 16:01:30 2026', 'You purchased 5 Small Vial from Kizzie for 5 copper.'))
+    expect(Object.keys(await new PurchaseHistory(history, 'purchases').latest(where))).toEqual(['small vial'])
+    await fs.appendFile(logPath, ODIUM('Thu Sep 24 16:02:00 2026'))
+    await history.get('purchases', where)
+    expect(seen.n).toBe(0)
+
+    // Where it stopped is kept with its count, across a restart.
+    await history.flush()
+    expect(JSON.parse(await fs.readFile(cacheFile, 'utf8')).live[logPath.toLowerCase()].values.casts.upTo).toBeGreaterThan(0)
+    history = make()
+    await history.get('purchases', where)
+    expect(seen.n).toBe(0)
+
+    // Back on: the three lines it sat out, and not the one it had counted.
+    on.casts = true
+    await fs.appendFile(logPath, ODIUM('Thu Sep 24 16:03:00 2026'))
+    expect((await history.get<Days>('casts', where)).live).toEqual({ '2026-09-24': { Odium: 4 } })
+    expect(seen.n).toBe(4)
+    await history.flush()
+    expect(JSON.parse(await fs.readFile(cacheFile, 'utf8')).live[logPath.toLowerCase()].values.casts.upTo).toBeUndefined()
+
+    // And level with the rest from there.
+    seen.n = 0
+    await fs.appendFile(logPath, ODIUM('Thu Sep 24 16:04:00 2026'))
+    expect((await history.get<Days>('purchases', where)).live).toBeTruthy()
+    expect(seen.n).toBe(1)
+    expect((await history.get<Days>('casts', where)).live).toEqual({ '2026-09-24': { Odium: 5 } })
+  })
+
+  it('is read all the same when it is asked for by name, and from the top when it never was', async () => {
+    const logPath = join(dir, 'eqlog_Kelwyn_neriak.txt')
+    const where = { logPath, archiveDir: join(dir, 'archive'), stem: 'eqlog_Kelwyn_neriak' }
+    await fs.writeFile(logPath, ODIUM('Thu Sep 24 16:00:00 2026'))
+    const seen = { n: 0 }
+    const history = new LogHistory(join(dir, 'log-history.json'), { casts: counted(seen), purchases: purchaseConsumer }, undefined, (key) => key !== 'casts')
+    await history.get('purchases', where)
+    await fs.appendFile(logPath, ODIUM('Thu Sep 24 16:01:00 2026'))
+    await history.get('purchases', where)
+    expect(seen.n).toBe(0)
+    expect((await history.get<Days>('casts', where)).live).toEqual({ '2026-09-24': { Odium: 2 } })
+    expect(seen.n).toBe(2)
+  })
+})
+
 describe('LogHistory over another PC too', () => {
   const stem = 'eqlog_Kelwyn_neriak'
   /** This PC's log and archive folder, and another PC's Logs folder holding the same character's log and an archive of its own. */

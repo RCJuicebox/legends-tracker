@@ -8,7 +8,7 @@ import { BAG_KINDS, bagCells, bagGrid, type BagKind, type BagLayoutView, type Ba
 
 // Tradeskills › Bag layout: for a UI skin that draws each bag as a block of cells (src/core/skinBuild.ts),
 // how many cells go on a line, bag by bag, saved in the skin's folder and put in game by its rebuild
-// (the rebuild buttons themselves are on Settings › General, components/SkinBuild.tsx).
+// (the rebuild buttons themselves are on Settings › Game UI, components/SkinBuild.tsx).
 
 const KIND_TITLES: Record<BagKind, string> = { General: 'Bags', Bank: 'Bank', SharedBank: 'Shared bank' }
 const KIND_SHORT: Record<BagKind, string> = { General: 'Bag', Bank: 'Bank', SharedBank: 'Shared' }

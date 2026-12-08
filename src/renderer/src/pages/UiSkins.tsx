@@ -10,7 +10,7 @@ import { Ago, ErrorText, GameCommand, Switch } from '../components/ui'
 import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
 
 /**
- * Settings › UI: Live's player models and loadout names, for anyone (src/core/liveModels.ts, src/core/loadoutNames.ts), then what the UI skins in the game folder offer through a legends-tracker.json in their folder
+ * Settings › Game UI: Live's player models and loadout names, for anyone (src/core/liveModels.ts, src/core/loadoutNames.ts), then what the UI skins in the game folder offer through a legends-tracker.json in their folder
  * (src/core/skinBuild.ts): a rebuild, run after a game patch or a bag swap, and a command to run each time
  * the game starts, which runs only once switched on here, with the whole command in view.
  */

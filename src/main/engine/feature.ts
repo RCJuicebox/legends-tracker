@@ -29,3 +29,33 @@ export interface EngineFeature {
   /** The settings changed. */
   reconfigure?(): void
 }
+
+/**
+ * A part that works only while `on` says so (an optional module's, src/shared/modules.ts): off, it
+ * is given no line, no lap of the clock and no word of how far the log is read, so it costs a
+ * comparison a line. Whether it is on is asked when the settings change (`reconfigure`), not every
+ * line. What it holds is its own to keep or drop: `switched` is told when it goes off or comes back on
+ * (to end the timers it started, or to look again at where the player is), and what it has saved is
+ * never touched here. What is rare and cheap is passed on either way, so a part that comes back on
+ * knows which log is watched, which character, and has the spell data.
+ */
+export function gated(feature: EngineFeature, on: () => boolean, switched?: (on: boolean) => void): EngineFeature {
+  let live = on()
+  return {
+    id: feature.id,
+    line: feature.line && ((line) => (live ? feature.line!(line) : undefined)),
+    tick: feature.tick && ((now) => (live ? feature.tick!(now) : undefined)),
+    linesRead: feature.linesRead && ((logFile, end) => (live ? feature.linesRead!(logFile, end) : undefined)),
+    reset: feature.reset && (() => feature.reset!()),
+    watching: feature.watching && ((logFile, now) => feature.watching!(logFile, now)),
+    spellsLoaded: feature.spellsLoaded && ((book) => feature.spellsLoaded!(book)),
+    reconfigure: () => {
+      const now = on()
+      if (now !== live) {
+        live = now
+        switched?.(now)
+      }
+      if (live) feature.reconfigure?.()
+    }
+  }
+}

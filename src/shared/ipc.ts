@@ -251,7 +251,7 @@ export interface SetupPreview {
   newer: string[]
 }
 
-/** Another PC's Logs folder as last looked at (Settings › Log files). */
+/** Another PC's Logs folder as last looked at (Settings › Game and logs). */
 export interface LogFolderView {
   dir: string
   /** It answered at the last look. */
@@ -593,7 +593,7 @@ export interface Invokes {
   'game:choose': () => { canceled: boolean; picked: string; dir: string }
   /** The UI skins in the game folder that ask for a rebuild button (src/core/skinBuild.ts). */
   'skins:builds': () => SkinBuild[]
-  /** Whether the game's GlobalLoad.txt loads Live's player models now, and how the last change went (Settings › UI). */
+  /** Whether the game's GlobalLoad.txt loads Live's player models now, and how the last change went (Settings › Game UI). */
   'skins:liveModels': () => LiveModelsStatus
   /** Every UI skin in the game folder, and whether its file says how it draws the group health bars (FEAT-040). */
   'skins:list': () => { skin: string; profile: boolean }[]
@@ -604,7 +604,7 @@ export interface Invokes {
   'skins:layout': (skin: string, character: string) => BagLayoutView | null
   /** Keeps a skin's bag layout (cells per line, by the export's bag slot names); returns what was kept. */
   'skins:saveLayout': (skin: string, columns: Record<string, number>) => Record<string, number>
-  /** Settings › UI's Loadout names: the names kept, the skin they go to and the skins there are (src/core/loadoutNames.ts). */
+  /** Settings › Game UI's Loadout names: the names kept, the skin they go to and the skins there are (src/core/loadoutNames.ts). */
   'skins:loadoutNames': () => LoadoutNamesView
   /** Keeps the names and writes them to a skin: a copy of it, or its own folder when it draws them (its rebuild still to run). */
   'skins:saveLoadoutNames': (skin: string, names: Record<string, string>) => LoadoutNamesSaved

@@ -72,7 +72,7 @@ export class MoteCatchUp implements EngineFeature {
   private scan: { stop: () => void } | null = null
   scanning = ''
   scanProgress = 0
-  /** Motes looted on other PCs, from their logs (Settings › Log files). */
+  /** Motes looted on other PCs, from their logs (Settings › Game and logs). */
   readonly others: OtherMotes
   /**
    * Another PC's log is being followed (while this PC's game is closed): its motes are that log's, which

@@ -169,12 +169,14 @@ describe('every page draws', () => {
     expect((await draw(pages.Settings)).tabs).toEqual([
       'Settings view/General',
       'Settings view/Modules',
+      'Settings view/Game and logs',
       'Settings view/Overlays',
       'Settings view/Audio',
-      'Settings view/UI',
-      'Settings view/Log files',
-      'Settings view/Data sources'
+      'Settings view/Game UI',
+      'Settings view/Data and support'
     ])
+    // Triggers draws its tabs once its list is read: tests/renderer/modulesPage.test.tsx opens them.
+    expect((await draw(pages.Spells)).tabs).toEqual(['Spell Timers view/Your spells', 'Spell Timers view/Defaults and cues', 'Spell Timers view/Durations'])
   })
 
   for (const which of ['pending', 'fail'] as const)

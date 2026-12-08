@@ -5,7 +5,7 @@ import { JsonFile, readJsonFile } from '../../main/storeCore'
 import { everyStretch, type LogHistory } from '../../main/sources/logHistory'
 import type { AppContext } from '../../main/context'
 import type { AchievementTrack } from '../../shared/tracking'
-import type { AppFeature, FeatureDeps, TrackContext } from '../../main/appFeature'
+import { modulesOn, type AppFeature, type FeatureDeps, type TrackContext } from '../../main/appFeature'
 import { joinKillTallies, type SlayerKillTallies } from '../slayer/core'
 import { seenFromRecords } from '../../core/respawnSeen'
 import { KILLS_KEY, lastKills, namedSpawns, namedSpots, spawnTimings } from '../slayer/main'
@@ -34,6 +34,7 @@ import type { FoundSpot, LegendsSpawn } from '../../shared/game/legendsSpawns'
 
 export class HunterPlanner implements AppFeature {
   readonly id = 'hunter'
+  readonly modules = ['hunter'] as const
   private readonly brokenFile: JsonFile<{ broken: string[]; autoTimers?: boolean }>
   /** The named a kill starts a timer for, in the zone the overlay track was last made for (FEAT-038). */
   private wanted: { character: string; zone: string; names: Map<string, { name: string; seconds: number }> } | null = null
@@ -112,7 +113,7 @@ export class HunterPlanner implements AppFeature {
     const ctx = this.ctx
     const now = Date.now()
     const zones = [...new Set(fresh.filter((k) => k.zone && now - k.at < NAMED_FRESH_MS).map((k) => k.zone))]
-    if (!ctx || !zones.length) return
+    if (!ctx || !zones.length || !modulesOn(ctx, 'hunter')) return
     const exp = await ctx.achievementFiles.exported(character)
     if (!exp) return
     for (const zone of zones) {
@@ -185,7 +186,12 @@ export class HunterPlanner implements AppFeature {
 
   register(ctx: AppContext): void {
     this.ctx = ctx
-    ctx.engine?.use({ id: 'hunter', line: (line) => this.killed(ctx, line.text, line.time) })
+    ctx.engine?.use(
+      { id: 'hunter', line: (line) => this.killed(ctx, line.text, line.time) },
+      () => modulesOn(ctx, 'hunter'),
+      // Off: the respawn timers it started end with it, unsaid.
+      (on) => !on && ctx.engine.endTimers('hunter:')
+    )
     handle('hunter:autoTimers', (on) => {
       if (typeof on !== 'boolean') throw new Error('On or off.')
       const { autoTimers: _was, ...rest } = this.brokenFile.get()

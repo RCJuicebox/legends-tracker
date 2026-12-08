@@ -52,7 +52,7 @@ export interface PastRead {
 
 /**
  * A character's logs to read for past fights, oldest first: this PC's archives, the live log, then
- * each other PC's archives and log (Settings › Log files), the ones whose PC answers now.
+ * each other PC's archives and log (Settings › Game and logs), the ones whose PC answers now.
  */
 export async function pastFiles(where: HistoryWhere, reachable: (folder: string) => Promise<boolean>): Promise<string[]> {
   const warn = (m: string, e: unknown) => log.warn(m, e)

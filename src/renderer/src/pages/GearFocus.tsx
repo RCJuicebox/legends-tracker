@@ -53,7 +53,7 @@ export function FocusTab({ m }: { m: GearModel }) {
   if (!m.report) {
     return (
       <div className="card">
-        <Pending what="focus effects" hint="If this stays, check the game folder on Settings › General: focus effects come from its spells_us.txt." />
+        <Pending what="focus effects" hint="If this stays, check the game folder on Settings › Game and logs: focus effects come from its spells_us.txt." />
       </div>
     )
   }

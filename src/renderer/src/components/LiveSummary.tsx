@@ -40,8 +40,8 @@ export function SetupChecklist({ go }: { go: Go }) {
   const { hidden, accepted, arranged } = s.setup
   const setSetup = (patch: Partial<SetupFlags>) => void patchSettings((x) => ({ ...x, setup: { ...x.setup, ...patch } }))
   const steps: Step[] = [
-    { id: 'folder', done: !!s.installDir && spellsLoaded > 0, text: 'Find the game folder, so spells can be timed', page: 'settings', tab: 'general', button: 'Settings' },
-    { id: 'log', done: !!s.logFile, text: 'Choose your character log (type /log on in game if there is none)', page: 'settings', tab: 'logs', button: 'Log files' },
+    { id: 'folder', done: !!s.installDir && spellsLoaded > 0, text: 'Find the game folder, so spells can be timed', page: 'settings', tab: 'logs', button: 'Game and logs' },
+    { id: 'log', done: !!s.logFile, text: 'Choose your character log (type /log on in game if there is none)', page: 'settings', tab: 'logs', button: 'Game and logs' },
     {
       id: 'classes',
       done: Object.keys(classLevels).length > 0,
@@ -66,6 +66,16 @@ export function SetupChecklist({ go }: { go: Go }) {
       tab: 'overlays',
       button: 'Overlays',
       accept: 'They are fine where they are'
+    },
+    {
+      id: 'modules',
+      // Any switch touched counts: the player has been there.
+      done: Object.keys(s.modules).length > 0,
+      text: 'Switch off the parts of the app you will not use, and on the ones you will (Plane of Sky, Epics, Reincarnation)',
+      page: 'settings',
+      tab: 'modules',
+      button: 'Modules',
+      accept: 'They are fine as they are'
     }
   ]
   const left = steps.filter((x) => !x.done && !accepted.includes(x.id))
@@ -121,7 +131,7 @@ export function QuietLogNotice({ go }: { go: Go }) {
       The game is running, but {status.character || 'this character'}&apos;s log has had nothing new since {ago(status.lastLineAt, now)}. Is logging on (type{' '}
       <span className="mono">/log on</span>), and is this the character you are playing?{' '}
       <button className="btn small" onClick={() => go('settings', 'logs')}>
-        Follow another log on Settings › Log files
+        Follow another log on Settings › Game and logs
       </button>
     </div>
   )

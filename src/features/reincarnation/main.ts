@@ -48,6 +48,7 @@ function classOf(id: unknown): ClassId {
 
 export class ReincarnationTracker implements AppFeature {
   readonly id = 'reincarnation'
+  readonly modules = ['reincarnation'] as const
   private readonly file: JsonFile<{ characters: Record<string, ReincCharacter> }>
 
   /** Built as every feature module is (src/features/main.ts). */

@@ -6,6 +6,8 @@ import type { ItemInfo } from '../../shared/types'
 import type { AchievementTrack } from '../../shared/tracking'
 import type { InvokeChannel, InvokeResult, Invokes, LootView } from '../../shared/ipc'
 import { mergeLoot } from '../../core/loot'
+import { moduleOn, type ModuleId } from '../../shared/modules'
+import { useSettled } from './state'
 
 export interface Invoked<T> {
   data: T | null
@@ -125,6 +127,14 @@ export function useInvoke<K extends InvokeChannel>(
     setError('')
   }, [])
   return { data, error, reload, setData }
+}
+
+/**
+ * Whether an optional module is at work (src/shared/modules.ts): what belongs to one off is not drawn,
+ * on its own page or anyone else's, and none of its channels is called.
+ */
+export function useModule(id: ModuleId): boolean {
+  return useSettled((s) => moduleOn(id, s.settings.modules))
 }
 
 /** The faction plan's step and the Slayer counts for the character being played, as the achievements overlay has them. */

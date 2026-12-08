@@ -1,6 +1,6 @@
 /**
  * Live EverQuest's newer ("Luclin") player-race models in EverQuest Legends, for anyone, with or without a
- * custom UI skin (Settings › UI). EQL ships Live's per-race model archives (globalhum_chr.s3d ...) but its
+ * custom UI skin (Settings › Game UI). EQL ships Live's per-race model archives (globalhum_chr.s3d ...) but its
  * Resources/GlobalLoad.txt never loads them, and its client has none of Live's per-race UseLuclin options.
  * Adding a GlobalLoad.txt line per archive turns them on:
  *
@@ -148,7 +148,7 @@ export function withLiveModels(text: string, has: (archive: string) => boolean):
   return { text: lines.join(eol), models, removed: before.removed }
 }
 
-/** What Settings › UI shows of the Live player models: the lines in the game's file now, and the last change. */
+/** What Settings › Game UI shows of the Live player models: the lines in the game's file now, and the last change. */
 export interface LiveModelsStatus {
   /** Lines GlobalLoad.txt has now that load the newer models; 0 when the classic ones load. */
   lines: number

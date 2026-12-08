@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { promises as fs, writeFileSync } from 'node:fs'
+import { mkdirSync, promises as fs, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Notification } from '../../../src/shared/runtime'
 import type { AppContext } from '../../../src/main/context'
@@ -148,5 +148,28 @@ describe('the faction plan followed', () => {
     await follow.follow(WHO, PLAN)
     await follow.flush()
     expect(JSON.parse(await fs.readFile(file, 'utf8'))[WHO].plan).toEqual(PLAN)
+  })
+
+  it('with Factions switched off, reads a tracked achievement’s standing and leaves the plan alone', async () => {
+    const dir = join(h.dir, 'off')
+    mkdirSync(dir)
+    const follow = wire(new FactionFollow({ ...ctx, store: { ...ctx.store, dir } } as AppContext, standingsNow))
+    await follow.follow(WHO, PLAN)
+    said.length = 0
+    const kept = JSON.stringify(follow.raisedByPlan(WHO))
+    const asked = now.asked
+    // Nothing tracked: nothing read, no step shown, nothing said.
+    await follow.read(WHO, { ...at('Neriak', { B: 50 }), plan: false })
+    expect([follow.view, follow.byAchievement, now.asked - asked]).toEqual([null, null, 0])
+    // A faction achievement tracked: its standing, and still no step.
+    await follow.read(WHO, { ...at('Neriak', { B: 50 }, true), plan: false })
+    expect(follow.view).toBeNull()
+    expect(follow.byAchievement?.['the b achievement']).toEqual({ faction: 'B', standing: now.standings.B })
+    expect(said).toEqual([])
+    // The plan is as it was kept, and is followed again once the module is back.
+    expect(follow.has(WHO)).toBe(true)
+    expect(JSON.stringify(follow.raisedByPlan(WHO))).toBe(kept)
+    await follow.read(WHO, at('Neriak'))
+    expect(follow.view).not.toBeNull()
   })
 })

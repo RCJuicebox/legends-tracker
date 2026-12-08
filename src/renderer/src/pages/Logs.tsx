@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { day } from '../../../core/format'
 import { useActions, useLive, useSettled } from '../state'
 import { api, mb, errorMessage } from '../api'
@@ -9,7 +9,8 @@ import { Ago, ConfirmButton, Field, LoadError, NumberInput, SortTh, sortRows, Sw
 import { useRemembered } from '../remember'
 import { OtherLogFolders } from '../components/GameFolder'
 
-export function Logs() {
+/** `lead` is drawn over the cards: Settings puts the game folder there, which every log is found from. */
+export function Logs({ lead }: { lead?: ReactNode }) {
   const [sort, setSort] = useRemembered<Sort<'log' | 'size' | 'written'>>('logs.sort', { key: 'written', dir: -1 })
   const { patchSettings } = useActions()
   const settings = useSettled((s) => s.settings)
@@ -37,8 +38,8 @@ export function Logs() {
       <div className="page-head">
         <div>
           <p>
-            Which character&apos;s log is followed, and keeping the logs small. An archived log is zipped, named by the dates it covers, read back and checked byte-for-byte, and
-            only then removed. The game starts a fresh log on its next line.
+            Where the game is, which character&apos;s log is followed, and keeping the logs small. An archived log is zipped, named by the dates it covers, read back and checked
+            byte-for-byte, and only then removed. The game starts a fresh log on its next line.
           </p>
         </div>
         <div className="actions">
@@ -60,6 +61,8 @@ export function Logs() {
           </div>
         )}
       </div>
+
+      {lead}
 
       <div className="grid two mb-16" style={{ alignItems: 'start' }}>
         <div className="card stack gap-16">

@@ -6,7 +6,7 @@ import { handle } from '../../main/ipc/handle'
 import { JsonFile, readJsonFile } from '../../main/storeCore'
 import { newerBuildWrote } from '../../main/schema'
 import type { AppContext } from '../../main/context'
-import type { AppFeature, FeatureDeps, TrackContext } from '../../main/appFeature'
+import { modulesOn, type AppFeature, type FeatureDeps, type TrackContext } from '../../main/appFeature'
 import type { AchievementTrack } from '../../shared/tracking'
 import ROUTES from '../../shared/game/crawlRoutes.json'
 import { mapSet } from '../../main/mapSet'
@@ -84,6 +84,7 @@ type AaReadings = Record<string, AaReading[]>
 
 export class CrawlGuide implements AppFeature {
   readonly id = 'crawl'
+  readonly modules = ['crawl'] as const
   static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = { [XP_KEY]: xpConsumer }
   private readonly file: JsonFile<{ run: CrawlRun | null; cues: boolean }>
   private readonly aaFile: JsonFile<AaReadings>
@@ -231,17 +232,30 @@ export class CrawlGuide implements AppFeature {
   register(ctx: AppContext): void {
     this.ctx = ctx
     this.sync()
-    ctx.engine?.use({
-      id: 'crawl',
-      line: (line) => this.line(line.text, line.time),
-      reset: () => {
+    ctx.engine?.use(
+      {
+        id: 'crawl',
+        line: (line) => this.line(line.text, line.time),
+        reset: () => {
+          this.fresh = false
+          this.zone = ''
+          this.created = ''
+          this.inside = false
+          if (this.file.get().run) this.setRun(null)
+        }
+      },
+      () => modulesOn(ctx, 'crawl'),
+      // Back on: the run in hand is as it was left, and where the player is now is read again, since
+      // the zone lines while it was off went by unseen.
+      (on) => {
+        if (!on) return
+        this.synced = false
         this.fresh = false
-        this.zone = ''
         this.created = ''
-        this.inside = false
-        if (this.file.get().run) this.setRun(null)
+        this.sync()
+        this.onChange?.()
       }
-    })
+    )
     handle('crawl:route', async (zone) => this.data(ctx, typeof zone === 'string' ? zone : ''))
     handle('crawl:xp', async (character) => {
       if (!isCharacterKey(character)) throw new Error('No such character.')

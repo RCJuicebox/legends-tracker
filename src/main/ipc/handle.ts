@@ -20,11 +20,24 @@ const INVOKE_PAGES: Partial<Record<InvokeChannel, readonly PageName[]>> = {
   'overlays:arrange': ['index', 'overlay']
 }
 
+/** Why a channel may not be called now (its optional module is off), or null: set once, by the context. */
+let refusal: (channel: string) => string | null = () => null
+
+/**
+ * Has every handler ask first whether its channel's module is on (src/shared/modules.ts): a module
+ * that is off answers nothing, so no page or stale view can set it to work.
+ */
+export function gateChannels(why: (channel: string) => string | null): void {
+  refusal = why
+}
+
 export function handle<K extends InvokeChannel>(channel: K, fn: (...args: Parameters<Invokes[K]>) => InvokeResult<K> | Promise<InvokeResult<K>>): void {
   ipcMain.handle(channel, async (e, ...args) => {
     if (!fromOwnPage(e, channel, INVOKE_PAGES[channel])) throw new Error('Not allowed.')
     const checked = (CHECKS[channel] as (a: readonly unknown[]) => Parameters<Invokes[K]> | null)(args)
     if (!checked) throw new Error(`${channel}: those are not the arguments it takes.`)
+    const off = refusal(channel)
+    if (off) throw new Error(off)
     try {
       return await fn(...checked)
     } catch (err) {

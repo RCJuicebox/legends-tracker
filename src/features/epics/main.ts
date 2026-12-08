@@ -13,7 +13,7 @@ import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/
 import { newerBuildWrote } from '../../main/schema'
 import { log } from '../../main/log'
 import type { AppContext } from '../../main/context'
-import type { AppFeature, FeatureDeps, TrackContext } from '../../main/appFeature'
+import { modulesOn, type AppFeature, type FeatureDeps, type TrackContext } from '../../main/appFeature'
 import {
   emptyEpicCharacter,
   emptyEpicTally,
@@ -52,7 +52,7 @@ const epicConsumer: HistoryConsumer<EpicTally> = {
 const EPIC_KEY = 'epicItems'
 
 /** The module each kind of list is, by its page id: Goals › Epics and Goals › Spell Quests. */
-const MODULE_KINDS: readonly (readonly [string, EpicList['kind']])[] = [
+const MODULE_KINDS: readonly (readonly ['epics' | 'spellquests', EpicList['kind']])[] = [
   ['epics', 'epic'],
   ['spellquests', 'spell']
 ]
@@ -70,6 +70,7 @@ type HereRows = NonNullable<AchievementTrack['epics']>['rows']
 
 export class EpicTracker implements AppFeature {
   readonly id = 'epics'
+  readonly modules = ['epics', 'spellquests'] as const
   static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = { [EPIC_KEY]: epicConsumer }
   /** By character key. */
   private readonly file: JsonFile<EpicsFile>
@@ -158,13 +159,12 @@ export class EpicTracker implements AppFeature {
       }
       return this.zoneAlert
     })
-    ctx.engine.use({ id: 'epics', line: (line) => this.line(ctx, line) })
+    ctx.engine.use({ id: 'epics', line: (line) => this.line(ctx, line) }, () => modulesOn(ctx, 'epics', 'spellquests'))
   }
 
   /** The kinds of list whose module is on: Epics and Spell Quests are a module each. */
   private kinds(ctx: AppContext): EpicList['kind'][] {
-    const modules = ctx.store.settings.get().modules
-    return MODULE_KINDS.filter(([id]) => modules[id] === true).map(([, kind]) => kind)
+    return MODULE_KINDS.filter(([id]) => modulesOn(ctx, id)).map(([, kind]) => kind)
   }
 
   /** A count moved: "Wanted here" is worked out again, and the overlay told. */

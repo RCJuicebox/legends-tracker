@@ -16,7 +16,7 @@ export function TryLogLineLink({ className = 'link-button inline' }: { className
       className={className}
       onClick={() => {
         handOff('triggers', TEST_CARD)
-        go('triggers')
+        go('triggers', 'list')
       }}
     >
       Try a log line

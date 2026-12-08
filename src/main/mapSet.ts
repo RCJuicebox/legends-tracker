@@ -13,7 +13,7 @@ const MAP_SET = 'LegendsTracker'
  * draws each zone whole). The game's own files are only read.
  */
 export async function mapSet(installDir: string): Promise<{ maps: string; set: string }> {
-  if (!installDir) throw new Error('Choose the game folder on Settings › General first.')
+  if (!installDir) throw new Error('Choose the game folder on Settings › Game and logs first.')
   const maps = join(installDir, 'maps')
   const set = join(maps, MAP_SET)
   await mkdir(set, { recursive: true })

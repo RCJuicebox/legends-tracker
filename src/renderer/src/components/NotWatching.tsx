@@ -29,10 +29,10 @@ export function NotWatching({ what }: { what: string }) {
           Follow a character log on{' '}
           {go ? (
             <button className="link-button inline" onClick={() => go('settings', 'logs')}>
-              Settings › Log files
+              Settings › Game and logs
             </button>
           ) : (
-            'Settings › Log files'
+            'Settings › Game and logs'
           )}{' '}
           first.
         </span>

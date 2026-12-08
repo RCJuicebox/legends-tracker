@@ -142,7 +142,7 @@ export function PetTab({ m }: { m: GearModel }) {
               'None of your classes summons a pet by this level.'
             ) : (
               <>
-                The spell file is not loaded yet: set the game folder on <SettingsLink tab="general">Settings › General</SettingsLink>.
+                The spell file is not loaded yet: set the game folder on <SettingsLink tab="logs">Settings › Game and logs</SettingsLink>.
               </>
             )}
           </p>

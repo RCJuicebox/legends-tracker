@@ -53,7 +53,7 @@ export function Dashboard({ go }: { go: Go }) {
               className="btn primary"
               onClick={() => void act('watch:start')}
               disabled={!logFile}
-              title={logFile ? undefined : 'Follow a character log on Settings › Log files first'}
+              title={logFile ? undefined : 'Follow a character log on Settings › Game and logs first'}
             >
               <Icon name="play" /> Start watching
             </button>
@@ -62,7 +62,7 @@ export function Dashboard({ go }: { go: Go }) {
             <span className="faint small">
               Follow a character log on{' '}
               <button className="link-button inline" onClick={() => go('settings', 'logs')}>
-                Settings › Log files
+                Settings › Game and logs
               </button>{' '}
               first.
             </span>
@@ -89,7 +89,7 @@ export function Dashboard({ go }: { go: Go }) {
               await patchSettings((s) => ({ ...s, followOtherPcs: false }))
               void act('watch:start')
             }}
-            title="Settings › Log files turns it back on"
+            title="Settings › Game and logs turns it back on"
           >
             Stop following other PCs
           </button>
@@ -196,8 +196,13 @@ function LiveTimers() {
   // A bar's name opens what sets it: its spell's row, or its trigger (LT-691).
   const openRule = (t: TimerView) => {
     if (!go || !t.rule) return
-    handOff(t.source === 'spell' ? 'spells' : 'triggers', t.rule)
-    go(t.source === 'spell' ? 'spells' : 'triggers')
+    if (t.source === 'spell') {
+      handOff('spells', t.rule)
+      go('spells', 'spells')
+    } else {
+      handOff('triggers', t.rule)
+      go('triggers', 'list')
+    }
   }
   const timers = useLive((l) => l.timers)
   const buffs = useMemo(() => timers.filter((t) => t.overlay === OVERLAY_BUFFS), [timers])

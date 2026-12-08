@@ -155,7 +155,7 @@ export function GameFolderPrompt() {
 const FOLDER_LOOK_MS = 30_000
 
 /**
- * Settings › Log files: the Logs folders of other PCs the player plays on, whether each answers and whose
+ * Settings › Game and logs: the Logs folders of other PCs the player plays on, whether each answers and whose
  * logs it holds, and adding or taking one off. Added only through the folder picker (logs:addFolder).
  */
 export function OtherLogFolders() {

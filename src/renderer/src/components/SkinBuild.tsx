@@ -5,7 +5,7 @@ import { ErrorText, GameCommand } from './ui'
 import type { SkinBuildResult } from '../../../core/skinBuild'
 
 // Rebuilding a UI skin from the inventory export (src/core/skinBuild.ts): the run and its outcome, shared
-// by Settings › UI's buttons and Tradeskills › Bag layout.
+// by Settings › Game UI's buttons and Tradeskills › Bag layout.
 
 /** Running a skin's rebuild, with the first-run agreement its command needs (LT-442). */
 export function useSkinBuild(character: string) {

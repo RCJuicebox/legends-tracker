@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, errorMessage } from '../api'
 import { useSettled } from '../state'
-import { useInvoke } from '../hooks'
+import { useInvoke, useModule } from '../hooks'
 import { act, showError, showToast, actDone } from '../toast'
 import { OVERLAY_TARGETS } from '../constants'
 import { TRIGGER_TEXT_COLOR, TRIGGER_TIMER_COLOR } from '../../../shared/overlays'
 import { recall, remember, useRemembered } from '../remember'
 import { markUnsaved } from '../unsaved'
 import { GroupHealthCard } from '../components/GroupHealthCard'
-import { ConfirmButton, Field, FilterBox, Icon, LoadError, NumberInput, Pending, Switch } from '../components/ui'
+import { ConfirmButton, Field, FilterBox, Icon, LoadError, NumberInput, Pending, Switch, Tabs } from '../components/ui'
+import { TAB_KEY, type TriggersTab } from '../nav'
 import type { Phrase, Trigger, TriggerAction, TriggerCompare, TriggerTestResult, TriggerWhen } from '../../../shared/types'
 import type { SimulateResult, TriggerError } from '../../../shared/ipc'
 import { takeHandOff, TEST_CARD } from '../handoff'
@@ -97,6 +98,12 @@ function rebase(d: Draft, stored: Trigger[]): Draft {
 // One empty list while nothing is loaded, so the memos below don't see a new one every render.
 const NO_TRIGGERS: Trigger[] = []
 
+const TABS: readonly (readonly [TriggersTab, string])[] = [
+  ['list', 'Triggers'],
+  ['screen', 'Health and mana'],
+  ['share', 'Import and export']
+]
+
 export function Triggers() {
   const triggerErrors = useSettled((s) => s.triggerErrors)
   const [draft, setDraft] = useState<Draft | null>(kept)
@@ -113,6 +120,11 @@ export function Triggers() {
   // Sent here from a timer on Live: its trigger selected once the list is read (LT-691). Or by
   // "Try a log line" on Live or Spell Timers: the Test card in view.
   const wanted = useRef(takeHandOff('triggers'))
+  // The list and its test first; the screen cues (an optional module) and passing triggers on, a tab each.
+  const screenCues = useModule('screencues')
+  const [savedTab, setTab] = useRemembered<TriggersTab>(TAB_KEY.triggers, 'list')
+  const tabs = useMemo(() => TABS.filter(([id]) => id !== 'screen' || screenCues), [screenCues])
+  const tab = tabs.some(([id]) => id === savedTab) ? savedTab : 'list'
   useEffect(() => {
     let live = true
     setLoadError('')
@@ -217,25 +229,6 @@ export function Triggers() {
               Add {missing.length} shipped
             </button>
           )}
-          <button className="btn" onClick={() => void importFrom('triggers:import', 'file')}>
-            Import…
-          </button>
-          <button
-            className="btn"
-            onClick={() => void actDone((saved) => (saved ? `Exported ${list.length} trigger${list.length === 1 ? '' : 's'}.` : null), 'triggers:export', list)}
-          >
-            Export…
-          </button>
-          <button className="btn" title="A GINA package (.gtp), as guilds share triggers" onClick={() => void importFrom('triggers:importGina', 'GINA package')}>
-            Import GINA…
-          </button>
-          <button
-            className="btn"
-            title="As a GINA package (.gtp): speech, text and timers go across; sounds do not"
-            onClick={() => void actDone((saved) => (saved ? `Exported ${list.length} trigger${list.length === 1 ? '' : 's'} for GINA.` : null), 'triggers:exportGina', list)}
-          >
-            Export GINA…
-          </button>
           <button
             className="btn"
             onClick={() => {
@@ -265,53 +258,93 @@ export function Triggers() {
         </div>
       )}
 
-      <GroupHealthCard />
-
-      <div className="split">
-        <div className="card" style={{ padding: 10 }}>
-          <FilterBox placeholder="Filter triggers…" label="Filter triggers" value={query} onChange={setQuery} width="100%" className="mb-8" />
-          <div className="tree">
-            {folders.length === 0 && <div className="empty">No triggers.</div>}
-            {folders.map(([folder, items]) => (
-              <div key={folder}>
-                <div className="tree-folder">{folder}</div>
-                {items.map((t) => (
-                  <div key={t.id} className={`tree-item${t.id === selected ? ' active' : ''}${t.enabled ? '' : ' disabled'}`} onClick={() => setSelected(t.id)}>
-                    <button className="name" title={t.name} aria-current={t.id === selected ? 'true' : undefined} onClick={() => setSelected(t.id)}>
-                      {t.name}
-                      {!t.enabled && <span className="faint"> (off)</span>}
-                    </button>
-                    <Switch on={t.enabled} title={t.enabled ? 'Enabled' : 'Disabled'} label={`${t.name} enabled`} onChange={(v) => void setEnabled(t.id, v)} />
+      <Tabs className="mb-16" label="Triggers view" value={tab} onChange={setTab} tabs={tabs} />
+      {/* The panel's own heading, for heading navigation from "Triggers". */}
+      <h2 className="sr-only">{tabs.find(([id]) => id === tab)?.[1]}</h2>
+      {tab === 'screen' && <GroupHealthCard />}
+      {tab === 'share' && (
+        <div className="stack">
+          <div className="card stack gap-12">
+            <h2>Legends Tracker files</h2>
+            <p className="hint m-0">Your triggers as one file, to keep or to pass on. Imported triggers join the list; Save changes keeps them.</p>
+            <div className="row">
+              <button className="btn" onClick={() => void importFrom('triggers:import', 'file')}>
+                Import…
+              </button>
+              <button
+                className="btn"
+                onClick={() => void actDone((saved) => (saved ? `Exported ${list.length} trigger${list.length === 1 ? '' : 's'}.` : null), 'triggers:export', list)}
+              >
+                Export…
+              </button>
+            </div>
+          </div>
+          <div className="card stack gap-12">
+            <h2>GINA packages</h2>
+            <p className="hint m-0">A .gtp package, as guilds share triggers. Speech, text and timers go across; sounds do not.</p>
+            <div className="row">
+              <button className="btn" onClick={() => void importFrom('triggers:importGina', 'GINA package')}>
+                Import GINA…
+              </button>
+              <button
+                className="btn"
+                onClick={() => void actDone((saved) => (saved ? `Exported ${list.length} trigger${list.length === 1 ? '' : 's'} for GINA.` : null), 'triggers:exportGina', list)}
+              >
+                Export GINA…
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {tab === 'list' && (
+        <>
+          <div className="split">
+            <div className="card" style={{ padding: 10 }}>
+              <FilterBox placeholder="Filter triggers…" label="Filter triggers" value={query} onChange={setQuery} width="100%" className="mb-8" />
+              <div className="tree">
+                {folders.length === 0 && <div className="empty">No triggers.</div>}
+                {folders.map(([folder, items]) => (
+                  <div key={folder}>
+                    <div className="tree-folder">{folder}</div>
+                    {items.map((t) => (
+                      <div key={t.id} className={`tree-item${t.id === selected ? ' active' : ''}${t.enabled ? '' : ' disabled'}`} onClick={() => setSelected(t.id)}>
+                        <button className="name" title={t.name} aria-current={t.id === selected ? 'true' : undefined} onClick={() => setSelected(t.id)}>
+                          {t.name}
+                          {!t.enabled && <span className="faint"> (off)</span>}
+                        </button>
+                        <Switch on={t.enabled} title={t.enabled ? 'Enabled' : 'Disabled'} label={`${t.name} enabled`} onChange={(v) => void setEnabled(t.id, v)} />
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
-            ))}
+            </div>
+
+            {current ? (
+              <TriggerEditor
+                key={current.id}
+                t={current}
+                folders={folderNames}
+                onChange={update}
+                onDelete={() => {
+                  setList((l) => l.filter((x) => x.id !== current.id))
+                  setSelected(null)
+                }}
+                onDuplicate={() => {
+                  const copy = { ...structuredClone(current), id: newId(), name: `${current.name} (copy)` }
+                  setList((l) => [...l, copy])
+                  setSelected(copy.id)
+                }}
+              />
+            ) : (
+              <div className="card empty">Select a trigger, or make a new one.</div>
+            )}
           </div>
-        </div>
 
-        {current ? (
-          <TriggerEditor
-            key={current.id}
-            t={current}
-            folders={folderNames}
-            onChange={update}
-            onDelete={() => {
-              setList((l) => l.filter((x) => x.id !== current.id))
-              setSelected(null)
-            }}
-            onDuplicate={() => {
-              const copy = { ...structuredClone(current), id: newId(), name: `${current.name} (copy)` }
-              setList((l) => [...l, copy])
-              setSelected(copy.id)
-            }}
-          />
-        ) : (
-          <div className="card empty">Select a trigger, or make a new one.</div>
-        )}
-      </div>
-
-      {/* The one test panel (Live and Spell Timers link here): the lines are matched against the selected trigger, and run for real through everything. */}
-      <TestPanel t={current} focus={wanted.current === TEST_CARD} />
+          {/* The one test panel (Live and Spell Timers link here): the lines are matched against the selected trigger, and run for real through everything. */}
+          <TestPanel t={current} focus={wanted.current === TEST_CARD} />
+        </>
+      )}
     </>
   )
 }

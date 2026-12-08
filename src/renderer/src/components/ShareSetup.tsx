@@ -3,7 +3,7 @@ import { act, showToast, showUndo } from '../toast'
 import type { SetupPreview } from '../../../shared/ipc'
 
 /**
- * Share my setup (FEAT-028), on Settings › General: triggers, spell rules, overlays, voice and Spell
+ * Share my setup (FEAT-028), on Settings › Data and support: triggers, spell rules, overlays, voice and Spell
  * Timers defaults in one file, for a friend or another PC. A file opened is listed first, each section
  * ticked or not, and applying it can be undone.
  */

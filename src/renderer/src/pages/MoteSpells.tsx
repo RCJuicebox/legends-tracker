@@ -132,7 +132,7 @@ export function MoteSpells({ go }: { go?: Go }) {
   if (!spellsLoaded)
     return (
       <div className="card empty">
-        The spell file is not loaded yet: check the game folder on <SettingsLink tab="general">Settings › General</SettingsLink>.
+        The spell file is not loaded yet: check the game folder on <SettingsLink tab="logs">Settings › Game and logs</SettingsLink>.
       </div>
     )
   if (!q.data) return q.error ? <Pending what="your casts" error={q.error} retry={q.reload} /> : <Pending what="your casts" />
@@ -218,7 +218,7 @@ export function MoteSpells({ go }: { go?: Go }) {
               gives its combine value in xp (a Superior 64), where on an item it gives a few xp, below its own rank only. A fragment gives twice its rank's mote. Every rank also
               takes −{UNIVERSAL.recovery}% recovery, −{UNIVERSAL.reuse}% reuse and −{UNIVERSAL.resist} off the resist modifier of resistable spells. The duration a rank adds is{' '}
               {go ? (
-                <button className="link-button inline" onClick={() => go('spells')}>
+                <button className="link-button inline" onClick={() => go('spells', 'durations')}>
                   Spell Timers' Rank bonuses
                 </button>
               ) : (

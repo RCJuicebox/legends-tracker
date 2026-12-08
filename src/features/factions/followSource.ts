@@ -99,8 +99,9 @@ export class FactionFollow {
    * since the last read did (`moved`) and the zone the player is in. `tracksFaction` reads the standings
    * for a tracked faction achievement though no plan is followed.
    */
-  async read(character: string, o: { zone: string; moved: Record<string, number>; tracksFaction: boolean }): Promise<void> {
-    const f = this.follows.get()[character]
+  async read(character: string, o: { zone: string; moved: Record<string, number>; tracksFaction: boolean; plan?: boolean }): Promise<void> {
+    // `plan: false` (the Factions module is off): the plan is neither read nor said, and stays as it was kept.
+    const f = o.plan === false ? undefined : this.follows.get()[character]
     if (!f && !o.tracksFaction) {
       this.view = null
       this.viewFor = character

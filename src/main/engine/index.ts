@@ -29,7 +29,7 @@ import { readSpellBook } from './spellBookLoad'
 import { IDLE_POLL_MS, LIVE_POLL_MS, LogFollower } from './logFollower'
 import { Throttled } from '../../core/throttle'
 import { UnreadLines } from '../../core/unreadLines'
-import type { EngineFeature } from './feature'
+import { gated, type EngineFeature } from './feature'
 import type { AppSettings, ArchiveStatus, CharacterSettings, FeedItem, Notification, OtherLog, SpellRule, WatchStatus } from '../../shared/types'
 import type { EngineEnv, EngineOutputs, EngineStore, MoteView, Speaker } from './contracts'
 import { jobs } from '../sources/jobs'
@@ -329,7 +329,7 @@ export class Engine {
     this.archiveTimer = setInterval(() => {
       void this.archiveCheck()
       void this.lookElsewhere()
-      // Another PC's log, while this PC's game is closed (Settings › Log files).
+      // Another PC's log, while this PC's game is closed (Settings › Game and logs).
       void this.followOtherPc()
       // Motes looted on other PCs since the last look.
       void this.moteHistory.others.check()
@@ -620,10 +620,17 @@ export class Engine {
 
   /**
    * A feature module's own part in following the log (the achievements overlay's tracking), after
-   * every built-in one: it sees each line once they all have.
+   * every built-in one: it sees each line once they all have. With `on` (an optional module's switch),
+   * it is given lines and laps only while that says so (`gated`), and `switched` is told when it
+   * goes off or comes back on.
    */
-  use(feature: EngineFeature): void {
-    this.features.push(feature)
+  use(feature: EngineFeature, on?: () => boolean, switched?: (on: boolean) => void): void {
+    this.features.push(on ? gated(feature, on, switched) : feature)
+  }
+
+  /** Ends the countdowns a feature started (`startTimer`) whose keys begin with `prefix`, saying nothing: its module was switched off. */
+  endTimers(prefix: string): void {
+    this.board.endWhere((t) => t.key.startsWith(prefix), 'cleared')
   }
 
   // ---- output ----
@@ -783,7 +790,7 @@ export class Engine {
   }
 
   /** Reads what was logged while the app was closed (see MoteCatchUp.catchUp). */
-  /** Motes looted on other PCs since the last look at their logs (Settings › Log files). */
+  /** Motes looted on other PCs since the last look at their logs (Settings › Game and logs). */
   checkOtherLogs(): Promise<void> {
     return this.moteHistory.others.check()
   }

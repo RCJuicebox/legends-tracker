@@ -159,7 +159,7 @@ describe('runGameStart', () => {
     const [run] = await runGameStart(dir, 'Kelwyn_test', [startKey(start)])
     expect(run).toMatchObject({ ok: true, output: 'done' })
     expect(readFileSync(join(dir, 'uifiles', 'Mine', 'started.txt'), 'utf8')).toBe('models Kelwyn_test')
-    // How it went shows with the skin, for Settings › UI.
+    // How it went shows with the skin, for Settings › Game UI.
     expect((await listSkinBuilds(dir)).find((b) => b.skin === 'Mine')?.lastStart).toMatchObject({ ok: true, output: 'done' })
   })
 

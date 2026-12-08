@@ -1,4 +1,5 @@
 import type { FeatureDeps } from '../main/appFeature'
+import type { ModuleId } from '../shared/modules'
 import { Factions } from './factions/main'
 import { SlayerPlanner } from './slayer/main'
 import { HunterPlanner } from './hunter/main'
@@ -13,6 +14,17 @@ import { CrawlGuide } from './crawl/main'
 
 /** Every feature module's log-history consumers, by name. */
 export const FEATURE_CONSUMERS = { ...Factions.consumers, ...SlayerPlanner.consumers, ...SkyTracker.consumers, ...EpicTracker.consumers, ...CrawlGuide.consumers }
+
+/**
+ * The counts that belong to optional modules alone, each with the modules that read it: with all of
+ * them off, the log history leaves it uncounted, and it reads what it missed when one is on again.
+ * The faction ledger and the kills are not here: Achievements, Slayer and Respawns read them whatever is off.
+ */
+export const CONSUMER_MODULES: Readonly<Record<string, readonly ModuleId[]>> = Object.fromEntries([
+  ...Object.keys(SkyTracker.consumers).map((k) => [k, ['sky']] as const),
+  ...Object.keys(EpicTracker.consumers).map((k) => [k, ['epics', 'spellquests']] as const),
+  ...Object.keys(CrawlGuide.consumers).map((k) => [k, ['crawl']] as const)
+])
 
 /** Every feature module, built. */
 export function createFeatures(d: FeatureDeps) {

@@ -271,7 +271,7 @@ export function PlanTab({ character, view }: { character: string; view: FactionV
   if (data.noAchievementList)
     return (
       <div className="card empty">
-        No faction achievements to plan: the game folder set on <SettingsLink tab="general">Settings › General</SettingsLink> has no achievement list
+        No faction achievements to plan: the game folder set on <SettingsLink tab="logs">Settings › Game and logs</SettingsLink> has no achievement list
         (Resources/Achievements/AchievementsClient.txt). Check that it is the EverQuest Legends folder.
       </div>
     )

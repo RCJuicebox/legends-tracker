@@ -10,7 +10,7 @@ import { paceNow, planSlayer, slayerPlanView } from '../features/slayer/core'
 import { routeByZone, routeHere, type RoutePart } from '../core/route'
 import type { AchievementsExport } from './achievements'
 import type { AppContext } from './context'
-import type { AppFeature, TrackContext } from './appFeature'
+import { modulesOn, type AppFeature, type TrackContext } from './appFeature'
 import type { EngineFeature } from './engine'
 import { handle } from './ipc/handle'
 import { log } from './log'
@@ -75,6 +75,28 @@ export class LiveAchievements implements AppFeature {
   private pageAt = 0
 
   constructor(private readonly ctx: AppContext) {}
+
+  // Each planner's part is read only while its module is on (src/shared/modules.ts): off, its plan is
+  // not followed or made and it has no part of the track. The standings and the kills since the export
+  // are not the planners': they are read through `ctx` whatever the switches say.
+  private get factions(): AppContext['factions'] | undefined {
+    return modulesOn(this.ctx, 'factions') ? this.ctx.factions : undefined
+  }
+  private get slayer(): AppContext['slayer'] | undefined {
+    return modulesOn(this.ctx, 'slayer') ? this.ctx.slayer : undefined
+  }
+  private get hunter(): AppContext['hunter'] | undefined {
+    return modulesOn(this.ctx, 'hunter') ? this.ctx.hunter : undefined
+  }
+
+  /** A module was switched: what the overlay shows is read again at once, and told without the parts now off. */
+  modulesChanged(): void {
+    this.slayerPlan = null
+    this.slayerParts = []
+    this.hunterParts = []
+    this.sweptAt = 0
+    if (this.character) this.publish()
+  }
 
   /** Its part in following the log: it sees each line after everything else has. */
   readonly feature: EngineFeature = {
@@ -220,11 +242,12 @@ export class LiveAchievements implements AppFeature {
   private async readFaction(character: string): Promise<void> {
     const follow = this.ctx.factions?.follow
     if (!follow) return
-    // A faction achievement tracked wants its standing, plan or no plan.
+    // A faction achievement tracked wants its standing, plan or no plan, and with Factions off too:
+    // the standings are the achievements' own. The plan is followed only while Factions is on.
     const tracksFaction = (this.marks?.tracked ?? []).some((k) => k.startsWith(`${FACTION_SECTION} > `))
     const moved = this.moved
     this.moved = {}
-    await follow.read(character, { zone: this.zone, moved, tracksFaction })
+    await follow.read(character, { zone: this.zone, moved, tracksFaction, plan: !!this.factions })
   }
 
   /** A page followed a plan or picked a step: read where it stands now, and tell the overlay. */
@@ -244,9 +267,11 @@ export class LiveAchievements implements AppFeature {
 
   private async readSlayer(character: string): Promise<void> {
     await this.achievementsExport(character)
+    // The kills since the export are the achievements' own (Achievements › Slayer, the tracked
+    // achievements, the overlay's counts): read with the Slayer module off too. Its plan is not.
     await this.ctx.slayer?.live?.read(character)
     // The Hunter named left move with the kills too: the zone view's Hunter part (FEAT-031).
-    this.hunterParts = (await this.ctx.hunter?.routeParts(this.ctx, character).catch(() => null)) ?? []
+    this.hunterParts = (await this.hunter?.routeParts(this.ctx, character).catch(() => null)) ?? []
   }
 
   /**
@@ -254,10 +279,11 @@ export class LiveAchievements implements AppFeature {
    * counts as they are now (the export's and the kills since), the camps as the page reads them.
    */
   private async readSlayerPlan(character: string): Promise<void> {
-    const live = this.ctx.slayer?.live
+    const live = this.slayer?.live
     const view = live?.character === character ? live.view : null
-    const got = view ? await this.ctx.slayer?.forOverlay(this.ctx, character, view.exportAt) : null
-    if (!view || !got || got.data.export?.modified !== view.exportAt) {
+    const got = view ? await this.slayer?.forOverlay(this.ctx, character, view.exportAt) : null
+    // Slayer switched off while that was read: no plan, and nothing said of it.
+    if (!view || !got || !this.slayer || got.data.export?.modified !== view.exportAt) {
       this.slayerPlan = null
       return
     }
@@ -395,7 +421,7 @@ export class LiveAchievements implements AppFeature {
 
   /** Whether anything shows the track now: the achievements overlay up, a plan followed (its cues are spoken), or a page open on it. */
   private shown(character: string, now: number): boolean {
-    if (this.ctx.factions?.follow?.has(character)) return true
+    if (this.factions?.follow?.has(character)) return true
     if (this.ctx.overlays.isShown && this.ctx.store.settings.get().overlays.some((o) => o.kind === 'achievements' && o.visible)) return true
     return now - this.pageAt < PAGE_MS && this.ctx.windows.mainShown
   }
@@ -438,12 +464,17 @@ export class LiveAchievements implements AppFeature {
       hunter: null,
       epics: null,
       crawl: null,
-      slayerPlan: this.slayerPlan,
+      // A read in flight when its module went off can still leave a plan here: not told while it is off.
+      slayerPlan: this.slayer ? this.slayerPlan : null,
       tracked: this.trackedAchievements(),
       visited: this.visitedSinceExport()
     }
-    for (const f of this.ctx.features ?? []) if (f !== this && f.track) Object.assign(track, f.track(at))
-    const route = routeByZone([...(this.ctx.factions?.follow?.stepsLeft(this.character) ?? []), ...(this.slayerPlan ? this.slayerParts : []), ...this.hunterParts])
+    for (const f of this.ctx.features ?? []) if (f !== this && f.track && (!f.modules || modulesOn(this.ctx, ...f.modules))) Object.assign(track, f.track(at))
+    const route = routeByZone([
+      ...(this.factions?.follow?.stepsLeft(this.character) ?? []),
+      ...(this.slayer && this.slayerPlan ? this.slayerParts : []),
+      ...(this.hunter ? this.hunterParts : [])
+    ])
     if (route.length) track.route = route
     const here = routeHere(route, this.zone)
     if (here && here.planners > 1) track.here = here

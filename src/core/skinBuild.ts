@@ -11,7 +11,7 @@ import { parseGroupHealthProfile, type GroupHealthProfile } from './groupHealth'
 //
 // It can also name a command to run each time the game starts (a script that puts back game files the
 // launcher's check replaces, say), the same way; the app runs it only once the player has switched it
-// on, on Settings › UI, with the whole command in view:
+// on, on Settings › Game UI, with the whole command in view:
 //
 //   "onGameStart": { "label": "Live player models", "command": ["C:/…/python.exe", "C:/…/models.py"] }
 //
@@ -35,7 +35,7 @@ export interface SkinBuild {
   bagLayout?: BagLayoutSpec
   /** A command to run each time the game starts, once the player switches it on. */
   onGameStart?: SkinCommand
-  /** The skin labels the rows of the Loadouts tab with names the player gives (Settings › UI). */
+  /** The skin labels the rows of the Loadouts tab with names the player gives (Settings › Game UI). */
   loadoutNames?: LoadoutNamesSpec
   /** The skin draws a best-in-slot panel beside the Storage window's lists (src/core/storageMarks.ts). */
   storageMarks?: boolean
@@ -171,7 +171,7 @@ export function readBagSlots(exportText: string, spec: BagLayoutSpec): BagSlot[]
 
 // A skin can label the rows of the Inventory window's Loadouts tab: the game keeps no name for a loadout,
 // so the skin draws a name over each row, by row number, from LOADOUT_NAMES_FILE in its folder, which
-// Settings › UI writes before it runs the rebuild:
+// Settings › Game UI writes before it runs the rebuild:
 //
 //   "loadoutNames": { "rows": 6, "maxLength": 28 }        in the skin's file
 //   { "version": 1, "names": { "1": "Slayer / pet AFK" } }  in LOADOUT_NAMES_FILE

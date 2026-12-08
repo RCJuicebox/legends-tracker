@@ -396,3 +396,30 @@ describe('the player’s /loc (FEAT-023)', () => {
     expect(s.live.location).toBeNull()
   })
 })
+
+describe('a feature whose module is off (Settings › Modules)', () => {
+  it('has no part of the track, and has it back at once when its module is switched on', async () => {
+    const s = setup()
+    const ctx = (s.live as unknown as { ctx: AppContext }).ctx
+    const settings: { modules: Record<string, boolean> } = { modules: {} }
+    ;(ctx.store.settings as unknown as { get: () => unknown }).get = () => ({ achievementCues: false, overlays: [], ...settings })
+    const asked: string[] = []
+    const part = (id: string, modules?: string[]) => ({ id, modules, register: () => {}, track: () => (asked.push(id), id === 'sky' ? { crawl: { zone: 'sky' } } : {}) })
+    ctx.features = [part('core'), part('sky', ['sky']), part('pair', ['epics', 'spellquests']), part('slayer', ['slayer'])] as never
+    s.status.zone = 'Befallen'
+    s.live.watch(true)
+    await s.tick(1000)
+    // Sky, Epics and Spell Quests are off until switched on; Slayer is on, and what is no module always is.
+    expect(new Set(asked.splice(0))).toEqual(new Set(['core', 'slayer']))
+    expect(s.live.view?.crawl).toBeNull()
+
+    settings.modules = { sky: true, spellquests: true, slayer: false }
+    s.live.modulesChanged()
+    expect(new Set(asked.splice(0))).toEqual(new Set(['core', 'sky', 'pair']))
+    expect(s.live.view?.crawl).toEqual({ zone: 'sky' })
+    // And everything is read again at the next lap, however recent the last sweep.
+    s.taken()
+    await s.tick(1200)
+    expect(s.taken()).toEqual(['Marks', 'Faction', 'Slayer', 'Skills', 'Visits'])
+  })
+})

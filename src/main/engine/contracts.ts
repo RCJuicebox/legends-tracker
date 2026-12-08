@@ -62,7 +62,7 @@ export interface EngineEnv {
   localBuild?: boolean
   /** Reads mote history in place of the worker thread; for tests. */
   scanMotes?: MoteScanner
-  /** Other PCs' Logs folders (Settings › Log files), for the motes looted there. */
+  /** Other PCs' Logs folders (Settings › Game and logs), for the motes looted there. */
   logFolders?: OtherLogFolders
   /** Whether a character has memorized a spell in its logs (MemorizedSpells): the trio proof's word on casts. */
   memorized?: (character: string, spell: string) => boolean

@@ -135,7 +135,7 @@ export function Buffs() {
       <NotWatching what="buffs landing on you and your group" />
       {!v.spellsLoaded && (
         <div className="notice bad mb-16">
-          The spell file is not loaded yet: set the game folder on <SettingsLink tab="general">Settings › General</SettingsLink>.
+          The spell file is not loaded yet: set the game folder on <SettingsLink tab="logs">Settings › Game and logs</SettingsLink>.
         </div>
       )}
 

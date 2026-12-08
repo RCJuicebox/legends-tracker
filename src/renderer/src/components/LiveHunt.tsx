@@ -1,6 +1,6 @@
 import type { HunterTrackView, SlayerRow } from '../../../shared/tracking'
 import { duration, num, timeOfDay } from '../../../core/format'
-import { useAchievementTrack } from '../hooks'
+import { useAchievementTrack, useModule } from '../hooks'
 import { useActions, useLive, useSettled } from '../state'
 import { Switch } from './ui'
 import { ago } from '../api'
@@ -22,13 +22,16 @@ export function HuntCards({ go }: { go: Go }) {
   const watching = useLive((l) => l.status.watching)
   const zone = useLive((l) => l.status.zone)
   const now = useNow(15_000)
-  const hunter = track?.hunter ?? null
-  const slayer = (track?.slayer?.rows ?? []).filter((r) => r.since > 0 && r.last > 0).sort((a, b) => b.last - a.last)
+  // Each card is its module's (Settings › Modules): with one off, the other has the row to itself.
+  const hunterOn = useModule('hunter')
+  const slayerOn = useModule('slayer')
+  const hunter = hunterOn ? (track?.hunter ?? null) : null
+  const slayer = slayerOn ? (track?.slayer?.rows ?? []).filter((r) => r.since > 0 && r.last > 0).sort((a, b) => b.last - a.last) : []
   if (!watching || !track || (!hunter && !slayer.length)) return null
   return (
-    <div className="grid two mb-16">
-      <HunterCard hunter={hunter} zone={zone} now={now} go={go} />
-      <SlayerCard rows={slayer} now={now} go={go} />
+    <div className={`grid${hunterOn && slayerOn ? ' two' : ''} mb-16`}>
+      {hunterOn && <HunterCard hunter={hunter} zone={zone} now={now} go={go} />}
+      {slayerOn && <SlayerCard rows={slayer} now={now} go={go} />}
     </div>
   )
 }
@@ -52,7 +55,7 @@ function HunterCard({ hunter, zone, now, go }: { hunter: HunterTrackView | null;
           Notify me
         </label>
         <button className="link-button inline small" onClick={() => go('hunter')}>
-          Plan › Hunter
+          Goals › Hunter
         </button>
       </div>
       {down.map((d) => (
@@ -106,7 +109,7 @@ function SlayerCard({ rows, now, go }: { rows: SlayerRow[]; now: number; go: Go 
         </h2>
         <span className="spacer" />
         <button className="link-button inline small" onClick={() => go('slayer')}>
-          Plan › Slayer
+          Goals › Slayer
         </button>
       </div>
       {rows.slice(0, SLAYER_ROWS).map((r) => {

@@ -55,7 +55,7 @@ import { cacheDir } from '../../main/paths'
 import { log } from '../../main/log'
 import { everyStretch, readForward, type HistoryConsumer, type HistoryWhere, type LogHistory } from '../../main/sources/logHistory'
 import type { AppContext } from '../../main/context'
-import type { AppFeature, FeatureDeps, TrackContext } from '../../main/appFeature'
+import { modulesOn, type AppFeature, type FeatureDeps, type TrackContext } from '../../main/appFeature'
 import type { AchievementTrack } from '../../shared/tracking'
 import { FactionFollow } from './followSource'
 import { gameFolderNames, SettledReads } from '../../main/exportFiles'
@@ -836,6 +836,7 @@ const factionDaysConsumer: HistoryConsumer<FactionDays> = {
  */
 export class Factions implements AppFeature {
   readonly id = 'factions'
+  readonly modules = ['factions'] as const
   /** What it counts over each character's log and archives, under these names in log-history.json. */
   static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = {
     [HISTORY_KEY]: factionConsumer,
@@ -894,6 +895,8 @@ export class Factions implements AppFeature {
       id: 'factions',
       line: (line) => {
         if (!line.text.startsWith('Your faction standing with ') && !line.text.startsWith('Outputfile Complete:')) return false
+        // The line is still its own with the module off (it is no unread line); there is no page to tell.
+        if (!modulesOn(ctx, 'factions')) return true
         if (told) clearTimeout(told)
         told = setTimeout(() => {
           told = null
@@ -947,7 +950,7 @@ export class Factions implements AppFeature {
     const plans = new Map<string, { at: number; data: ReturnType<typeof planData> }>()
     handle('factions:plan', async (character, refresh, wide) => {
       assertCharacterKey(character)
-      if (!ctx.installDir()) throw new Error('Choose the game folder on Settings › General first.')
+      if (!ctx.installDir()) throw new Error('Choose the game folder on Settings › Game and logs first.')
       const key = `${character}|${wide === true}`
       const had = plans.get(key)
       if (!refresh && had && Date.now() - had.at < PLAN_SHARED_MS) return had.data

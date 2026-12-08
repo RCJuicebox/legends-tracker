@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { useInvoke } from '../hooks'
-import { act, showError, showToast } from '../toast'
+import { showError, showToast } from '../toast'
 import { Ago, ErrorText, Pending, WithCommands } from '../components/ui'
 import type { SourceView } from '../../../shared/ipc'
 
@@ -74,11 +74,6 @@ export function DataSources() {
       <div className="page-head">
         <div>
           <p>Where everything the app shows comes from, and how each source last fared. If a page is empty or out of date, the answer is usually here.</p>
-        </div>
-        <div className="actions">
-          <button className="btn" onClick={() => void act('app:openLogs')}>
-            Open log folder
-          </button>
         </div>
       </div>
       {!rows ? (

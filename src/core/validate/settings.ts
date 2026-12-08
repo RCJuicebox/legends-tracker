@@ -60,7 +60,7 @@ export function numbers(v: unknown): number[] {
   return Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : []
 }
 
-/** The optional modules turned on or off: a page id to a switch, nothing else. */
+/** The optional modules turned on or off: a module id to a switch, nothing else. */
 export function modules(v: unknown, fb: Record<string, boolean>): Record<string, boolean> {
   if (!isObj(v)) return fb
   const out: Record<string, boolean> = {}

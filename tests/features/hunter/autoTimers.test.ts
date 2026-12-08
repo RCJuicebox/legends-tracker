@@ -56,4 +56,45 @@ describe('a wanted Hunter named that dies starts its timer (FEAT-038)', () => {
     expect(started[0].seconds).toBeGreaterThan(0)
     expect(line('You have slain a giant rat!')).toBe(false)
   })
+
+  it('ends the timers it started when Hunter is switched off, or Slayer under it (Settings › Modules)', async () => {
+    const { gated } = await import('../../../src/main/engine/feature')
+    const features: EngineFeature[] = []
+    const ended: string[] = []
+    const started: string[] = []
+    const settings = { overlays: [{ id: 'respawns' }], modules: {} as Record<string, boolean> }
+    const ctx = {
+      engine: {
+        use: (f: EngineFeature, on?: () => boolean, switched?: (on: boolean) => void) => features.push(on ? gated(f, on, switched) : f),
+        status: { zone: 'Befallen' },
+        startTimer: (t: { key: string }) => started.push(t.key),
+        endTimers: (prefix: string) => ended.push(prefix),
+        pushFeed: () => {}
+      },
+      store: { triggers: { get: () => [] }, settings: { get: () => settings }, respawns: { get: () => ({}) } }
+    } as unknown as AppContext
+    const hunter = new HunterPlanner(new LogHistory(join(h.dir, 'log-history.json'), {}), h.dir)
+    hunter.register(ctx)
+    const exported = { file: 'x', modified: 0, sections: parseAchievements(['EverQuest: Hunter', 'I\tHunter of Befallen', 'I\t\tGynok Moltor'].join('\n')).sections }
+    hunter.track({ character: 'Kelwyn_neriak', zone: 'Befallen', exported } as never)
+    const part = features.find((f) => f.id === 'hunter')!
+    const line = (text: string) => part.line!({ time: 1000, text } as never)
+    await h.handlers.get('hunter:autoTimers')!(OWN, true)
+    expect(line('You have slain Gynok Moltor!')).toBe(true)
+    expect(started).toEqual(['hunter:gynok moltor'])
+
+    // Slayer off: Hunter waits, its timers end, and a named dying starts none.
+    settings.modules = { slayer: false }
+    part.reconfigure?.()
+    expect(ended).toEqual(['hunter:'])
+    expect(line('You have slain Gynok Moltor!')).toBeUndefined()
+    expect(started).toHaveLength(1)
+
+    // Back on: at work again, and nothing ended a second time.
+    settings.modules = {}
+    part.reconfigure?.()
+    expect(line('You have slain Gynok Moltor!')).toBe(true)
+    expect(started).toHaveLength(2)
+    expect(ended).toEqual(['hunter:'])
+  })
 })

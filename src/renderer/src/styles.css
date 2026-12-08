@@ -1867,6 +1867,135 @@ details:not(.info) > summary::before {
   letter-spacing: 0;
 }
 
+/* The pages switched off (Settings › Modules), behind one quiet row after the last group: there to be
+   found, without the weight of a page. */
+.nav-more {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.nav-more svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.7;
+}
+.nav-more .count {
+  background: none;
+  color: var(--text-3);
+  border: 1px solid var(--line);
+}
+
+/* A tab's panel kept in the page while another tab shows, so what was being edited in it is still
+   there on the way back: the stack's own display would show it. */
+.stack[hidden] {
+  display: none;
+}
+
+/* A line that carries weight in a card (a version, a total). */
+.strong {
+  font-weight: 650;
+}
+/* A hint under a switch's words, on its own line. */
+.block {
+  display: block;
+}
+/* What belongs to the switch above it: set in to the switch's words. */
+.indent-switch {
+  margin-left: 42px;
+}
+
+/* ---------- Settings › Modules ---------- */
+
+.module-group {
+  margin-bottom: 22px;
+}
+.module-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 2px 8px;
+}
+/* A group's name reads as a card's heading does, and as its name in the sidebar. */
+.module-group-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.module-card {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+/* Off: the card steps back, its switch and name still plain to read. */
+.module-card.off {
+  background: transparent;
+  box-shadow: none;
+}
+.module-card.off .module-summary {
+  color: var(--text-3);
+}
+.module-name {
+  margin: 0;
+  font-size: 15px;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.module-summary {
+  margin: 0;
+  max-width: 900px;
+  line-height: 1.45;
+}
+.module-note {
+  margin-left: 48px;
+}
+.module-state.off {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--text-3);
+}
+.module-state.idle {
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--green) 40%, transparent);
+  color: var(--text-2);
+}
+/* The switches inside a module, set in from its own. */
+.module-parts {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0 48px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.module-part-summary {
+  display: block;
+}
+
+/* A short window (a 1080 screen at 125%, or one not maximised): the rows draw closer, so the whole
+   list and the foot fit before anything has to scroll under the foot. */
+@media (max-height: 980px) {
+  .sidebar {
+    padding-top: 8px;
+    gap: 1px;
+  }
+  .nav-item {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .nav-group {
+    margin-top: 8px;
+    margin-bottom: 2px;
+  }
+  .sidebar-foot {
+    padding: 8px 12px;
+    gap: 3px;
+  }
+}
+
 /* ---------- gear page inputs and stat blocks ---------- */
 
 .inv-search,

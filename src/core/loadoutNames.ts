@@ -1,4 +1,4 @@
-// Loadout names (Settings › UI): the game keeps no name for a loadout, so Legends Tracker writes them into a
+// Loadout names (Settings › Game UI): the game keeps no name for a loadout, so Legends Tracker writes them into a
 // UI skin, over the Inventory window's Loadouts tab. The client fills the loadout list's first four columns
 // by position (#, Race, Primary Class, Secondary Classes), so a fifth, "Use", stays empty, and a fixed label
 // sits over each of its rows, by row number: a loadout deleted or added in the middle moves the others.
@@ -15,7 +15,7 @@
 
 import { isSkinName } from './skinBuild'
 
-/** Settings › UI's Loadout names: the names kept, the skin they go to, and the skins there are. */
+/** Settings › Game UI's Loadout names: the names kept, the skin they go to, and the skins there are. */
 export interface LoadoutNamesView {
   names: Record<string, string>
   /** The skin chosen: the one last written to, else the character's. */

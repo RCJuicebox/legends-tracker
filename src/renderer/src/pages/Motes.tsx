@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { useRemembered } from '../remember'
+import { useModule } from '../hooks'
 import { Tabs } from '../components/ui'
 import { TAB_KEY, type Go, type MotesTab } from '../nav'
 import { Gear } from './Gear'
@@ -31,17 +33,22 @@ const INTRO: Record<Exclude<MotesTab, 'runs' | 'crawl' | 'xp'>, string> = {
   next: 'Best merge and Spell upgrades in one list, buffs included: the most gained per mote first, where that can be said.'
 }
 
+/** The tabs that are Dungeon crawls' own (an optional module): gone while it is off. */
+const CRAWL_TABS: readonly MotesTab[] = ['crawl', 'xp']
+
 export function Motes({ go }: { go?: Go }) {
   const [saved, setTab] = useRemembered<MotesTab>(TAB_KEY.motes, 'runs')
-  const tab = TABS.some(([id]) => id === saved) ? saved : 'runs'
+  const crawls = useModule('crawl')
+  const tabs = useMemo(() => (crawls ? TABS : TABS.filter(([id]) => !CRAWL_TABS.includes(id))), [crawls])
+  const tab = tabs.some(([id]) => id === saved) ? saved : 'runs'
   return (
     <>
       <div className="page-head">
         <h1>Motes</h1>
       </div>
-      <Tabs className="mb-16" label="Motes view" value={tab} onChange={setTab} tabs={TABS} />
+      <Tabs className="mb-16" label="Motes view" value={tab} onChange={setTab} tabs={tabs} />
       {/* The panel's own heading, for heading navigation from "Motes" (LT-707). */}
-      <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
+      <h2 className="sr-only">{tabs.find(([id]) => id === tab)?.[1]}</h2>
       {tab === 'runs' ? (
         <MoteRuns />
       ) : tab === 'crawl' ? (

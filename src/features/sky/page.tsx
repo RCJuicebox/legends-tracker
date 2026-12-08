@@ -118,7 +118,7 @@ export function Sky() {
         <Pending error={chars.error} retry={chars.reload} what="your characters" />
       ) : !character ? (
         <div className="card empty">
-          No character yet. Choose the game folder on <SettingsLink tab="general">Settings › General</SettingsLink>, then play with logging on (/log on).
+          No character yet. Choose the game folder on <SettingsLink tab="logs">Settings › Game and logs</SettingsLink>, then play with logging on (/log on).
         </div>
       ) : !s ? (
         <Pending error={q.error} retry={q.reload} doing={`Reading ${who(character)}’s log`} />

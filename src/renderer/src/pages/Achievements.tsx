@@ -4,7 +4,7 @@ import { api } from '../api'
 import { useRemembered } from '../remember'
 import { GoContext } from '../nav'
 import { useCharacterChoice } from '../character'
-import { useAchievementTrack, useInvoke } from '../hooks'
+import { useAchievementTrack, useInvoke, useModule } from '../hooks'
 import { planSlayer, type CampSource } from '../../../features/slayer/core'
 import { RaceSayer } from '../../../features/slayer/RaceSayer'
 import type { SlayerStepHint } from './AchievementRows'
@@ -76,7 +76,8 @@ export function Achievements() {
   // The places entered since the export, for the Exploration objectives the log ticks before the next export (LT-732).
   const visited = useMemo(() => (track && view && track.character.toLowerCase() === view.character.toLowerCase() && track.visited ? track.visited : {}), [track, view])
   // Plan › Slayer's step for each open Slayer achievement, drawn under it in place of eqlwiki's census (LT-654).
-  const planQ = useInvoke(character ? 'slayer:plan' : null, [character])
+  const slayerOn = useModule('slayer')
+  const planQ = useInvoke(character && slayerOn ? 'slayer:plan' : null, [character])
   const steps = useMemo(() => {
     const out = new Map<string, SlayerStepHint>()
     if (!planQ.data || planQ.data.data.character !== character) return out
@@ -355,7 +356,7 @@ export function Achievements() {
         </button>
       </div>
 
-      {curCat === 'Slayer' && go && (
+      {curCat === 'Slayer' && go && slayerOn && (
         <div className="notice row mb-16">
           <span className="grow">Where to kill for these quickest, step by step, with the raid lockouts beside: the Slayer page.</span>
           <button className="btn small" onClick={() => go('slayer')}>

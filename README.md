@@ -136,7 +136,7 @@ tells you little.
 
 The first page. The sidebar's groups (Play, Character, Goals, Cues) fold at a click on their
 names, and Settings sits at the sidebar's foot, over who is being watched. **Start watching** and **Stop watching** follow the character log
-chosen on Settings › Log files; **Arrange overlays** and **Mute** sit beside them. Below:
+chosen on Settings › Game and logs; **Arrange overlays** and **Mute** sit beside them. Below:
 
 - **Getting set up**, a checklist shown until every step is done or it is hidden: the game folder
   (so spells can be timed), the character log, your classes and levels (Stats), where sound plays
@@ -304,12 +304,15 @@ layout tab sets how many cells go on a line, bag by bag, for your bags, bank and
 your inventory export's bag sizes. **Save and rebuild** writes the layout to `uifiles\<skin>\bag-layout.json`
 and runs the skin's rebuild, so the game draws the bags that way at its next `/loadskin`.
 
-A skin that is built by a script can ask for a **Rebuild** button; it sits beside the game folder on
-Settings › General (see [Settings](#settings)).
+A skin that is built by a script can ask for a **Rebuild** button; it is on Settings › Game UI (see
+[Settings](#settings)).
 
 ## Spell timers
 
-Every spell you cast is tracked automatically. No trigger needed.
+Every spell you cast is tracked automatically. No trigger needed. The page has three tabs: **Your
+spells** (your duration focus effects and every spell you have cast, each with its own tracking and
+cues), **Defaults and cues** (what is tracked and said for every spell unless a spell says otherwise)
+and **Durations** (what the durations rest on).
 
 1. `You begin casting X.` opens a pending cast.
 2. The spell's own landing text, from the client's `spells_us_str.txt`, names the target and starts
@@ -429,13 +432,18 @@ opens it.
 The sound library is the game's own `AudioTriggers\default` and `shared` folders plus the app's
 `sounds` folder.
 
-**Group health** (at the foot of Triggers, off until you turn it on) says a word when a group member's
+The page has three tabs: **Triggers** (the list, the editor and the Test card), **Health and mana**
+(the cues read off the screen, below; an optional module, so the tab is there only while **Health and
+mana cues** is on under Settings › Modules) and **Import and export** (your triggers as a file, and
+GINA packages).
+
+**Group health** (on Triggers › Health and mana, off until you turn it on) says a word when a group member's
 health falls to a line you set (25% unless you change it). The log never prints anyone's health, so
 the app watches the health bars of JuiceboxUI's Group window on the screen while the game runs and is
 in front: the window has to be in view, and the stock window's textured bars do not read. Each member
 is said once as they fall to the line, two samples in a row, and again only after they are back ten
 points over it; one at 0 (dead, or in another zone) is never said. The members' names are read off the
-window once its rows are found. What it costs is small and is logged (Settings › Data sources shows what
+window once its rows are found. What it costs is small and is logged (Settings › Data and support shows what
 it watches).
 
 It reads JuiceboxUI's flat bars by their colours and shape. Another skin whose bars are flat colour in
@@ -1099,7 +1107,7 @@ weekly, read only the pages edited since. Best merge is on the Motes page.
 
 ## Log files
 
-A tab of Settings. **Follow** on a character log's row picks the log the app watches: the timers, the meter, the overlays
+Settings › Game and logs, under the game folder. **Follow** on a character log's row picks the log the app watches: the timers, the meter, the overlays
 and the character pages are for that character. A switch under the list starts watching it as the
 app opens.
 
@@ -1120,44 +1128,76 @@ No path loses a line. An archive interrupted by the app closing is finished on t
 
 ## Data sources
 
-A tab of Settings. Every place the app's information comes from reports how its last read went, so
+Settings › Data and support. Every place the app's information comes from reports how its last read went, so
 nothing fails quietly. The tab groups them: your logs (the chat log, log history, mote history), the game's files
 (spell data, game tables, icons, the character exports), eqlwiki.com (item lookups, the item
 catalog, recipes, pet pages) and eqlegendstools.com (gear eqlwiki has no page for yet), the screen (OCR reads) and the app itself (Windows voices, the Kokoro voices' download, updates).
 Each row says what the source is for, its state (OK, due a refresh, failed, not there, reading, not
 read yet), what was read, the last error and when it last read well, with **Refresh** where reading
-it again makes sense. If a page is empty or out of date, the answer is usually here. **Open log
-folder** opens the app's own `logs` folder.
+it again makes sense. If a page is empty or out of date, the answer is usually here. Below the
+sources on the same tab are **Share my setup** and **If something is wrong** (see [Settings](#settings)).
 
 ## Settings
 
-Six tabs: **General** (below), **Modules**, then [Overlays](#overlays), [Audio](#audio), [Log files](#log-files)
-and [Data sources](#data-sources), each of them set once and seldom opened again. **Modules** turns
-on the optional modules, pages for a part of the game not everyone plays ([Plane of Sky](#plane-of-sky), [Epics](#epics), [Reincarnation](#reincarnation)):
-off, a module's page leaves the sidebar, and what it keeps waits for when it is on again. What one page
-alone uses is set on that page: the damage meter's fights and sessions under the meter, and what
-Spell Timers tracks and says by default on Spell Timers.
+Seven tabs, each a subject: **General** (the app itself, below), **Modules** (which optional parts of
+the app are at work, below), **Game and logs** (the game folder and [Log files](#log-files)),
+[Overlays](#overlays), [Audio](#audio), **Game UI** (the skins the app builds, and what runs when the
+game starts) and **Data and support** ([Data sources](#data-sources), sharing your setup, and what a
+bug report needs). What one page alone uses is set on that page: the damage meter's fights and
+sessions under the meter, and what Spell Timers tracks and says by default on Spell Timers.
+
+### Modules
+
+The parts of the app you can do without, each with a switch, listed under the sidebar group it belongs
+to: **Loot phone alert** (Play); **Tradeskills** and **Dungeon crawls** (Character); **Factions**,
+**Slayer**, **Hunter**, [Plane of Sky](#plane-of-sky), [Epics](#epics), **Spell Quests** and
+[Reincarnation](#reincarnation) (Goals); **Health and mana cues** (Cues). Live, Damage Meter, Loot,
+Respawns, Stats, Gear, Motes, Achievements, Spell Timers, Buffs and Triggers are the app itself and
+are always on. Everything the app did before it had switches is on until you turn it off; Plane of
+Sky, Epics, Spell Quests and Reincarnation are off until you turn them on.
+
+A module that is off does no work, and is not merely hidden: its page leaves the sidebar (or its tab
+leaves the page it is on: Motes › Crawl route and Crawl XP, Loot › Phone alert, Triggers › Health and
+mana), it is given no log lines and no laps of the clock, it counts nothing over your logs, it has no
+part of the achievements overlay, the screen is not read for it, and the app refuses calls to it.
+What it saved is kept, and is there when you switch it on again; one that counts over your logs (Plane
+of Sky, Epics, the crawl runs) reads what it missed then. Each card says where the module stands:
+**On**; **Off**; **Waiting for** another module it is built on (Hunter is built on Slayer's spawns and
+map: switched on, it still waits while Slayer is off, and comes back with it); or **On, idle**, when
+it is on with nothing set up inside it yet. The ⓘ beside the name says exactly what stops. A module's
+own inner switches (the loot alert's Send, the AA bar read, the plan-step cues, the named-down
+notices, the group health cue) are on its card too, the same settings as on its page. **Back to the
+defaults** puts every switch back. A few things stay on whatever the switches say, because pages that
+are always there read them: faction changes and kills are still counted (Achievements, the
+achievements tracked on its overlay, Respawns › Kill counts) with Factions and Slayer off, and
+Tradeskills, which does no background work, is only hidden. Hunter's respawn timers end when it goes
+off; a crawl run in hand is kept, without the rares killed meanwhile. With pages switched off, **More pages** at the foot of the sidebar's list says how many and
+opens this tab; a link to a page that is off leads here too.
+
+### General
 
 **Appearance** is System, Light or Dark (System follows Windows); the overlays keep the dark set
 over the game either way. Every colour is a token in `styles.css`, with the light set beside the
 dark one.
 
-- The version, **Check for updates** (or **Restart and update**), **Restart into updates by itself**
-  (see [Updates](#updates)), **Open log folder**, and **Copy
-  diagnostics**: the version, your PC, the settings that matter, each process's memory and CPU (see
-  [Measuring](#measuring)) and the end of the app's log, ready to paste into a bug report, with no
-  keys and no Windows user name.
-- **Game**: the game folder (the character log is chosen on the Log files tab), a **Rebuild** button
-  for each UI skin in it that asks for one (a `legends-tracker.json` in the skin's folder names the
-  command: a program by its full path, and its arguments; it runs for the character the character pages
-  show, and the first time a skin's button would run a program the whole command is shown and nothing
-  runs until you agree: a skin from anywhere could name any program) and **Yield CPU to
-  EverQuest** (the app runs below normal priority, so the game wins every tie; sound stays normal).
-  **UI size** scales this window from 90% to 200% (`Ctrl` `+`, `Ctrl` `-` and `Ctrl` `0` as in a
-  browser); overlays have their own text sizes, on the Overlays tab.
-- **Hotkeys**, which work with the game in front: `Ctrl+Shift+F9` mutes or unmutes,
-  `Ctrl+Shift+F10` starts a new damage meter session, and `Ctrl+Shift+F11` arranges or locks the
-  overlays. A key another program already holds is flagged.
+- **Version and updates**: the version, **Check for updates** (or **Restart and update**) and
+  **Restart into updates by itself** (see [Updates](#updates)).
+- **This window**: Appearance, and **UI size**, which scales this window from 90% to 200% (`Ctrl` `+`,
+  `Ctrl` `-` and `Ctrl` `0` as in a browser); overlays have their own text sizes, on the Overlays tab.
+- **Beside the game**: **Yield CPU to EverQuest** (the app runs below normal priority, so the game wins
+  every tie; sound stays normal) and **Hotkeys**, which work with the game in front: `Ctrl+Shift+F9`
+  mutes or unmutes, `Ctrl+Shift+F10` starts a new damage meter session, and `Ctrl+Shift+F11` arranges
+  or locks the overlays. A key another program already holds is flagged.
+
+The game folder is at the head of **Game and logs**, over the character logs. **Game UI** has a
+**Rebuild** button for each UI skin in the game folder that asks for one (a `legends-tracker.json` in
+the skin's folder names the command: a program by its full path, and its arguments; it runs for the
+character the character pages show, and the first time a skin's button would run a program the whole
+command is shown and nothing runs until you agree: a skin from anywhere could name any program).
+**Data and support** ends with **If something is wrong**: **Open log folder**, **Copy diagnostics**
+(the version, your PC, the settings that matter, each process's memory and CPU (see
+[Measuring](#measuring)) and the end of the app's log, ready to paste into a bug report, with no keys
+and no Windows user name) and **Save bug report**.
 
 Closing the window leaves the app running in the tray, and a notification says so the first time.
 The tray menu has **Open**, **Arrange overlays** (or **Lock overlays**), **Mute**, the update when
@@ -1179,7 +1219,7 @@ The settings folder, `%APPDATA%\Legends Tracker` (or the `EQL_USER_DATA` folder)
 |---|---|
 | `settings.json` | Everything set on the pages: game folder, character log, other PCs' Logs folders, tracking, audio, overlays, damage meter and archive settings, the faction plan's Assumptions, the Live page's setup checklist, and per character the classes, levels, race and duration focus sources and the faction plan's locks, rule-outs and paces |
 | `settings.bak.json`, `triggers.bak.json` | The two files you make by hand, as each run found them, copied before the run first saves over them |
-| `skin-commands.json` | The UI skin rebuild commands you have agreed to run (Settings › General) |
+| `skin-commands.json` | The UI skin rebuild commands you have agreed to run (Settings › Game UI) |
 | `triggers.json` | Your triggers, respawn timers included; the first run copies them from `defaults/triggers.json` |
 | `spell-rules.json` | Per-spell settings from the Spell Timers page: tracking, cues, speech, colour, overlay, a fixed duration |
 | `casts.json` | Each ranked spell you have cast, when last and how often, for the Spell Timers page's list |
@@ -1206,7 +1246,7 @@ The settings folder, `%APPDATA%\Legends Tracker` (or the `EQL_USER_DATA` folder)
 | `slayer-facts.json` | Which mobs your achievements exports showed do, or do not, count toward which Slayer achievements, with the kills and the rise that settled it |
 | `app-icon.ico` | Running from source only: the icon for the "Legends Tracker (source)" Start menu shortcut |
 | `catchup.json` | How far into which log mote tracking had read when the app closed, so the next start carries on from there |
-| `mote-others.json` | For each character log on another PC (Settings › Log files): how far mote tracking has read it, the run it is in, and the motes it held per day |
+| `mote-others.json` | For each character log on another PC (Settings › Game and logs): how far mote tracking has read it, the run it is in, and the motes it held per day |
 | `sounds\` | Sound files of your own for triggers, beside the game's `AudioTriggers` folders |
 | `characters\` | One file per character: the Stats page's inputs, AC typed in per item and the shield choice from the Gear page |
 | `achievements\` | One file per character: your ticks on the Achievements page |
@@ -1238,11 +1278,11 @@ roaming profile:
 
 It also holds `ocr.ps1`, the OCR script, written each run; the screen captures an OCR read takes are
 deleted as soon as it is done. Everything here can be fetched or counted again, so the folder can be
-deleted safely: the wiki downloads come back from their pages (or **Refresh** on Settings › Data sources), log
+deleted safely: the wiki downloads come back from their pages (or **Refresh** on Settings › Data and support), log
 history is counted again from your logs and archives.
 
 The app reads what the game writes and changes none of it, with three exceptions you ask for: the
-archiver on Settings › Log files moves logs into `Logs\archive` or a folder you choose; Tradeskills ›
+archiver on Settings › Game and logs moves logs into `Logs\archive` or a folder you choose; Tradeskills ›
 Bag layout writes `uifiles\<skin>\bag-layout.json` into the UI skin's own folder; and a skin's
 **Rebuild** runs the command that skin's `legends-tracker.json` names, once you have agreed to it.
 It reads the chat logs in `Logs` (`eqlog_<name>_<server>.txt`), the `/outputfile inventory`,
@@ -1258,8 +1298,8 @@ of the skin's Group window (and the Player window's mana and endurance bars for 
 | Path | What |
 |---|---|
 | `src/core` | Log parsing and tailing, spell book, duration model, spell tracker, triggers, archiver, log check, the damage meter (`combatLines` reads the lines, `combatRoster` knows who is on which side, `combatMeter` keeps the fights, `combatTimeline` their seconds for the chart, `combatView` sums them for display), the loot ledger (`loot`), motes (`motes` counts them, `moteCalc` plans item upgrades, `mergeValue` picks the best merge, `spellMotes` the best spell to upgrade). Plain TypeScript with no Electron dependency, so it is unit-tested directly |
-| `src/features` | Feature modules, one folder each (factions, slayer, hunter, sky, epics, reincarnation): the feature's logic (`core.ts`; for factions also `attribution.ts`, what caused each change, `questPages.ts`, eqlwiki's quest pages, and the achievement plan: `catalog.ts`, what can raise each faction, `names.ts`, `ways.ts`, one faction's ways to 2000, and `planner.ts` with its `model.ts`, `search.ts` and `steps.ts`; `cities.ts`, the Cities plan's guards), its main-process side (`main.ts`: the log-history consumers and what the page asks for; for slayer also `liveSource.ts`, the kills counted since the achievements export as the game is played, and for factions `followSource.ts`, the plan followed on the achievements overlay) and its pages (`page.tsx`, `planPage.tsx`, with the Plan tab's parts in `plan/`). `index.ts` lists their pages for the sidebar, an optional module's (sky, epics, reincarnation) with what Settings › Modules says of it |
-| `src/shared` | What both processes use: the IPC contract (`ipc.ts`), settings and view types, the game's tables and what is known of the game beyond them (`game/`: classes, spell effect numbers, guide bonuses; `factions.ts`, the faction planner's lore from play and Allakhazam; `hunt.ts`, where to hunt each Slayer race; `skyQuests.json`, the Plane of Sky Tests, built by `scripts/sky-quests.mjs`; `epicItems.json`, the epic checklist, built by `scripts/epic-items.mjs`), the default overlays and hotkeys |
+| `src/features` | Feature modules, one folder each (factions, slayer, hunter, sky, epics, reincarnation): the feature's logic (`core.ts`; for factions also `attribution.ts`, what caused each change, `questPages.ts`, eqlwiki's quest pages, and the achievement plan: `catalog.ts`, what can raise each faction, `names.ts`, `ways.ts`, one faction's ways to 2000, and `planner.ts` with its `model.ts`, `search.ts` and `steps.ts`; `cities.ts`, the Cities plan's guards), its main-process side (`main.ts`: the log-history consumers and what the page asks for; for slayer also `liveSource.ts`, the kills counted since the achievements export as the game is played, and for factions `followSource.ts`, the plan followed on the achievements overlay) and its pages (`page.tsx`, `planPage.tsx`, with the Plan tab's parts in `plan/`). `index.ts` lists their pages for the sidebar; which of them are optional modules, and what each stops when it is off, is `src/shared/modules.ts` |
+| `src/shared` | What both processes use: the IPC contract (`ipc.ts`), the optional modules (`modules.ts`: the one list the sidebar, Settings › Modules and the main process's gates all read), settings and view types, the game's tables and what is known of the game beyond them (`game/`: classes, spell effect numbers, guide bonuses; `factions.ts`, the faction planner's lore from play and Allakhazam; `hunt.ts`, where to hunt each Slayer race; `skyQuests.json`, the Plane of Sky Tests, built by `scripts/sky-quests.mjs`; `epicItems.json`, the epic checklist, built by `scripts/epic-items.mjs`), the default overlays and hotkeys |
 | `src/main` | Electron main process: windows, tray, overlays, speech, icons, persistence, the engine that joins it all (`engine/`, with the contract its parts keep in `feature.ts`), the data sources and long jobs (`sources/`), IPC handlers by family (`ipc/`) |
 | `src/preload` | The IPC bridge, which lets a page use only the channels in the contract |
 | `src/renderer` | The React UI (`index.html`), the overlays of one monitor (`overlays.html`), one overlay alone while it is arranged (`overlay.html`), the hidden audio mixer (`audio.html`) |

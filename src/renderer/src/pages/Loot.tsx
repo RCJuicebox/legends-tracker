@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { num, pct, timeOfDay, when } from '../../../core/format'
-import { useInvoke, useItemInfo, useLootView, useVisibleInterval } from '../hooks'
+import { useInvoke, useItemInfo, useLootView, useModule, useVisibleInterval } from '../hooks'
 import { useRemembered } from '../remember'
 import { actDone } from '../toast'
 import { wikiUrl } from '../../../core/format'
@@ -46,7 +46,10 @@ const TABS: readonly (readonly [LootTab, string])[] = [
 ]
 
 export function Loot() {
-  const [tab, setTab] = useRemembered<LootTab>('loot.tab', 'loot')
+  const [saved, setTab] = useRemembered<LootTab>('loot.tab', 'loot')
+  // The phone alert is an optional module: off, Loot has the one view and no tabs.
+  const alerts = useModule('lootalerts')
+  const tab = alerts ? saved : 'loot'
   return (
     <>
       <div className="page-head">
@@ -60,7 +63,7 @@ export function Loot() {
         </div>
       </div>
       <NotWatching what={tab === 'alert' ? 'your loot' : 'new loot and sales'} />
-      <Tabs className="mb-16" label="Loot view" value={tab} onChange={setTab} tabs={TABS} />
+      {alerts && <Tabs className="mb-16" label="Loot view" value={tab} onChange={setTab} tabs={TABS} />}
       {/* The panel's own heading, for heading navigation from "Loot". */}
       <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
       {tab === 'alert' ? <LootAlertCard /> : <LootRecord />}

@@ -177,7 +177,7 @@ export async function refreshNamesSkins(gameDir: string): Promise<void> {
   }
 }
 
-/** Settings › UI's Loadout names: the names, the skin to write them to, and the skins there are. */
+/** Settings › Game UI's Loadout names: the names, the skin to write them to, and the skins there are. */
 export async function loadoutNamesView(gameDir: string, character: string, store: JsonFile<Kept>): Promise<LoadoutNamesView> {
   const builds = await listSkinBuilds(gameDir)
   const copies = await namesSkins(gameDir)

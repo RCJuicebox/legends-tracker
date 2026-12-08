@@ -5,9 +5,26 @@ import { api, clock } from '../api'
 import { SEARCH_MIN, useInvoke, useSearch } from '../hooks'
 import { showError, showUndo } from '../toast'
 import { duration, pct, who } from '../../../core/format'
-import { Ago, CategoryChip, Disclosure, Field, FilterBox, Info, LoadError, NumberInput, PageLink, Pending, type Sort, sortRows, SortTh, SpellIcon, Switch } from '../components/ui'
+import {
+  Ago,
+  CategoryChip,
+  Disclosure,
+  Field,
+  FilterBox,
+  Info,
+  LoadError,
+  NumberInput,
+  PageLink,
+  Pending,
+  type Sort,
+  sortRows,
+  SortTh,
+  SpellIcon,
+  Switch,
+  Tabs
+} from '../components/ui'
 import { CATEGORY_LABELS, DEFAULT_TIER_DURATION_PCT, type ClassName, type KnownSpell, type SpellCategory, type SpellRule } from '../../../shared/types'
-import type { Go } from '../nav'
+import { TAB_KEY, type Go, type SpellsTab } from '../nav'
 import { FocusSources } from './SpellsFocus'
 import { SpellDefaults } from './SpellsDefaults'
 import { RuleEditor, useSpellDrafts } from './SpellRule'
@@ -31,6 +48,12 @@ const instant = (k: KnownSpell): boolean => k.duration.ticks === 0
 /** Whether its recast is long enough for a ready-again bar (FEAT-024). */
 const longRecast = (k: KnownSpell): boolean => k.recastMs >= COOLDOWN_MIN_MS
 
+const TABS: readonly (readonly [SpellsTab, string])[] = [
+  ['spells', 'Your spells'],
+  ['defaults', 'Defaults and cues'],
+  ['durations', 'Durations']
+]
+
 export function Spells({ go }: { go?: Go }) {
   const character = useSettled((s) => s.character)
   const tracking = useSettled((s) => s.settings.tracking)
@@ -48,6 +71,9 @@ export function Spells({ go }: { go?: Go }) {
   // Sent here from a timer on Live: its row open (LT-691).
   const [open, setOpen] = useState<string | null>(() => takeHandOff('spells') ?? null)
   const [filter, setFilter] = useState('')
+  // The spells first; what applies to every spell (the defaults and their cues) and what the durations rest on, a tab each.
+  const [savedTab, setTab] = useRemembered<SpellsTab>(TAB_KEY.spells, 'spells')
+  const tab = TABS.some(([id]) => id === savedTab) ? savedTab : 'spells'
 
   const [sort, setSort] = useRemembered<Sort<SpellKey>>('spells.sort', { key: 'last', dir: -1 })
   const shown = sortRows(
@@ -77,8 +103,22 @@ export function Spells({ go }: { go?: Go }) {
 
       <NotWatching what="your casts and their timers" />
 
-      <div className="stack">
-        {q.error && <LoadError what="your spells" error={q.error} retry={q.reload} />}
+      <Tabs className="mb-16" label="Spell Timers view" value={tab} onChange={setTab} tabs={TABS} />
+      {/* The panel's own heading, for heading navigation from "Spell Timers". */}
+      <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
+      {q.error && <LoadError what="your spells" error={q.error} retry={q.reload} />}
+      {tab === 'defaults' && (
+        <div className="stack">
+          <SpellDefaults />
+        </div>
+      )}
+      {tab === 'durations' && (
+        <div className="stack">
+          <LogCheck known={known} onSaved={setKnown} />
+          <TierTable go={go} />
+        </div>
+      )}
+      <div className="stack" hidden={tab !== 'spells'}>
         <CharacterCard go={go} />
 
         <div className="card">
@@ -151,10 +191,6 @@ export function Spells({ go }: { go?: Go }) {
           )}
           <AddSpell onAdded={setKnown} />
         </div>
-
-        <SpellDefaults />
-        <LogCheck known={known} onSaved={setKnown} />
-        <TierTable go={go} />
       </div>
     </>
   )
@@ -169,7 +205,7 @@ function CharacterCard({ go }: { go?: Go }) {
   const characterKey = useSettled((s) => s.characterKey)
   const classes = Object.entries(c.classLevels) as [ClassName, number][]
   if (!characterKey) {
-    return <div className="notice">Choose a character log on Settings › Log files to set up focus and levels.</div>
+    return <div className="notice">Choose a character log on Settings › Game and logs to set up focus and levels.</div>
   }
   return (
     <div className="card">

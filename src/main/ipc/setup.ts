@@ -9,7 +9,7 @@ import { applySetup, buildSetup, readSetup, setupSummary, SETUP_SECTIONS, type S
 import type { AppSettings, SpellRule, Trigger } from '../../shared/types'
 import type { AppContext } from '../context'
 
-// "Share my setup" (FEAT-028), on Settings › General: one file out; a file in is read and listed first,
+// "Share my setup" (FEAT-028), on Settings › Data and support: one file out; a file in is read and listed first,
 // the sections ticked are applied, and the setup as it was is kept for Undo.
 
 /** Registered by registerAppIpc. */
@@ -46,7 +46,7 @@ export function setupHandlers(ctx: AppContext): void {
       log.warn(`Setup import: could not read ${file}`, e)
     }
     if (!read) {
-      windows.showError(`${basename(file)} could not be read.`, 'It is not a Legends Tracker setup file (Settings › General › Share my setup writes one).')
+      windows.showError(`${basename(file)} could not be read.`, 'It is not a Legends Tracker setup file (Settings › Data and support › Share my setup writes one).')
       return null
     }
     opened = read

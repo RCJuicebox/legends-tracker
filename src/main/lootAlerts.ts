@@ -3,7 +3,7 @@ import { parseLootLine } from '../core/loot'
 import { SELF } from '../core/combatLines'
 import { lootAlertText, namedItem } from '../core/lootAlert'
 import type { AppContext } from './context'
-import type { AppFeature } from './appFeature'
+import { modulesOn, type AppFeature } from './appFeature'
 import type { EngineFeature } from './engine'
 import { sources } from './sources/registry'
 import { handle } from './ipc/handle'
@@ -19,6 +19,7 @@ const SEND_TIMEOUT_MS = 10_000
 
 export class LootAlerts implements AppFeature {
   readonly id = 'lootAlerts'
+  readonly modules = ['lootalerts'] as const
   private ctx!: AppContext
 
   register(ctx: AppContext): void {
@@ -48,7 +49,11 @@ export class LootAlerts implements AppFeature {
       },
       reconfigure: () => this.status()
     }
-    ctx.engine.use(feature)
+    ctx.engine.use(
+      feature,
+      () => modulesOn(ctx, 'lootalerts'),
+      () => this.status()
+    )
     this.status()
   }
 
@@ -64,7 +69,8 @@ export class LootAlerts implements AppFeature {
 
   private status(): void {
     const s = this.settings()
-    if (!s.enabled) sources.missing('lootAlerts', 'Off: switch it on on the Loot page.')
+    if (!modulesOn(this.ctx, 'lootalerts')) sources.missing('lootAlerts', 'Off: the Loot phone alert module is switched off (Settings › Modules).')
+    else if (!s.enabled) sources.missing('lootAlerts', 'Off: switch it on on the Loot page.')
     else if (!isDiscordWebhook(s.discordWebhook)) sources.missing('lootAlerts', 'No Discord webhook set on the Loot page.')
     else if (!s.items.length) sources.missing('lootAlerts', 'No items named on the Loot page.')
     else sources.ok('lootAlerts', `Watching for ${s.items.join(', ')}.`)

@@ -14,7 +14,8 @@ import {
 } from '../core/groupHealth'
 import { RE_GROUP_CHANGE } from '../core/combatLines'
 import type { AppContext } from './context'
-import type { AppFeature } from './appFeature'
+import { modulesOn, type AppFeature } from './appFeature'
+import type { GroupHealthSettings } from '../shared/settings'
 import type { EngineFeature } from './engine'
 import { captureRect, releaseCapture } from './screenPixels'
 import { readSkinGroupHealth } from './skinBuilds'
@@ -169,9 +170,22 @@ export class GroupHealth implements AppFeature {
     })
   }
 
+  /**
+   * The settings with what an optional module that is off would read switched off (src/shared/modules.ts):
+   * health, mana and endurance are Health and mana cues', the AA bar Dungeon crawls'. With both off
+   * nothing is wanted, and the watch's worker is not running.
+   */
+  private wantedSettings(): GroupHealthSettings {
+    const s = this.ctx.store.settings.get().groupHealth
+    const cues = modulesOn(this.ctx, 'screencues')
+    const aa = modulesOn(this.ctx, 'crawl')
+    if (cues && aa) return s
+    return { ...s, ...(cues ? {} : { enabled: false, myManaPct: 0, myEndPct: 0 }), ...(aa ? {} : { readAa: false }) }
+  }
+
   private apply(force = false): void {
     if (!app.isReady()) return
-    const s = this.ctx.store.settings.get().groupHealth
+    const s = this.wantedSettings()
     const wanted = s.enabled || s.myManaPct > 0 || s.myEndPct > 0 || s.readAa
     const on = wanted && this.ctx.watcher.gameRunning === true
     if (!on) {

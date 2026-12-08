@@ -4,10 +4,10 @@ import { act, showError, showToast } from '../toast'
 import { ShareSetup } from '../components/ShareSetup'
 import { useUpdate, type UpdateState } from '../update'
 import { Ago, Field, Segmented, Switch, Tabs } from '../components/ui'
-import { useContext, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { GameFolderCard } from '../components/GameFolder'
-import { GoContext, TAB_KEY, type SettingsTab } from '../nav'
-import { OPTIONAL_MODULES, type FeaturePageId } from '../../../features'
+import { TAB_KEY, type SettingsTab } from '../nav'
+import { Modules } from './Modules'
 import { useRemembered } from '../remember'
 import { HOTKEYS, hotkeyLabel } from '../../../shared/hotkeys'
 import { Overlays } from './Overlays'
@@ -55,20 +55,24 @@ function noCheckReason(u: UpdateState | null): string | undefined {
   return undefined
 }
 
+/**
+ * The tabs, by what they are about: the app itself; which of its parts are on; where the game and its
+ * logs are; what is drawn over the game; what is said; the game's own interface; and where the data
+ * comes from, with what a bug report needs. The ids are older than the names: `go` and remembered tabs keep them.
+ */
 const TABS: [SettingsTab, string][] = [
   ['general', 'General'],
   ['modules', 'Modules'],
+  ['logs', 'Game and logs'],
   ['overlays', 'Overlays'],
   ['audio', 'Audio'],
-  ['ui', 'UI'],
-  ['logs', 'Log files'],
-  ['sources', 'Data sources']
+  ['ui', 'Game UI'],
+  ['sources', 'Data and support']
 ]
 
 /**
- * What is set once: the app's own settings, and the overlays, audio, UI skins, log files and data
- * sources, each a tab. What a page alone uses is set on that page (the damage meter's fights, Spell Timers'
- * defaults).
+ * What is set once, each subject a tab. What a page alone uses is set on that page (the damage meter's
+ * fights, Spell Timers' defaults), and which optional parts of the app are at work on Modules.
  */
 export function Settings() {
   const [saved, setTab] = useRemembered<SettingsTab>(TAB_KEY.settings, 'general')
@@ -90,21 +94,26 @@ export function Settings() {
       ) : tab === 'ui' ? (
         <UiSkins />
       ) : tab === 'logs' ? (
-        <Logs />
+        <Logs lead={<Game openUi={() => setTab('ui')} />} />
       ) : tab === 'sources' ? (
-        <DataSources />
+        <>
+          <DataSources />
+          <div className="stack">
+            <ShareSetup />
+            <Support />
+          </div>
+        </>
       ) : (
-        <General openLogs={() => setTab('logs')} openUi={() => setTab('ui')} />
+        <General />
       )}
     </>
   )
 }
 
-function General({ openLogs, openUi }: { openLogs: () => void; openUi: () => void }) {
+function General() {
   const { patchSettings } = useActions()
-  const settings = useSettled((s) => s.settings)
-  const hotkeysTaken = useSettled((s) => s.hotkeysTaken)
-  const s = settings
+  const s = useSettled((x) => x.settings)
+  const hotkeysTaken = useSettled((x) => x.hotkeysTaken)
   const update = useUpdate()
   const u = update.status
   const noCheck = noCheckReason(u)
@@ -112,15 +121,15 @@ function General({ openLogs, openUi }: { openLogs: () => void; openUi: () => voi
   return (
     <>
       <div className="page-head">
-        <p>The app itself: its version and updates, where the game is, and how this window looks.</p>
+        <p>The app itself: its version and updates, how this window looks, and how it behaves beside the game.</p>
       </div>
 
       <div className="stack">
         <div className="card stack gap-12">
-          <h2>About</h2>
+          <h2>Version and updates</h2>
           <div className="row">
             <div className="grow">
-              <div style={{ fontWeight: 650 }}>Legends Tracker {update.version}</div>
+              <div className="strong">Legends Tracker {update.version}</div>
               <div className="muted small">{updateText(u)}</div>
               {(u?.state === 'ready' || u?.state === 'downloading') && u.notes && (
                 <details className="small">
@@ -139,62 +148,16 @@ function General({ openLogs, openUi }: { openLogs: () => void; openUi: () => voi
               </button>
             )}
           </div>
-          <div className="row">
-            <Switch on={s.autoRestartUpdates} label="Restart into updates by itself" onChange={(v) => patchSettings((x) => ({ ...x, autoRestartUpdates: v }))} />
-            <span>Restart into updates by itself</span>
-          </div>
-          <div className="faint small mb-8">
+          <label className="check">
+            <Switch on={s.autoRestartUpdates} onChange={(v) => patchSettings((x) => ({ ...x, autoRestartUpdates: v }))} />
+            Restart into updates by itself
+          </label>
+          <div className="faint small">
             Once an update has downloaded, the app restarts into it without asking, at the first lull in play (out of combat, or the game not in front): the overlays blink and come
             back, and the window stays in the tray unless you were using it. Timers running then do not survive it. Off, an update installs when the app closes, or when you choose
             Restart and update.
           </div>
-          <div className="row">
-            <button className="btn" onClick={() => void act('app:openLogs')}>
-              Open log folder
-            </button>
-            <span className="faint small">What the app wrote while it ran. Attach the newest file to a bug report.</span>
-          </div>
-          <div className="row">
-            <button className="btn" onClick={() => void copyDiagnostics()}>
-              Copy diagnostics
-            </button>
-            <span className="faint small">
-              The version, your PC, the settings that matter and the end of the log, ready to paste into a bug report. No keys, and no Windows user name.
-            </span>
-          </div>
-          <div className="row">
-            <button className="btn" onClick={() => void act('app:bugReport')}>
-              Save bug report…
-            </button>
-            <span className="faint small">
-              One zip to attach to an issue: the diagnostics, the app&apos;s logs, your settings and the end of your game log, with player and guild names swapped for made-up ones
-              and what anyone said cut.
-            </span>
-          </div>
         </div>
-
-        <div className="card stack gap-16">
-          <h2>Game</h2>
-          <GameFolderCard />
-          <p className="hint">
-            Which character&apos;s log is followed, and other PCs&apos; logs, are on{' '}
-            <button className="link-button inline" onClick={openLogs}>
-              Log files
-            </button>
-            ; rebuilding your UI skins, and what runs when the game starts, on{' '}
-            <button className="link-button inline" onClick={openUi}>
-              UI
-            </button>
-            .
-          </p>
-          <label className="row">
-            <Switch on={s.yieldToGame} onChange={(v) => patchSettings((x) => ({ ...x, yieldToGame: v }))} />
-            Yield CPU to EverQuest
-            <span className="faint small">runs this app below normal priority, so the game wins every tie for a frame; sound stays normal</span>
-          </label>
-        </div>
-
-        <ShareSetup />
 
         {/* This window's own look and keys, under a heading of their own (LT-457). */}
         <div className="card stack gap-16">
@@ -228,12 +191,23 @@ function General({ openLogs, openUi }: { openLogs: () => void; openUi: () => voi
               ))}
             </select>
           </Field>
-          <label className="row">
+        </div>
+
+        <div className="card stack gap-12">
+          <h2>Beside the game</h2>
+          <label className="check">
+            <Switch on={s.yieldToGame} onChange={(v) => patchSettings((x) => ({ ...x, yieldToGame: v }))} />
+            <span>
+              Yield CPU to EverQuest
+              <span className="faint small block">Runs this app below normal priority, so the game wins every tie for a frame; sound stays normal.</span>
+            </span>
+          </label>
+          <label className="check">
             <Switch on={s.hotkeys} onChange={(v) => patchSettings((x) => ({ ...x, hotkeys: v }))} />
             Hotkeys, even with the game in front
           </label>
           {s.hotkeys && (
-            <div className="small stack gap-8" style={{ marginLeft: 48 }}>
+            <div className="small stack gap-8 indent-switch">
               {(
                 [
                   [HOTKEYS.mute, 'Mute or unmute'],
@@ -254,36 +228,52 @@ function General({ openLogs, openUi }: { openLogs: () => void; openUi: () => voi
   )
 }
 
-/** The optional modules: each off until the player turns it on, its page in the sidebar only while it is on. */
-function Modules() {
-  const { patchSettings } = useActions()
-  const modules = useSettled((s) => s.settings.modules)
-  const go = useContext(GoContext)
+/** Where the game is, at the head of Game and logs: every page that reads a game file starts from it. */
+function Game({ openUi }: { openUi: () => void }) {
   return (
-    <>
-      <div className="page-head">
-        <p>Pages for a part of the game not everyone plays. Each is off until you turn it on; off, its page leaves the sidebar and what it keeps waits for you.</p>
+    <div className="card stack gap-16 mb-16">
+      <h2>Game folder</h2>
+      <GameFolderCard />
+      <p className="hint">
+        Rebuilding your UI skins, and what runs when the game starts, are on{' '}
+        <button className="link-button inline" onClick={openUi}>
+          Game UI
+        </button>
+        .
+      </p>
+    </div>
+  )
+}
+
+/** What a bug report needs, in one place: beside the data sources, which say what went wrong. */
+function Support() {
+  return (
+    <div className="card stack gap-12">
+      <h2>If something is wrong</h2>
+      <div className="row">
+        <button className="btn" onClick={() => void act('app:openLogs')}>
+          Open log folder
+        </button>
+        <span className="faint small">What the app wrote while it ran. Attach the newest file to a bug report.</span>
       </div>
-      <div className="stack">
-        {OPTIONAL_MODULES.map((m) => {
-          const on = modules[m.id] === true
-          return (
-            <div key={m.id} className="card stack gap-8">
-              <div className="row">
-                <Switch on={on} label={m.label} onChange={(v) => patchSettings((x) => ({ ...x, modules: { ...x.modules, [m.id]: v } }))} />
-                <h2 className="grow">{m.label}</h2>
-                {on && go && (
-                  <button className="btn small" onClick={() => go(m.id as FeaturePageId)}>
-                    Open
-                  </button>
-                )}
-              </div>
-              <div className="muted small">{m.optional}</div>
-            </div>
-          )
-        })}
+      <div className="row">
+        <button className="btn" onClick={() => void copyDiagnostics()}>
+          Copy diagnostics
+        </button>
+        <span className="faint small">
+          The version, your PC, the settings that matter and the end of the log, ready to paste into a bug report. No keys, and no Windows user name.
+        </span>
       </div>
-    </>
+      <div className="row">
+        <button className="btn" onClick={() => void act('app:bugReport')}>
+          Save bug report…
+        </button>
+        <span className="faint small">
+          One zip to attach to an issue: the diagnostics, the app&apos;s logs, your settings and the end of your game log, with player and guild names swapped for made-up ones and
+          what anyone said cut.
+        </span>
+      </div>
+    </div>
   )
 }
 

@@ -45,6 +45,7 @@ const SKY_KEY = 'skyItems'
 
 export class SkyTracker implements AppFeature {
   readonly id = 'sky'
+  readonly modules = ['sky'] as const
   static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = { [SKY_KEY]: skyConsumer }
   /** By character key. */
   private readonly file: JsonFile<{ characters: Record<string, SkyCharacter> }>

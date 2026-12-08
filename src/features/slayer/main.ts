@@ -9,7 +9,7 @@ import { log } from '../../main/log'
 import { JsonFile, readJsonFile } from '../../main/storeCore'
 import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/sources/logHistory'
 import type { AppContext } from '../../main/context'
-import type { AppFeature, FeatureDeps, TrackContext } from '../../main/appFeature'
+import { modulesOn, type AppFeature, type FeatureDeps, type TrackContext } from '../../main/appFeature'
 import type { AchievementTrack } from '../../shared/tracking'
 import { SlayerLive } from './liveSource'
 import {
@@ -103,6 +103,8 @@ export class SlayerPlanner implements AppFeature {
   private readonly staleSlayer: boolean
   /** The game folder, once registered: a named killed takes its marks off the map then and there. */
   private installDir: () => string = () => ''
+  /** Whether the Slayer module is at work (Settings › Modules); the counts go on either way, being the achievements' own. */
+  private on: () => boolean = () => true
   /** The Slayer counts since the export, as the game is played (liveSource.ts): made when the feature is registered. */
   live!: SlayerLive
   /** The maps being written again, one write after another. */
@@ -210,6 +212,7 @@ export class SlayerPlanner implements AppFeature {
       return spawnMap(ctx.installDir(), zone, mobs.filter((m): m is string => typeof m === 'string').slice(0, 50))
     })
     this.installDir = () => ctx.installDir()
+    this.on = () => modulesOn(ctx, 'slayer')
     handle('slayer:mark', async (marks, set = 'hunter', character) => {
       if (!Array.isArray(marks) || set !== 'hunter') throw new Error('Nothing to mark.')
       // The Hunter named alone: a Slayer camp's mobs are everywhere in its zone, no help on the game's map.
@@ -222,7 +225,7 @@ export class SlayerPlanner implements AppFeature {
     })
     // The maps written again at start, as this version labels them: the Slayer marks an older version
     // put there come off, and the Hunter named read as their names alone ("Hunter_" was dropped 2026-10-18).
-    if ((this.staleSlayer || this.marks.get().hunter.length) && ctx.installDir())
+    if (modulesOn(ctx, 'slayer') && (this.staleSlayer || this.marks.get().hunter.length) && ctx.installDir())
       this.redraw = markMaps(ctx.installDir(), this.marks.get().hunter)
         .then(() => this.marks.set({ ...this.marks.get() }))
         .catch((e: unknown) => log.warn('Could not write the marks on the game’s maps again:', e))
@@ -233,6 +236,8 @@ export class SlayerPlanner implements AppFeature {
    * once. Plan › Hunter's marks lose them, and the map files are written again with the rest.
    */
   namedKilled(mobs: string[]): void {
+    // The marks are as they were left while Slayer is off; the Hunter plan puts them right when it is read again.
+    if (!this.on()) return
     const gone = new Set(mobs.map(bareName))
     this.keepMarked((_zone, name) => !gone.has(name), 'Could not take a killed named off the game’s map:')
   }

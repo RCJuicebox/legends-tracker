@@ -56,7 +56,7 @@ export async function listSkinBuilds(gameDir: string): Promise<SkinBuild[]> {
     .sort((a, b) => a.skin.localeCompare(b.skin))
 }
 
-/** How each skin's game-start command went this session, for Settings › UI. */
+/** How each skin's game-start command went this session, for Settings › Game UI. */
 const lastStarts = new Map<string, SkinStartRun>()
 
 /** A game-start command gets less time than a rebuild: it races the game's own loading. */

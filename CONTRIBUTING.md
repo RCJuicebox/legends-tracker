@@ -60,6 +60,35 @@ A new feature module, and every file outside its folder it touches (LT-632):
 6. In the tests: its page in `PAGE_NAMES` (`tests/renderer/pages.test.tsx`). `tests/main/ipcHandlers.test.ts`
    builds it from `createFeatures` and calls its channels with what a page should never send.
 
+An optional module (one the player can switch off under Settings › Modules) is one entry in `MODULES`
+(`src/shared/modules.ts`): its id, label, sidebar group, what it does, what stops while it is off,
+whether it is on by default (on, for anything the app already did), the modules it is built on
+(`requires`), its page or where it shows, and its channel families. Nothing else lists modules: the
+sidebar, Settings › Modules and the main process all read that list. Off has to mean it does no work,
+so each of these asks the list first:
+
+- **Its page** is hidden by the shell (`pageShown`). A tab or card of a page that is always there asks
+  `useModule(id)` (`src/renderer/src/hooks.ts`).
+- **Its channels** are refused in `handle` (`src/main/ipc/handle.ts`) by family (`channels: ['sky:']`).
+  A channel a page that is always there also calls goes in `SHARED_CHANNELS`, and a page that is
+  always there must not call a refused one: `tests/shared/modules.test.ts` reads every caller.
+- **Its part in following the log** is registered with its switch: `ctx.engine.use(feature, () =>
+  modulesOn(ctx, 'sky'))`. Off, the engine gives it no line, lap or read. A third argument is told
+  when it goes off or comes back: there it ends what it left running (Hunter's respawn timers,
+  `engine.endTimers('hunter:')`) and looks again at what it missed (the crawl guide reads the zone
+  again). What it keeps is not cleared for it.
+- **Its counts over the logs** (`static consumers`) are listed with its module in `CONSUMER_MODULES`
+  (`src/features/main.ts`): off, `LogHistory` reads nothing for them and marks where each stopped, and
+  they read what they missed when the module is back. A consumer other pages read too stays out of
+  that list.
+- **Its part of the achievements overlay** is left out while `AppFeature.modules` names modules that
+  are all off.
+- Anything else it starts (a timer, a watcher, a screen read, a file it rewrites as the app starts)
+  asks `modulesOn(ctx, id)` itself.
+
+What it keeps on disk is never touched by its switch. A switch inside a module that the settings
+already keep is a `parts` entry, shown on its card; `idle` says when it is on with nothing set up.
+
 ## Conventions
 
 - **Log lines**: a pattern more than one reader needs goes in `src/core/phrases.ts`, one regular

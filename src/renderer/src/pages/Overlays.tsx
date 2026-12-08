@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import { useActions, useSettled } from '../state'
 import { GoContext } from '../nav'
 import { act } from '../toast'
+import { useModule } from '../hooks'
 import { BUILTIN_OVERLAYS } from '../constants'
 import { ConfirmButton, Field, Icon, NumberInput, Switch } from '../components/ui'
 import type { MeterOverlayOptions, OverlayConfig } from '../../../shared/types'
@@ -74,11 +75,28 @@ function MeterOptions({ o, onChange }: { o: OverlayConfig; onChange: (m: Partial
   )
 }
 
+/** The clauses that apply, as one sentence: what the achievements overlay shows follows the modules that are on. */
+function sentence(clauses: (string | false)[]): string {
+  const said = clauses.filter((c): c is string => !!c)
+  const text = said.length > 1 ? `${said.slice(0, -1).join('; ')}; and ${said.at(-1)}` : said[0]
+  return `${text[0].toUpperCase()}${text.slice(1)}.`
+}
+
 export function Overlays() {
   const go = useContext(GoContext)
   const { patchSettings } = useActions()
   const arranging = useSettled((s) => s.arranging)
   const achievementCues = useSettled((s) => s.settings.achievementCues)
+  // A module's part of the achievements overlay is offered only while the module is at work.
+  const epicsOn = useModule('epics')
+  const spellQuestsOn = useModule('spellquests')
+  const mod = {
+    factions: useModule('factions'),
+    slayer: useModule('slayer'),
+    hunter: useModule('hunter'),
+    epics: epicsOn || spellQuestsOn,
+    crawl: useModule('crawl')
+  }
   const overlays = useSettled((s) => s.settings.overlays)
   const overlaysOnlyWithGame = useSettled((s) => s.settings.overlaysOnlyWithGame)
   const update = (id: string, patch: Partial<OverlayConfig>, debounceMs?: number) =>
@@ -172,80 +190,99 @@ export function Overlays() {
               {o.kind === 'meter' && <MeterOptions o={o} onChange={(m) => update(o.id, { meter: { ...DEFAULT_METER_OPTIONS, ...o.meter, ...m } })} />}
               {o.kind === 'achievements' && (
                 <>
-                  <label className="row">
-                    <Switch
-                      on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).factionPlan}
-                      onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, factionPlan: v } })}
-                      label="Show the faction plan"
-                    />
-                    Show the faction plan
-                    <span className="faint small">off hides its step here; the plan is still followed, and still spoken if that is on</span>
-                  </label>
-                  <label className="row">
-                    <Switch
-                      on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).hunter ?? true}
-                      onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, hunter: v } })}
-                      label="Show the Hunter named in your zone"
-                    />
-                    Show the Hunter named in your zone
-                    <span className="faint small">the named each Hunter achievement of the zone you are in still wants; the same switch is on the Hunter page</span>
-                  </label>
-                  <label className="row">
-                    <Switch
-                      on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).alsoHere ?? true}
-                      onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, alsoHere: v } })}
-                      label="Show what the planners want in your zone"
-                    />
-                    Show &ldquo;Also here&rdquo;
-                    <span className="faint small">
-                      where the faction plan, the Slayer plan and the Hunter achievements meet in the zone you are in, one block saying what each wants there
-                    </span>
-                  </label>
-                  <label className="row">
-                    <Switch
-                      on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).epics ?? true}
-                      onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, epics: v } })}
-                      label="Show the epic pieces wanted in your zone"
-                    />
-                    Show the epic pieces wanted in your zone
-                    <span className="faint small">
-                      &ldquo;Wanted here&rdquo;: what your classes’ epics and spell quests still need from the zone you are in, while Goals › Epics or Spell Quests is on; the same
-                      switch is on those pages
-                    </span>
-                  </label>
-                  <label className="row">
-                    <Switch
-                      on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).crawl ?? true}
-                      onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, crawl: v } })}
-                      label="Show the Dungeon Crawl route’s next stops"
-                    />
-                    Show the Dungeon Crawl route
-                    <span className="faint small">
-                      in an instance of a zone that has a route (Motes › Crawl route): the stop to go to next, by its number on the game’s map and its floor, and the rares left
-                    </span>
-                  </label>
-                  <div className="row small">
-                    <span>The Slayer plan’s step</span>
-                    <span className="faint small">is turned on for each character on its own, with On the overlay at the top of</span>
-                    {go ? (
-                      <button className="link-button inline small" onClick={() => go('slayer')}>
-                        the Slayer page
-                      </button>
-                    ) : (
-                      <span className="faint small">the Slayer page</span>
-                    )}
-                  </div>
-                  <label className="check">
-                    <Switch on={achievementCues} onChange={(v) => patchSettings((s) => ({ ...s, achievementCues: v }))} />
-                    Say when a step is done
-                    <span className="faint small">
-                      the faction plan's (as on its Now card) and the Slayer plan's: each achievement finished flashes on the alerts overlay, and the step to go on to is said
-                    </span>
-                  </label>
+                  {mod.factions && (
+                    <label className="row">
+                      <Switch
+                        on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).factionPlan}
+                        onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, factionPlan: v } })}
+                        label="Show the faction plan"
+                      />
+                      Show the faction plan
+                      <span className="faint small">off hides its step here; the plan is still followed, and still spoken if that is on</span>
+                    </label>
+                  )}
+                  {mod.hunter && (
+                    <label className="row">
+                      <Switch
+                        on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).hunter ?? true}
+                        onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, hunter: v } })}
+                        label="Show the Hunter named in your zone"
+                      />
+                      Show the Hunter named in your zone
+                      <span className="faint small">the named each Hunter achievement of the zone you are in still wants; the same switch is on the Hunter page</span>
+                    </label>
+                  )}
+                  {(mod.factions || mod.slayer || mod.hunter) && (
+                    <label className="row">
+                      <Switch
+                        on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).alsoHere ?? true}
+                        onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, alsoHere: v } })}
+                        label="Show what the planners want in your zone"
+                      />
+                      Show &ldquo;Also here&rdquo;
+                      <span className="faint small">
+                        where the faction plan, the Slayer plan and the Hunter achievements meet in the zone you are in, one block saying what each wants there
+                      </span>
+                    </label>
+                  )}
+                  {mod.epics && (
+                    <label className="row">
+                      <Switch
+                        on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).epics ?? true}
+                        onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, epics: v } })}
+                        label="Show the epic pieces wanted in your zone"
+                      />
+                      Show the epic pieces wanted in your zone
+                      <span className="faint small">
+                        &ldquo;Wanted here&rdquo;: what your classes’ epics and spell quests still need from the zone you are in, while Goals › Epics or Spell Quests is on; the
+                        same switch is on those pages
+                      </span>
+                    </label>
+                  )}
+                  {mod.crawl && (
+                    <label className="row">
+                      <Switch
+                        on={(o.achievements ?? DEFAULT_ACHIEVEMENT_OPTIONS).crawl ?? true}
+                        onChange={(v) => update(o.id, { achievements: { ...DEFAULT_ACHIEVEMENT_OPTIONS, ...o.achievements, crawl: v } })}
+                        label="Show the Dungeon Crawl route’s next stops"
+                      />
+                      Show the Dungeon Crawl route
+                      <span className="faint small">
+                        in an instance of a zone that has a route (Motes › Crawl route): the stop to go to next, by its number on the game’s map and its floor, and the rares left
+                      </span>
+                    </label>
+                  )}
+                  {mod.slayer && (
+                    <div className="row small">
+                      <span>The Slayer plan’s step</span>
+                      <span className="faint small">is turned on for each character on its own, with On the overlay at the top of</span>
+                      {go ? (
+                        <button className="link-button inline small" onClick={() => go('slayer')}>
+                          the Slayer page
+                        </button>
+                      ) : (
+                        <span className="faint small">the Slayer page</span>
+                      )}
+                    </div>
+                  )}
+                  {(mod.factions || mod.slayer) && (
+                    <label className="row">
+                      <Switch on={achievementCues} onChange={(v) => patchSettings((s) => ({ ...s, achievementCues: v }))} label="Say when a step is done" />
+                      Say when a step is done
+                      <span className="faint small">
+                        the faction plan's (as on its Now card) and the Slayer plan's: each achievement finished flashes on the alerts overlay, and the step to go on to is said
+                      </span>
+                    </label>
+                  )}
                   <p className="faint small m-0">
-                    The step of the faction plan you follow (Factions › Plan), counting down as your factions move; the Slayer plan’s step for the zone you are in, or the one to
-                    head to (the Slayer page); the Hunter named left in your zone (the Hunter page); the Slayer achievements your last half hour of kills counted toward, on top of
-                    your achievements export; and the skills your skill achievements want that went up in that time. It shows nothing when there is nothing to show.
+                    {sentence([
+                      mod.factions && 'the step of the faction plan you follow (Factions › Plan), counting down as your factions move',
+                      mod.slayer && 'the Slayer plan’s step for the zone you are in, or the one to head to (the Slayer page)',
+                      mod.hunter && 'the Hunter named left in your zone (the Hunter page)',
+                      'the Slayer achievements your last half hour of kills counted toward, on top of your achievements export',
+                      'the skills your skill achievements want that went up in the last half hour'
+                    ])}{' '}
+                    It shows nothing when there is nothing to show.
                   </p>
                 </>
               )}

@@ -10,7 +10,7 @@ import { CharacterSwitch } from './components/CharacterSwitch'
 import { pingGearWorker } from './gear/gearRunner'
 // Named apart, so the page list's own test does not take this import for a page.
 import { pingPlanWorker as pingPlan } from '../../features/factions/planRunner'
-import { act, Toasts } from './toast'
+import { act, showToast, Toasts } from './toast'
 import { useUpdate } from './update'
 import { recall, remember, useRemembered } from './remember'
 import { useUnsaved } from './unsaved'
@@ -27,7 +27,8 @@ import { Respawns } from './pages/Respawns'
 import { Tradeskills } from './pages/Tradeskills'
 import { Buffs } from './pages/Buffs'
 import { DamageMeter } from './pages/DamageMeter'
-import { FEATURE_PAGES, NAV_GROUPS, pageShown, type FeaturePageId, type NavGroup } from '../../features'
+import { FEATURE_PAGES, type FeaturePageId } from '../../features'
+import { NAV_GROUPS, pageShown, pagesOff, type NavGroup } from '../../shared/modules'
 import { FEATURE_ELEMENTS } from '../../features/pages'
 import { who } from '../../core/format'
 import { characterKey } from '../../core/validate'
@@ -158,20 +159,29 @@ const PageHost = memo(function PageHost({ Page, go }: { Page: PageComponent; go:
 function Shell() {
   const muted = useSettled((s) => s.settings.audio.muted)
   const arranging = useSettled((s) => s.arranging)
-  // The optional modules that are off are not in the sidebar, and a window left on one opens on Live (Settings › Modules).
+  // A module that is off has no page in the sidebar, and a window left on one opens on Live (Settings › Modules).
   const modules = useSettled((s) => s.settings.modules)
   const pages = useMemo(() => PAGES.filter((p) => pageShown(p.id, modules)), [modules])
+  // The pages switched off, behind one quiet row at the list's end: found without taking a row each.
+  const more = useMemo(() => pagesOff(modules), [modules])
   // Opens where it was left, including across restarts.
   const [saved, setPage] = useRemembered<string>('page', 'dashboard')
   const page = (pages.some((p) => p.id === saved) ? saved : 'dashboard') as PageId
   const Page = pages.find((p) => p.id === page)!.el
   const go = useCallback<Go>(
     (to, tab) => {
+      // A link to a page whose module is off leads to where it is switched on, and says so.
+      if (!pageShown(to, modules)) {
+        remember(TAB_KEY.settings, 'modules')
+        setPage('settings')
+        showToast(`${PAGES.find((p) => p.id === to)?.label ?? 'That page'} is switched off. It is turned on here.`)
+        return
+      }
       const key = tabKey(to)
       if (key && tab) remember(key, tab)
       setPage(to)
     },
-    [setPage]
+    [setPage, modules]
   )
   // A group folds on its name; none starts folded. A folded group still shows the page that is open, if it is one of its own.
   const [folded, setFolded] = useRemembered<string[]>('nav.folded', [])
@@ -223,6 +233,17 @@ function Shell() {
             ...own.map((p) => item(p, shut && p.id !== page))
           ]
         })}
+        {more.length > 0 && (
+          <button
+            className="nav-item nav-more"
+            title={`Switched off: ${more.map((m) => m.label).join(', ')}. Turn pages on and off under Settings › Modules.`}
+            onClick={() => go('settings', 'modules')}
+          >
+            <Icon name="plus" />
+            <span className="nav-label">More pages</span>
+            <span className="count">{more.length}</span>
+          </button>
+        )}
         {/* Settings, then who is watched, end the sidebar and stay in view while the list scrolls. */}
         <div className="sidebar-end">
           {pages.filter((p) => !p.group).map((p) => item(p))}

@@ -161,7 +161,12 @@ export interface HistoryConsumer<T> {
 /** Declared as a method so a consumer of any value type fits a list of consumers. */
 type LineReader<T> = { read(line: LogLine, into: T): void }['read']
 
-type Values = Record<string, { version: number; value: unknown }>
+/**
+ * `upTo` is on a live log's value whose consumer sat out a stretch (its module was off): the offset
+ * its count goes to, short of the log's own. Back in, it reads from there alone before the rest go on.
+ * A build from before this never wrote it, and reads a value without it as up with the rest.
+ */
+type Values = Record<string, { version: number; value: unknown; upTo?: number }>
 
 /**
  * The cache is written this long after its first unsaved change, and at quit, not after every read:
@@ -237,7 +242,7 @@ export interface HistoryWhere {
   archiveDir: string
   /** "eqlog_Kelwyn_neriak": only archives named for it are read. */
   stem: string
-  /** The same character's logs on other PCs (Settings › Log files). */
+  /** The same character's logs on other PCs (Settings › Game and logs). */
   elsewhere?: ElsewhereLog[]
 }
 
@@ -268,8 +273,18 @@ export class LogHistory {
     private readonly cacheFile: string,
     private readonly consumers: Record<string, HistoryConsumer<unknown>>,
     /** Whether another PC's Logs folder answers now (LogFolders): one that does not is never touched. */
-    readonly reachable: (folder: string) => Promise<boolean> = async () => true
+    readonly reachable: (folder: string) => Promise<boolean> = async () => true,
+    /**
+     * Whether a consumer counts now: one whose optional module is off (src/shared/modules.ts) reads no
+     * line until it is on again, when it reads what it missed. The consumer asked for always counts.
+     */
+    private readonly active: (key: string) => boolean = () => true
   ) {}
+
+  /** The consumers a read brings up to date: those that count now, and the one asked for. */
+  private wanted(key: string): string[] {
+    return Object.keys(this.consumers).filter((k) => k === key || this.active(k))
+  }
 
   /**
    * One consumer's values, after bringing every consumer up to date. `wantArchive` says which
@@ -351,11 +366,9 @@ export class LogHistory {
     if (ms > SLOW_MS) log.info(`Log history: saved ${(text.length / 1048576).toFixed(1)} MB in ${Math.round(ms)} ms`)
   }
 
-  /** The consumers whose values in `values` are missing or from an older version. */
-  private stale(values: Values): string[] {
-    return Object.entries(this.consumers)
-      .filter(([k, c]) => values[k]?.version !== c.version)
-      .map(([k]) => k)
+  /** Those of `wanted` whose values in `values` are missing or from an older version. */
+  private stale(values: Values, wanted: readonly string[]): string[] {
+    return wanted.filter((k) => values[k]?.version !== this.consumers[k].version)
   }
 
   /** Reads a stream into the given consumers' values. */
@@ -436,7 +449,7 @@ export class LogHistory {
         entry.at = st.mtimeMs
         run.changed = true
       }
-      const stale = this.stale(entry.values)
+      const stale = this.stale(entry.values, this.wanted(key))
       if (stale.length) {
         const values: Values = { ...entry.values }
         for (const c of stale) delete values[c]
@@ -469,6 +482,7 @@ export class LogHistory {
     }
     if (!st) return null
     const pathKey = logPath.toLowerCase()
+    const wanted = this.wanted(key)
     const id = identityOf(st)
     const size = Number(st.size)
     let live = cache.live[pathKey]
@@ -479,7 +493,7 @@ export class LogHistory {
     } else {
       // A consumer new, or bumped to a new version, reads alone up to where the others have got; the
       // others' counts stand, and all go on together from there.
-      const stale = this.stale(live.values)
+      const stale = this.stale(live.values, wanted)
       if (stale.length && live.offset > 0) {
         const values = structuredClone(live.values)
         for (const k of stale) delete values[k]
@@ -487,16 +501,33 @@ export class LogHistory {
         live = cache.live[pathKey] = { ...live, id, values }
         run.changed = true
       }
+      // One that sat out a stretch (its module was off) reads what it missed, from where it stopped.
+      const behind = wanted.filter((k) => (live!.values[k]?.upTo ?? live!.offset) < live!.offset)
+      if (behind.length) {
+        const values = structuredClone(live.values)
+        for (const from of new Set(behind.map((k) => values[k].upTo!))) {
+          const keys = behind.filter((k) => values[k].upTo === from)
+          run.bytes += await this.feed(createReadStream(logPath, { start: from, end: live.offset - 1 }), keys, values, true)
+        }
+        for (const k of behind) delete values[k].upTo
+        live = cache.live[pathKey] = { ...live, id, values }
+        run.changed = true
+      }
     }
+    // A marker that says "up to here" where here is the log's own offset says nothing: dropped, so a
+    // value is either up with the rest or names where it stopped.
+    for (const k of wanted) if (live.values[k]?.upTo !== undefined && live.values[k].upTo! >= live.offset) delete live.values[k].upTo
     if (size > live.offset) {
       // This PC's log is read into the values kept, not a copy of them (half a megabyte cloned per
       // Factions poll, LT-378): reads are one at a time, and one that fails part way has counted lines
       // the offset does not cover, so those counts go and this log is read from the top next time.
       const into = apart ? structuredClone(live.values) : live.values
       try {
-        const read = await this.feed(createReadStream(logPath, { start: live.offset }), Object.keys(this.consumers), into, false)
+        const read = await this.feed(createReadStream(logPath, { start: live.offset }), wanted, into, false)
         run.bytes += read
         if (read > 0) {
+          // A consumer sitting this stretch out keeps its count, and where the count goes to.
+          for (const [k, v] of Object.entries(into)) if (!wanted.includes(k)) v.upTo ??= live.offset
           live.values = into
           live.offset += read
           run.changed = true

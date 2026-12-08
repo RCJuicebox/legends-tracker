@@ -43,7 +43,8 @@ import type { EpicTracker } from '../features/epics/main'
 import type { CrawlGuide } from '../features/crawl/main'
 import { BestDpsStore } from './bestDps'
 import { MemorizedSpells, memorizedConsumer } from './memorizedSpells'
-import { createFeatures, FEATURE_CONSUMERS } from '../features/main'
+import { CONSUMER_MODULES, createFeatures, FEATURE_CONSUMERS } from '../features/main'
+import { anyModuleOn, channelRefusal } from '../shared/modules'
 import { LogHistory, type HistoryWhere } from './sources/logHistory'
 import { TradeFavorites } from './tradeFavorites'
 import { LiveAchievements } from './liveAchievements'
@@ -61,6 +62,7 @@ import { Windows, loadPage } from './windows'
 import { appIcon, preloadPath, resources } from './bootstrap'
 import { log } from './log'
 import { sources } from './sources/registry'
+import { gateChannels } from './ipc/handle'
 import { jobs } from './sources/jobs'
 import { settingsSummary } from '../core/diagnosticsText'
 import { homedir } from 'node:os'
@@ -94,7 +96,7 @@ export interface AppContext {
   toolsCatalog: ToolsCatalog
   /** Every consumer's counts over each character's log history, in one cache file (log-history.json). */
   logHistory: LogHistory
-  /** Other PCs' Logs folders (Settings › Log files), and whether each answers. */
+  /** Other PCs' Logs folders (Settings › Game and logs), and whether each answers. */
   logFolders: LogFolders
   castHistory: CastHistory
   /** Your spells resisted, per name per day (LT-722). */
@@ -233,7 +235,9 @@ export function createContext(): AppContext {
       memorized: memorizedConsumer,
       ...FEATURE_CONSUMERS
     },
-    (folder) => logFolders.reachable(folder)
+    (folder) => logFolders.reachable(folder),
+    // A count only an optional module reads waits while that module is off.
+    (key) => !CONSUMER_MODULES[key] || anyModuleOn(CONSUMER_MODULES[key], store.settings.get().modules)
   )
 
   const features = createFeatures({ logHistory, dir: store.dir })
@@ -323,7 +327,7 @@ export function createContext(): AppContext {
     if (previous.gameRunning && !state.gameRunning) ctx.engine.gameClosed()
     if (!previous.gameRunning && state.gameRunning) {
       ctx.engine.gameStarted()
-      // Skins' game-start commands the player switched on (Settings › UI): as early as the game is seen,
+      // Skins' game-start commands the player switched on (Settings › Game UI): as early as the game is seen,
       // ahead of what it loads once a server is picked.
       // Then Live's player models, if switched on: after the skins' commands, one of which may edit the same file.
       const dir = ctx.installDir()
@@ -472,6 +476,8 @@ export function createContext(): AppContext {
     ctx.refreshOverlayVisibility()
     windows.audioConfig()
     ctx.engine.reconfigure()
+    // A module switched: the achievements overlay drops its part, or reads it in again.
+    if (JSON.stringify(next.modules) !== JSON.stringify(prev.modules)) ctx.liveAchievements.modulesChanged()
     if (next.installDir !== prev.installDir) {
       void ctx.engine.loadSpells()
       // A log from the old folder no longer fits; follow the newest character log in the new one.
@@ -524,6 +530,8 @@ export function createContext(): AppContext {
   }
 
   registerSources(ctx)
+  // A channel of an optional module that is off is refused, so nothing can set that module to work.
+  gateChannels((channel) => channelRefusal(channel, store.settings.get().modules))
   // Their channels, rows and engine features; after the app's own rows, so theirs follow on Data Sources.
   for (const f of ctx.features) f.register(ctx)
   return ctx
@@ -546,7 +554,7 @@ function reportStatus(s: WatchStatus, chosenLog: string): void {
   if (s.watching && s.logError) sources.fail('log', new Error(s.logError), basename(s.logFile))
   else if (s.watching) sources.ok('log', `${basename(s.logFile)}${s.lastLineAt ? `, last line at ${timeOfDay(s.lastLineAt)}` : ''}`)
   else if (log) sources.idle('log', `${basename(log)} is not being watched.`)
-  else sources.missing('log', 'No character log chosen (Settings › Log files).')
+  else sources.missing('log', 'No character log chosen (Settings › Game and logs).')
   if (s.spellError) sources.fail('spells', new Error(s.spellError))
   else if (s.spellsLoaded) sources.ok('spells', `${s.spellsLoaded.toLocaleString()} spells`)
 }
@@ -593,7 +601,7 @@ function registerSources(ctx: AppContext): void {
   sources.add('logFolders', {
     label: "Other PCs' logs",
     kind: 'log',
-    what: "The Logs folders of other PCs you play on (Settings › Log files), usually shared over your network. Their logs count toward each character's history; while one is off, what was read from it before still counts.",
+    what: "The Logs folders of other PCs you play on (Settings › Game and logs), usually shared over your network. Their logs count toward each character's history; while one is off, what was read from it before still counts.",
     refresh: () => ctx.logFolders.lookAll(true)
   })
   sources.add('motes', {

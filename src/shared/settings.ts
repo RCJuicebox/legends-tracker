@@ -285,11 +285,11 @@ export interface AppSettings {
    */
   skinStartCommands: string[]
   /**
-   * Live's newer ("Luclin") player-race models in place of the classic ones (Settings › UI): lines added to the
+   * Live's newer ("Luclin") player-race models in place of the classic ones (Settings › Game UI): lines added to the
    * game's GlobalLoad.txt each time it starts (src/core/liveModels.ts), taken out when switched off.
    */
   liveModels: boolean
-  /** The optional modules the player turned on (Settings › Modules), by page id; one not named is off. */
+  /** The optional modules switched on or off (Settings › Modules), by module id (src/shared/modules.ts); one not named is at its default. */
   modules: Record<string, boolean>
   combat: CombatSettings
   groupHealth: GroupHealthSettings
