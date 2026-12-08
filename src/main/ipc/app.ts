@@ -11,6 +11,7 @@ import { checkGameFolder, findInstall, isGameFolder, resolveGameFolder } from '.
 import { approvedCommands, listSkinBuilds, listSkins, readBagLayout, runSkinBuild, saveBagLayout, saveStorageMarks } from '../skinBuilds'
 import { loadoutNamesStore, loadoutNamesView, saveLoadoutNamesTo } from '../loadoutNames'
 import { liveModelsStatus } from '../liveModels'
+import { seenNow, whatsNew } from '../whatsNew'
 import { join } from 'node:path'
 import { assertCharacterKey, isCharacterKey, meterOptions, sanitizeCharacter, sanitizeSettings, textArg } from '../../core/validate'
 import { className } from '../../shared/game/classes'
@@ -61,6 +62,8 @@ export function registerAppIpc(ctx: AppContext): void {
     clean.characters = prev.characters
     // Nor can a page's older copy undo the overlays having been arranged (set by setArranging).
     clean.setup = { ...clean.setup, arranged: clean.setup.arranged || prev.setup.arranged }
+    // Nor the version whose What's new was last seen (update:whatsNewSeen sets it).
+    clean.seenVersion = prev.seenVersion
     // The game folder is chosen or found (game:choose, game:find), each checked; a page cannot set another.
     if (clean.installDir !== prev.installDir && clean.installDir && !isGameFolder(clean.installDir)) clean.installDir = prev.installDir
     // Nor another PC's Logs folder (logs:addFolder): a page can take one off the list, not put one on.
@@ -114,6 +117,12 @@ export function registerAppIpc(ctx: AppContext): void {
   handle('update:status', () => ({ status: ctx.updater.status, version: app.getVersion() }))
   handle('update:check', () => ctx.updater.check())
   handle('update:install', () => ctx.installUpdate())
+  handle('update:whatsNew', () => whatsNew(store))
+  handle('update:whatsNewSeen', () => {
+    const s = store.settings.get()
+    const seen = seenNow(s.seenVersion)
+    if (seen !== s.seenVersion) ctx.saveSettings({ ...s, seenVersion: seen })
+  })
 
   // Another folder is looked into only when it is a game folder.
   handle('game:check', (dir) => checkGameFolder(dir === undefined ? ctx.installDir() : typeof dir === 'string' && isGameFolder(dir) ? dir : ''))

@@ -4,6 +4,8 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
+- **What's new shows in the app after an update.** The first time a new version starts, a window lists what changed in it, and in every version you skipped since the last one you saw, so you don't have to look for the notes on Discord. Got it (or Esc) closes it until the next version. Settings › General has a Changelog link to every version's notes.
+
 - **Gear: Kunark is live.** Kunark's gear now shows in the upgrade finder, Focus items, Worn effects, Procs and the optimiser without switching it on, and **Live eras only** keeps it shown; it still has its own button if you want it hidden. Your era buttons are set back to the live eras once. What drops in Veksar counts with Kunark, though the zone came with the Legacy of Ykesha. Chardok and the epics count with Kunark too.
 
 - **Gear shows focus effects on Kunark and Velious gear.** eqlwiki's pages for eras Legends has not opened yet name almost no focus effects (4 of its 881 Kunark items), so with those eras switched on the Focus items tab, the upgrade finder and the optimiser found none. An item whose page names no focus now takes the one The Al'Kabor Project's item database lists for it, such as Extended Range III on the Supple Scale Armband, and is marked **TAKP, unconfirmed**: on the gear in play both know, TAKP's focus matches the wiki's every time, but Legends may change one. The wiki's word wins as soon as a page has it.

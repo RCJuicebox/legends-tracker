@@ -15,6 +15,7 @@ import { Audio } from './Audio'
 import { Logs } from './Logs'
 import { DataSources } from './DataSources'
 import { UiSkins } from './UiSkins'
+import { CHANGELOG_URL } from '../constants'
 
 /** One line on where updates stand. */
 function updateText(u: UpdateState | null): ReactNode {
@@ -131,6 +132,12 @@ function General() {
             <div className="grow">
               <div className="strong">Legends Tracker {update.version}</div>
               <div className="muted small">{updateText(u)}</div>
+              <div className="small">
+                <a href={CHANGELOG_URL} target="_blank" rel="noreferrer">
+                  Changelog
+                </a>
+                <span className="faint">: what every version changed. A new version shows its own when it first starts.</span>
+              </div>
               {(u?.state === 'ready' || u?.state === 'downloading') && u.notes && (
                 <Fold className="small" title={`What’s new in ${u.version}`}>
                   <div className="notes">{u.notes}</div>

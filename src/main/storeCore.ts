@@ -20,6 +20,8 @@ export function defaultSettings(): AppSettings {
     autoStart: true,
     // On: players leave the app running for days, so an update waiting for a quit never came (2026-11-09).
     autoRestartUpdates: true,
+    // Filled in at start: the version running on a fresh install, the one before it after an update from an older build.
+    seenVersion: '',
     characters: {},
     tracking: {
       enabled: true,

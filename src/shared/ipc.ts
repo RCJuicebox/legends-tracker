@@ -36,6 +36,7 @@ import type { BagLayoutView, SkinBuild, SkinBuildResult } from '../core/skinBuil
 import type { LoadoutNamesSaved, LoadoutNamesView } from '../core/loadoutNames'
 import type { StorageMarks } from '../core/storageMarks'
 import type { LiveModelsStatus } from '../core/liveModels'
+import type { WhatsNew } from '../core/changelog'
 import type { Calibration } from '../core/groupHealth'
 import type { Offer, Purchase, Recipe } from '../core/tradeskills'
 import type { CatalogItem } from '../core/wikiItem'
@@ -479,6 +480,10 @@ export interface Invokes {
   'update:status': () => { status: UpdateState; version: string }
   'update:check': () => void
   'update:install': () => void
+  /** The changelog since the version last seen, for the What's new window at start; null when nothing is new. */
+  'update:whatsNew': () => WhatsNew | null
+  /** The What's new window was closed: it does not show again until a newer version. */
+  'update:whatsNewSeen': () => void
 
   'audio:test': (text: string) => void
   'audio:sound': (file: string) => void
@@ -817,6 +822,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'update:status': true,
   'update:check': true,
   'update:install': true,
+  'update:whatsNew': true,
+  'update:whatsNewSeen': true,
   'audio:test': true,
   'audio:watchDevices': true,
   'audio:sound': true,

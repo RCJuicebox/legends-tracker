@@ -5401,3 +5401,60 @@ button.rc-part:hover {
   flex-wrap: wrap;
   gap: 8px 24px;
 }
+
+/* What's new, shown once after an update (components/WhatsNew.tsx). */
+.whats-new {
+  width: min(720px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  padding: 20px 22px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow:
+    var(--shadow),
+    0 12px 40px rgba(0, 0, 0, 0.45);
+  flex-direction: column;
+  gap: 12px;
+}
+.whats-new[open] {
+  display: flex;
+}
+.whats-new::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.whats-new h2 {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.whats-new-body {
+  overflow: auto;
+  min-height: 0;
+  padding-right: 6px;
+}
+.whats-new-body h3 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.whats-new-body section:first-child h3 {
+  margin-top: 0;
+}
+.whats-new-notes p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.whats-new-notes strong {
+  color: var(--text);
+}
+.whats-new-notes h4 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+.whats-new-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}

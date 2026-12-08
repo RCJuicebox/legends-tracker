@@ -436,6 +436,7 @@ export function sanitizeSettings(v: unknown, fb: AppSettings): AppSettings | nul
     followOtherPcs: bool(v.followOtherPcs, fb.followOtherPcs ?? true),
     autoStart: bool(v.autoStart, fb.autoStart),
     autoRestartUpdates: bool(v.autoRestartUpdates, fb.autoRestartUpdates),
+    seenVersion: typeof v.seenVersion === 'string' && /^(\d{1,4}\.\d{1,4}\.\d{1,4})?$/.test(v.seenVersion) ? v.seenVersion : (fb.seenVersion ?? ''),
     characters,
     tracking,
     audio,

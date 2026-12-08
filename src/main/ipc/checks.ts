@@ -143,6 +143,8 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'update:status': none,
   'update:check': none,
   'update:install': none,
+  'update:whatsNew': none,
+  'update:whatsNewSeen': none,
   'audio:test': args(str),
   'audio:sound': args(str),
   'audio:sounds': none,

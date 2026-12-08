@@ -6,6 +6,7 @@ import { Ago, Disclosure, Icon, type IconName } from './components/ui'
 import { GoContext, TAB_KEY, type Go } from './nav'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Jobs } from './components/Jobs'
+import { WhatsNewDialog } from './components/WhatsNew'
 import { CharacterSwitch } from './components/CharacterSwitch'
 import { pingGearWorker } from './gear/gearRunner'
 // Named apart, so the page list's own test does not take this import for a page.
@@ -266,6 +267,7 @@ function Shell() {
         </ErrorBoundary>
       </main>
       <Toasts />
+      <WhatsNewDialog />
     </div>
   )
 }

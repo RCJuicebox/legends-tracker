@@ -20,6 +20,7 @@ import { log, logDir } from './log'
 import { defaultPlacement, overlayScale } from '../shared/overlays'
 import { filesSetAside } from './storeCore'
 import { overlaysAtWork } from '../shared/modules'
+import { fillSeenVersion } from './whatsNew'
 
 if (primaryInstance) {
   // Building the context reads every settings file; a throw there must end this copy, not leave a
@@ -93,6 +94,7 @@ async function start(ctx: AppContext): Promise<void> {
     updateReady: () => (ctx.updater.status.state === 'ready' ? ctx.updater.status.version : ''),
     installUpdate: () => void ctx.installUpdate()
   })
+  fillSeenVersion(store)
   windows.createAudio()
   windows.createMain()
   await engine.init()

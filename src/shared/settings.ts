@@ -258,6 +258,11 @@ export interface AppSettings {
   autoStart: boolean
   /** Restart into a downloaded update as soon as it arrives, without asking; off, it installs when the app closes. */
   autoRestartUpdates: boolean
+  /**
+   * The newest version whose What's new window was closed: a version above it shows the window at start,
+   * with every section of CHANGELOG.md in between. Set to the version installed on a fresh install.
+   */
+  seenVersion: string
   characters: Record<string, CharacterSettings>
   tracking: TrackingSettings
   audio: AudioSettings
