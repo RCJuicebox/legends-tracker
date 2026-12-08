@@ -202,6 +202,30 @@ const RACE_FIXES: { match: RegExp; races: string; source: string }[] = [
   { match: /^(?:(?:Enchanted|Imbued) )?Dwarven (?:Plate \w+|Breastplate)\b/i, races: 'DWF HFL GNM FRG', source: 'Allakhazam, Enchanted Dwarven Plate Greaves (item 8010)' }
 ]
 
+/**
+ * Weapon lines eqlwiki's pages lack, where Legends made an item a weapon: the skill, delay and damage
+ * at +0 are put in after the Slot line. Celestial Fists is worn on the hands and strikes in both
+ * empty hands (gearOptimizer's isHandsWeapon).
+ */
+const WEAPON_FIXES: { match: RegExp; weapon: string; source: string }[] = [
+  // At +10 it reads 44 / 26, and a merge level adds a tenth of base damage: 22 at +0.
+  { match: /^Celestial Fists$/i, weapon: 'Skill: Hand to Hand  Atk Delay: 26<br>\nDMG: 22<br>', source: 'in game, Celestial Fists +10 (Dan, 2026-12-08)' }
+]
+
+/** A stats block with its weapon lines put in, when WEAPON_FIXES knows them and the page has none. */
+export function weaponFixedStatsblock(title: string, statsblock: string): string {
+  const fix = WEAPON_FIXES.find((f) => f.match.test(title))
+  if (!fix || /\bAtk Delay:/i.test(statsblock)) return statsblock
+  const slot = /\bSlot:[^\n]*\n/.exec(statsblock)
+  return slot ? statsblock.slice(0, slot.index + slot[0].length) + fix.weapon + '\n' + statsblock.slice(slot.index + slot[0].length) : `${statsblock}\n${fix.weapon}`
+}
+
+/** The item with its weapon lines put in (WEAPON_FIXES); the same item otherwise. */
+export function withWeaponFix(item: CatalogItem): CatalogItem {
+  const statsblock = weaponFixedStatsblock(item.title, item.statsblock)
+  return statsblock === item.statsblock ? item : { ...item, statsblock }
+}
+
 /** The item with its race line put right, when RACE_FIXES knows better than its page; the same item otherwise. */
 export function withRaceFix(item: CatalogItem): CatalogItem {
   const fix = RACE_FIXES.find((f) => f.match.test(item.title))

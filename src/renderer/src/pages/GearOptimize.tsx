@@ -171,6 +171,12 @@ export function OptimizeTab({ m }: { m: GearModel }) {
             stays in Range and the offhand takes a shield, not a weapon: bow and shield out-damage dual wielding.
           </p>
         )}
+        {plan.fists && (
+          <p className="small m-0">
+            Fists: {plan.fists.item} on your hands (ratio {num(plan.fists.ratio)}) strikes in both hands while they are empty, and beats any weapons you could hold, so Primary and
+            Secondary stay empty.
+          </p>
+        )}
         {changes.length ? (
           <div className="row" style={{ gap: 18, flexWrap: 'wrap', marginTop: 4 }}>
             <span>

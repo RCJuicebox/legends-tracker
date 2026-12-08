@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import { writeFileAtomic } from './storeCore'
 import { join } from 'node:path'
 import { baseName, itemKey } from '../core/inventory'
-import { parseItemUse, statsblockOf } from '../core/wikiItem'
+import { parseItemUse, statsblockOf, weaponFixedStatsblock } from '../core/wikiItem'
 import { parseCrafted } from '../core/tradeskills'
 import { wiki, type WikiPage } from './sources/wiki'
 import type { ItemInfo } from '../shared/types'
@@ -200,5 +200,6 @@ export class ItemCatalog {
 }
 
 function strip(c: Cached): ItemInfo {
-  return { title: c.title, found: c.found, statsblock: c.statsblock, icon: c.icon, fetchedAt: c.fetchedAt, ...(c.use ? { use: c.use } : {}) }
+  // With the weapon lines eqlwiki lacks put in (WEAPON_FIXES), as the catalog's items have them.
+  return { title: c.title, found: c.found, statsblock: weaponFixedStatsblock(c.title, c.statsblock), icon: c.icon, fetchedAt: c.fetchedAt, ...(c.use ? { use: c.use } : {}) }
 }

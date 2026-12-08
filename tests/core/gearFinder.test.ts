@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseItemPage, withRaceFix, type CatalogItem } from '../../src/core/wikiItem'
+import { parseItemPage, weaponFixedStatsblock, withRaceFix, withWeaponFix, type CatalogItem } from '../../src/core/wikiItem'
 import { canWear, findUpgrades, restrictions } from '../../src/core/gearFinder'
-import { parseInventory, parseStatsBlock } from '../../src/core/inventory'
+import { parseInventory, parseStatsBlock, scaledStats } from '../../src/core/inventory'
 import { PRESETS } from '../helpers'
 
 const page = (name: string, era: string, block: string, drops = '') =>
@@ -155,6 +155,32 @@ describe('race lines the wiki has wrong', () => {
     expect(withRaceFix(other)).toBe(other)
     for (const t of ['Imbued Dwarven Breastplate', 'Dwarven Plate Visor (Enchanted Imbued)', 'Dwarven Plate Boots'])
       expect(restrictions(withRaceFix({ ...greaves, title: t }).statsblock).races).toEqual(['DWF', 'HFL', 'GNM', 'FRG'])
+  })
+})
+
+describe('weapon lines the wiki lacks', () => {
+  // eqlwiki's Celestial Fists page has no damage or delay; in game the +10 reads 44 / 26 (Dan, 2026-12-08).
+  const fists = parseItemPage(
+    'Celestial Fists',
+    page('Celestial Fists', 'Epics', 'MAGIC ITEM  LORE ITEM  NO DROP  <br>\nSlot: HANDS<br>\nAC: 15<br>\nSTR: +20<br>\nWT: 0.1  Size: SMALL<br>\nClass: MNK<br>\nRace: ALL<br>')
+  )!
+
+  it('gives Celestial Fists its hand-to-hand damage and delay, 44 / 26 at +10', () => {
+    const fixed = withWeaponFix(fists)
+    const r = restrictions(fixed.statsblock)
+    expect(r.skill).toBe('Hand to Hand')
+    expect(r.slots).toEqual(['HANDS'])
+    const s = parseStatsBlock(fixed.statsblock)
+    expect([s.damage, s.delay, s.ac, s.stats.STR]).toEqual([22, 26, 15, 20])
+    const ten = scaledStats(s, 10)
+    expect([ten.damage, ten.delay, ten.ac]).toEqual([44, 26, 30])
+  })
+
+  it('leaves a page that has weapon lines, and every other item, as it is', () => {
+    const other = { ...fists, title: 'Celestial Gloves' }
+    expect(withWeaponFix(other)).toBe(other)
+    const block = 'Slot: HANDS<br>\nSkill: Hand to Hand  Atk Delay: 20<br>\nDMG: 30<br>'
+    expect(weaponFixedStatsblock('Celestial Fists', block)).toBe(block)
   })
 })
 

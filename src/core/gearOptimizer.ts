@@ -231,6 +231,20 @@ export interface Plan {
    * bow, its ratio and the best melee ratio. The offhand then takes a shield or another non-weapon.
    */
   archer?: { bow: string; ratio: number; melee: number }
+  /**
+   * Set when the set fights with a weapon worn on the hands (Celestial Fists) and both hands empty:
+   * the piece and its ratio, which counts in both hands.
+   */
+  fists?: { item: string; ratio: number }
+}
+
+/**
+ * A weapon worn in the Hands slot, as Legends made Celestial Fists (Dan, 2026-12-08): with nothing in
+ * Primary or Secondary, both hands strike with its damage and delay, as hand to hand.
+ */
+export function isHandsWeapon(p: Piece | null | undefined): boolean {
+  if (!p?.r || !p.stats || !(p.stats.damage > 0 && p.stats.delay > 0)) return false
+  return p.r.slots.includes('HANDS') && !p.r.slots.includes('PRIMARY') && !p.r.slots.includes('SECONDARY')
 }
 
 export function optimizeGear(o: OptimizeOptions): Plan {
@@ -357,8 +371,16 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     }
     return t
   }
+  // A weapon on the hands strikes in both hands while they are empty: its ratio, weighed as each hand
+  // weighs a weapon's. Counted only in the search that fights that way (fistsOn), and always in what
+  // the plan reports, where it goes with the Hands slot's score.
+  const handsSlot = slots.indexOf('Hands')
+  const fistsWeight = slotWeights[primary].ratio + slotWeights[secondary].ratio
+  let fistsOn = false
+  const fistsRatio = (p: Piece | null) => (isHandsWeapon(p) ? Math.round((p!.stats!.damage / p!.stats!.delay) * 100) / 100 : 0)
+  const fistsOf = (a: (Piece | null)[], on = fistsOn): number => (on && !a[primary] && !a[secondary] ? fistsRatio(a[handsSlot]) * fistsWeight : 0)
   const statsOf = (a: (Piece | null)[]): number => {
-    let t = focusOf(a) + effectsOf(a)
+    let t = focusOf(a) + effectsOf(a) + fistsOf(a)
     for (let i = 0; i < a.length; i++) t += slotScore(a[i], i)
     return t
   }
@@ -404,6 +426,11 @@ export function optimizeGear(o: OptimizeOptions): Plan {
         b[j] = null
       }
       if (!h) t += Math.max(0, (q.stats?.haste ?? 0) * o.weights.haste - hasteBase)
+      if (fistsOn && j === handsSlot && isHandsWeapon(q)) {
+        b[j] = q
+        t += fistsOf(b)
+        b[j] = null
+      }
       if (t > fillScore) [fill, fillScore] = [q, t]
     }
     b[j] = fill
@@ -466,37 +493,75 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     if (!first[i] || hostOf(first[i]!) !== l) first[i] = l
     if (i === primary && l.r && isTwoHanded(l.r)) first[secondary] = null
   }
-  let a = search(first, null)
-  let best = total(a)
-  if (o.weights.haste > 0) {
-    // Each haste item owned as the one worn (one of each, however many copies). The one already giving
-    // the haste is skipped: with its haste counted either way, no move helps that did not already.
-    const seen = new Set<string>()
-    for (const h of pieces) {
-      const haste = h.stats?.haste ?? 0
-      if (haste <= 0 || seen.has(h.key)) continue
-      seen.add(h.key)
-      if (a.includes(h) && haste * o.weights.haste >= hasteOf(a)) continue
-      // Start from the best set so far, with the haste item put on where it costs least.
-      let from: (Piece | null)[] | null = a.includes(h) ? a : null
-      let fromScore = -Infinity
-      if (!from) {
-        for (let i = 0; i < slots.length; i++) {
-          if (!fitting[i].includes(h)) continue
-          const b = a.slice()
-          b[i] = h
-          const t = value(b, h)
-          if (t > fromScore) [from, fromScore] = [b, t]
+  // The search and, after it, each haste item owned tried as the one worn.
+  const solve = (from: (Piece | null)[]): (Piece | null)[] => {
+    let a = search(from, null)
+    let best = total(a)
+    if (o.weights.haste > 0) {
+      // Each haste item owned as the one worn (one of each, however many copies). The one already giving
+      // the haste is skipped: with its haste counted either way, no move helps that did not already.
+      const seen = new Set<string>()
+      for (const h of pieces) {
+        const haste = h.stats?.haste ?? 0
+        if (haste <= 0 || seen.has(h.key)) continue
+        seen.add(h.key)
+        if (a.includes(h) && haste * o.weights.haste >= hasteOf(a)) continue
+        // Start from the best set so far, with the haste item put on where it costs least.
+        let from: (Piece | null)[] | null = a.includes(h) ? a : null
+        let fromScore = -Infinity
+        if (!from) {
+          for (let i = 0; i < slots.length; i++) {
+            if (!fitting[i].includes(h)) continue
+            const b = a.slice()
+            b[i] = h
+            const t = value(b, h)
+            if (t > fromScore) [from, fromScore] = [b, t]
+          }
+        }
+        if (!from) continue
+        const b = search(from, h)
+        if (total(b) > best + 1e-6) {
+          // Settled with every haste counted again, so the next haste item starts from a set no move improves.
+          a = search(b, null)
+          best = total(a)
         }
       }
-      if (!from) continue
-      const b = search(from, h)
-      if (total(b) > best + 1e-6) {
-        // Settled with every haste counted again, so the next haste item starts from a set no move improves.
-        a = search(b, null)
-        best = total(a)
-      }
     }
+    return a
+  }
+  let a = solve(first)
+  // Fighting with a weapon on the hands: one search for each, worn with both hands held empty, against
+  // the set that fights with weapons in hand. Each set is judged with the hands weapon counted
+  // wherever both hands are empty, and the better kept.
+  const fistsPieces = archer || lockedAt.has(primary) || lockedAt.has(secondary) ? [] : fitting[handsSlot].filter(isHandsWeapon)
+  if (fistsPieces.length) {
+    const judged = (b: (Piece | null)[]) => {
+      fistsOn = true
+      const t = total(b)
+      fistsOn = false
+      return t
+    }
+    let best = judged(a)
+    const held = [fitting[primary], fitting[secondary]]
+    fitting[primary] = []
+    fitting[secondary] = []
+    fistsOn = true
+    let fists: (Piece | null)[] | null = null
+    const seen = new Set<string>()
+    for (const g of fistsPieces) {
+      if (seen.has(g.key) && !g.exalt) continue
+      seen.add(g.key)
+      const from = a.map((p) => (p && hostOf(p) === hostOf(g) ? null : p))
+      from[handsSlot] = g
+      from[primary] = null
+      from[secondary] = null
+      const b = solve(from)
+      const t = total(b)
+      if (t > best + 1e-6) [fists, best] = [b, t]
+    }
+    fistsOn = false
+    ;[fitting[primary], fitting[secondary]] = held
+    if (fists) a = fists
   }
   // Slots that come in pairs (ears, wrists, rings, Any slots) are one slot twice: of the two ways to
   // wear a pair, keep the one that leaves more where the search started, so nothing shows as moving
@@ -513,8 +578,9 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     slots,
     before: start,
     after: a,
-    slotScoreBefore: start.map((p, i) => slotScore(p, i)),
-    slotScoreAfter: a.map((p, i) => slotScore(p, i)),
+    // The Hands slot's score carries the hands weapon's blows when both hands are empty.
+    slotScoreBefore: start.map((p, i) => slotScore(p, i) + (i === handsSlot ? fistsOf(start, true) : 0)),
+    slotScoreAfter: a.map((p, i) => slotScore(p, i) + (i === handsSlot ? fistsOf(a, true) : 0)),
     hasteBefore: hasteOf(start),
     hasteAfter: hasteOf(a),
     focusBefore: focusOf(start),
@@ -522,7 +588,8 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     effectsBefore: effectsOf(start),
     effectsAfter: effectsOf(a),
     locked: [...lockedAt.keys()].sort((x, y) => x - y),
-    ...(archer ? { archer: { bow: archer.bow.item.name, ratio: archer.ratio, melee: archer.melee } } : {})
+    ...(archer ? { archer: { bow: archer.bow.item.name, ratio: archer.ratio, melee: archer.melee } } : {}),
+    ...(isHandsWeapon(a[handsSlot]) && !a[primary] && !a[secondary] ? { fists: { item: a[handsSlot]!.item.name, ratio: fistsRatio(a[handsSlot]) } } : {})
   }
 }
 
