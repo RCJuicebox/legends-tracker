@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAaLine } from '../../../src/core/aaHistory'
 import {
+  CAP_RAISED_AT,
   REINC_CLASSES,
   REINC_KEYS,
   REINC_RACES,
@@ -35,6 +36,8 @@ import {
 // and from the player, class levels, the plan made from a priority list, and a trio's stances and mana.
 
 const T = Date.UTC(2026, 10, 11, 12)
+/** After the cap went to 55. */
+const K = CAP_RAISED_AT + 1000
 const ranks = (r: Partial<Record<ReincKey, number>>): Partial<Record<ReincKey, LineRank>> =>
   Object.fromEntries(Object.entries(r).map(([k, n = 0]) => [k, { rank: n, from: 'log' as const, logged: n }]))
 type Trio = ReincDone['classes']
@@ -167,20 +170,31 @@ describe('class levels', () => {
   const reinc = (at: number, classes: Trio) => ({ at, classes })
 
   it('are what was last seen, unless a reincarnation came after', () => {
-    const got = classLevels({ mnk: { capped: true, at: T, by: 'hand' }, rog: { capped: true, at: T, by: 'who' } }, [reinc(T + 1, ['rog', 'shd', 'wiz'])])
+    const got = classLevels({ mnk: { capped: true, at: K, by: 'hand' }, rog: { capped: true, at: K, by: 'who' } }, [reinc(K + 1, ['rog', 'shd', 'wiz'])])
     expect(got.mnk).toEqual({ capped: true, from: 'hand' })
     expect(got.rog).toEqual({ capped: false, from: 'reincarnated' })
-    expect(got.war).toEqual({ capped: null, from: 'none' })
+    expect(got.war).toEqual({ capped: false, from: 'none' })
   })
 
-  it('take a race as at the cap until a reincarnation as it, then as the player last said', () => {
-    const since = [{ at: T + 1, race: 'Ogre' }]
-    expect(raceAtCap('Ogre', {}, [])).toBe(true)
+  it('take what was said before the cap went to 55 as level 50, below it (the player, 2026-12-08)', () => {
+    const got = classLevels({ mnk: { capped: true, at: T, by: 'hand' }, shm: { capped: false, at: T, by: 'hand' }, rog: { capped: true, at: T, by: 'hand' } }, [
+      reinc(T - 1, ['rog', 'shd', 'wiz'])
+    ])
+    expect(got.mnk).toEqual({ capped: false, from: 'none' })
+    expect(got.shm).toEqual({ capped: false, from: 'none' })
+    expect(got.rog).toEqual({ capped: false, from: 'none' })
+    expect(got.shd).toEqual({ capped: false, from: 'reincarnated' })
+    expect(raceAtCap('Ogre', { Ogre: { capped: true, at: T } }, [])).toBe(false)
+  })
+
+  it('take the race played as below the cap until the player says it is at it, after any reincarnation as it', () => {
+    const since = [{ at: K + 1, race: 'Ogre' }]
+    expect(raceAtCap('Ogre', {}, [])).toBe(false)
     expect(raceAtCap('Ogre', {}, since)).toBe(false)
     // Levelled after the reincarnation: at the cap; before it, not.
-    expect(raceAtCap('Ogre', { Ogre: { capped: true, at: T + 2 } }, since)).toBe(true)
-    expect(raceAtCap('Ogre', { Ogre: { capped: true, at: T } }, since)).toBe(false)
-    expect(raceAtCap('Gnome', {}, since)).toBe(true)
+    expect(raceAtCap('Ogre', { Ogre: { capped: true, at: K + 2 } }, since)).toBe(true)
+    expect(raceAtCap('Ogre', { Ogre: { capped: true, at: K } }, since)).toBe(false)
+    expect(raceAtCap('Gnome', { Ogre: { capped: true, at: K + 2 } }, since)).toBe(false)
   })
 })
 

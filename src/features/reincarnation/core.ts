@@ -4,7 +4,7 @@ import type { Inventory } from '../../shared/character'
 
 // Goals › Reincarnation (an optional module): the 2026-11-10 patch's Reincarnation AAs, one line per
 // class and per race, three ranks each, and a plan made from the player's priority list: the trios and
-// races to reincarnate as, and the trios to level as between them. A reincarnation takes a Token of Reincarnation and a three-class loadout at REINC_LEVEL; it
+// races to reincarnate as, and the trios to level as between them. A reincarnation takes a Token of Reincarnation and a three-class loadout at the level cap; it
 // sets the race and the three classes back to level 1 and gives one rank in each of their four AAs.
 // Rank 3 of a class AA adds an activated ability (all of them share one timer). Completionist rises
 // a rank each time every class AA reaches the next rank.
@@ -459,8 +459,8 @@ export function reincarnationsLeft(ranks: Partial<Record<ReincKey, LineRank>>): 
 
 /**
  * Levelling reincarnated classes and race takes more XP: 10% for each time one was reincarnated (past
- * rank 3 too, the player says: a reincarnation at rank 3 gains nothing but still counts), at level 50
- * and below, and only while you play them. Measured 2026-11-15 from one character's log (the same mob at
+ * rank 3 too, the player says: a reincarnation at rank 3 gains nothing but still counts), at the level
+ * cap and below (50 when it was measured), and only while you play them. Measured 2026-11-15 from one character's log (the same mob at
  * the same level, kill for kill, before and after): a trio and race's first reincarnation cost 10% and
  * its second 20%, not the 40% and 80% that adding the four lines would give. Counting the most-
  * reincarnated of the classes and race you play fits both. That is this module's reading; a loadout
@@ -468,11 +468,11 @@ export function reincarnationsLeft(ranks: Partial<Record<ReincKey, LineRank>>): 
  */
 export const XP_PENALTY_PER_RANK = 10
 /**
- * The level a reincarnation takes its classes and race at, and the levels the XP penalty is on (not AA
- * experience): 50, the cap when Reincarnation came (2026-11-10). Kunark raises the level cap to 55; the
- * game's own text names no level, and nothing has said yet whether Reincarnation moves with it.
+ * When the level cap went from 50 to 55: Rulers of Kunark, live 2026-12-08 at 11:00 Pacific. A class or
+ * race said to be at the cap before then was at 50, so below the cap now (the player's call, 2026-12-08).
+ * Reincarnation follows the cap (LEVEL_CAP), and so do the levels its XP penalty is on.
  */
-export const REINC_LEVEL = 50
+export const CAP_RAISED_AT = Date.UTC(2026, 11, 8, 19)
 
 // ---- Class levels ----
 
@@ -482,26 +482,32 @@ export interface ClassLevel {
   from: 'hand' | 'who' | 'reincarnated' | 'none'
 }
 
-/** Each class at the cap or not: the newer of what was last seen and a reincarnation of it (which sets it to level 1). */
+/**
+ * Each class at the cap or not: the newer of what was last seen and a reincarnation of it (which sets it
+ * to level 1). Nothing said since the cap went up (CAP_RAISED_AT) leaves a class below it.
+ */
 export function classLevels(seen: ReincCharacter['levels'], reincs: readonly Pick<ReincDone, 'at' | 'classes'>[]): Record<ClassId, ClassLevel> {
   const out = {} as Record<ClassId, ClassLevel>
   for (const c of REINC_CLASSES) {
     const s = seen[c.id]
     const last = Math.max(-1, ...reincs.filter((r) => r.classes.includes(c.id)).map((r) => r.at))
-    out[c.id] = s && s.at >= last ? { capped: s.capped, from: s.by } : last >= 0 ? { capped: false, from: 'reincarnated' } : { capped: null, from: 'none' }
+    const newest = s && s.at >= last
+    if (newest && s.at >= CAP_RAISED_AT) out[c.id] = { capped: s.capped, from: s.by }
+    else if (!newest && last >= 0) out[c.id] = { capped: false, from: 'reincarnated' }
+    else out[c.id] = { capped: false, from: 'none' }
   }
   return out
 }
 
 /**
- * Whether a race is at the level cap: what the player last said (Levelled on the plan), unless a
- * reincarnation as it came after, which sets it to level 1. A race nothing says anything of is taken as
- * at the cap, as the classes are.
+ * Whether the race played is at the level cap: what the player last said (Levelled on the plan), unless
+ * a reincarnation as it came after, which sets it to level 1. Nothing said since the cap went up
+ * (CAP_RAISED_AT) leaves it below, as the classes are.
  */
 export function raceAtCap(race: string, said: ReincCharacter['races'], reincs: readonly Pick<ReincDone, 'at' | 'race'>[]): boolean {
   const s = said[race]
   const last = Math.max(-1, ...reincs.filter((r) => r.race === race).map((r) => r.at))
-  return s && s.at >= last ? s.capped : last < 0
+  return !!s && s.at >= last && s.at >= CAP_RAISED_AT && s.capped
 }
 
 // ---- The plan ----
@@ -789,7 +795,7 @@ export function makePlan(input: PlanInput): PlanStage[] {
     stages.push({ runs, reinc })
     runs = levelMains([levelRun(race)])
   }
-  // Then every class back to the cap: the plan ends with all of them at 50, the anchor in each trio still.
+  // Then every class back to the cap: the plan ends with all of them at the cap, the anchor in each trio still.
   for (let n = 0; CLASS_ORDER.some((c) => !atCap[c]) && n < CLASS_ORDER.length; n++) runs.push(levelRun(race))
   if (runs.length) stages.push({ runs, reinc: null })
   return stages

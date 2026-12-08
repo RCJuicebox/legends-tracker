@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppContext } from '../../../src/main/context'
@@ -51,6 +51,10 @@ const call = (channel: string, ...args: unknown[]) => Promise.resolve(h.handlers
 const C = 'Kelwyn_neriak'
 
 describe('the Reincarnation page', () => {
+  // What the player says counts from when the cap went to 55 (CAP_RAISED_AT): the page is used after it.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 9, 12) }))
+  afterEach(() => vi.useRealTimers())
+
   it('reads the ranks a reincarnation gave from the log', async () => {
     const s = await call('reincarnation:state', C)
     expect(s.ranks['class:rog']).toEqual({ rank: 1, from: 'log', logged: 1 })
@@ -79,7 +83,7 @@ describe('the Reincarnation page', () => {
     s = await call('reincarnation:capped', C, 'mnk', true)
     expect(s.levels.mnk).toEqual({ capped: true, from: 'hand' })
     s = await call('reincarnation:capped', C, 'mnk', null)
-    expect(s.levels.mnk).toEqual({ capped: null, from: 'none' })
+    expect(s.levels.mnk).toEqual({ capped: false, from: 'none' })
     // The classes played now: the log's reincarnation already says they are below the cap, as the record does.
     expect(s.levels.rog).toEqual({ capped: false, from: 'reincarnated' })
   })
