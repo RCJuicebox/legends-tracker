@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.35.0 (2026-12-08)
 
 - **What's new shows in the app after an update.** The first time a new version starts, a window lists what changed in it, and in every version you skipped since the last one you saw, so you don't have to look for the notes on Discord. Got it (or Esc) closes it until the next version. Settings › General has a Changelog link to every version's notes.
 
@@ -35,6 +35,10 @@ What changed in each version. The release workflow publishes a version's section
 - **Triggers and Spell Timers have tabs.** Triggers opens on the list, the editor and the Test card; the health and mana cues have a tab of their own (Health and mana), and so do the four import and export buttons (Import and export), which had crowded the top of the page. Spell Timers opens on Your spells; what applies to every spell is on Defaults and cues, and what the durations rest on is on Durations. An edit left open on one tab is still there when you come back to it.
 
 - **The sidebar fits a shorter window.** Its rows sit closer together when the window is under 980 pixels tall, so the whole list shows before anything has to scroll, and the pages you have switched off sit behind one row, More pages, which opens Settings › Modules.
+
+- **Gear: a Ranger whose bow beats their melee weapons fights with bow and shield.** When a Ranger trio's best bow, counted with your best arrow, does at least as well as the best melee weapon, the optimiser keeps the bow in Range and puts no weapon in the offhand, since bow and shield out-damage dual wielding (a lock still wins, and the Optimize page says why). The upgrade finder does the same for a Ranger whose worn bow is that good: it suggests shields, not weapons, for the offhand, and only bows at least as good for Range, with a "bow and shield" chip saying why. What can go follows it for Ranger trios.
+
+- **What can go keeps what the game's Collections take.** An item any Collections page takes stays off the list, with its book, chapter and page named.
 
 - **Loot: a phone alert when you loot an item you want.** Name the items on the Loot page (Batfang Headband, say; any +N of one counts) and give it a Discord webhook: when you loot one, by hand or by the game's auto-loot, a message reaches Discord on your phone, with where it came from and what auto-loot did with it. "Send a test" checks the webhook. Bug reports never include the webhook.
 
