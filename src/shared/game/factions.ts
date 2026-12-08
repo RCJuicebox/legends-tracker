@@ -483,6 +483,142 @@ export const CYCLES: Cycle[] = [
     needs: { faction: 'Faydarks Champions', band: 'Indifferent', min: 0, real: true },
     parts: [{ name: 'Emil Parsini', item: 'Wooden Shards' }],
     line: "Give Small Lanterns (nearest: Innkeep Palola, North Freeport) to Jyle Windshot in West Freeport's Hogcallers' Inn, four to a trade, for Wooden Shards (a Wooden Heart now and then), and hand the shards to Emil Parsini in the hut outside Erudin, a whole stack at once."
+  },
+  // ---- Race unlock rounds from Alanna's Race Unlock Guide on eqlwiki (by way of SEQO's unlocks.js),
+  // with the amounts and paces of the log that did each (2026-08 and 09; taken up 2026-12-07). The wiki's
+  // own pages for them read as once-only, or have no hand-in, so without these a log that never did
+  // them had no repeatable way for these factions but kills.
+  {
+    // Froglok: 400 trades of 2 Phosphorous Powder to Zok Zribb in The Rathe Mountains, each +5 to the
+    // Guktan factions. 960 powder came from ghouls in The Ruins of Old Guk at some 27 s a powder.
+    page: 'Phosphorous Powder for Zok Zribb',
+    zone: 'The Rathe Mountains',
+    npc: 'Zok Zribb',
+    hits: { 'Guktan Elders': 5, 'Guktan Suppliers': 5, 'Protectors of Gukta': 5, 'High Council of Gukta': 5, 'Lorekeepers of Gukta': 5 },
+    guessed: [],
+    items: [{ name: 'Phosphorous Powder', count: 2, how: 'drop', where: 'ghouls in The Ruins of Old Guk', sec: 27 }],
+    log: { seen: 400, sec: 1 },
+    parts: [{ name: 'Zok Zribb', item: 'Phosphorous Powder' }],
+    replaces: true,
+    line: 'Hand Phosphorous Powder to Zok Zribb in The Rathe Mountains, two a trade. Ghouls in The Ruins of Old Guk drop it, often two at a time.'
+  },
+  {
+    // Dwarf: 403 trades of 2 Tumpy Tonics to Trantor Everhot in North Kaladim. The tonics were brewed
+    // from Kiola Nuts and Water Flasks bought from Cleonae Kalen in The Ocean of Tears, a combine some
+    // 3 s apart, about one in five failing at the skill the log had.
+    page: 'Tumpy Tonics',
+    zone: 'North Kaladim',
+    npc: 'Trantor Everhot',
+    hits: { 'Storm Guard': 5, 'Kazon Stormhammer': 5, 'Merchants of Kaladim': 5, 'Miners Guild 249': 5, 'Craknek Warriors': -1 },
+    guessed: [],
+    items: [{ name: 'Tumpy Tonic', count: 2, how: 'crafted', where: 'brewed from Kiola Nuts and Water Flasks (Cleonae Kalen, The Ocean of Tears, sells both)', sec: 5 }],
+    log: { seen: 403, sec: 1 },
+    parts: [{ name: 'Trantor Everhot', item: 'Tumpy Tonic' }],
+    replaces: true,
+    line: 'Brew Tumpy Tonics from Kiola Nuts and Water Flasks (Cleonae Kalen in The Ocean of Tears sells both) and hand them to Trantor Everhot in North Kaladim, two a trade.'
+  },
+  {
+    // Barbarian: /say "delivery" to Einhorst McMannus in The Western Plains of Karana gives a Lion Meat
+    // Shipment for each say (419 in the log); Teria O`Danos in Halas takes each for Merchants of Halas
+    // +10, Wolves of the North +7, Shamen of Justice +7, Rogues of the White Rose +5 and gives a Lion
+    // Delight, which Iceberg in Everfrost Peaks takes for Wolves of the North, Shamen of Justice, Rogues of
+    // the White Rose and Steel Warriors +5 (207 rounds). Einhorst attacks one the Wolves of the North
+    // dislike, after handing the shipment over.
+    page: 'Lion Meat Shipment Quest',
+    zone: 'Halas',
+    npc: 'Teria O`Danos',
+    hits: { 'Merchants of Halas': 10, 'Wolves of the North': 12, 'Shamen of Justice': 12, 'Rogues of the White Rose': 10, 'Steel Warriors': 5 },
+    guessed: [],
+    items: [{ name: 'Lion Meat Shipment', count: 1, how: 'drop', where: 'Einhorst McMannus (The Western Plains of Karana), one for each /say delivery', sec: 1 }],
+    log: { seen: 207, sec: 3 },
+    parts: [
+      { name: 'Teria O`Danos', item: 'Lion Meat Shipment' },
+      { name: 'Iceberg', item: 'Lion Delight' }
+    ],
+    replaces: true,
+    line: 'Say "delivery" to Einhorst McMannus in The Western Plains of Karana, once for every shipment needed (he attacks you afterwards if the Wolves of the North dislike you); hand the Lion Meat Shipments to Teria O`Danos in Halas, and the Lion Delights she gives back to Iceberg in Everfrost Peaks.'
+  },
+  {
+    // Gnome: say "new warrior" to Manik Compolten in Ak'Anon for a Shiny Card, one at a time, and hand it
+    // to Clockwork XIIC nearby: Eldritch Collective +5 (King Ak'Anon and Gem Choppers were at the top in
+    // the log; eqlwiki has +5 for each), Dark Reflection and Meldrath -1. 401 rounds, some 2 s each.
+    page: 'Series C Black Boxes',
+    zone: "Ak'Anon",
+    npc: 'Clockwork XIIC',
+    hits: { "King Ak'Anon": 5, 'Gem Choppers': 5, 'Eldritch Collective': 5, 'Dark Reflection': -1, Meldrath: -1 },
+    guessed: [],
+    items: [{ name: 'Shiny Card', count: 1, how: 'drop', where: "Manik Compolten (Ak'Anon), for /say new warrior; one at a time", sec: 0.5 }],
+    log: { seen: 401, sec: 2 },
+    parts: [{ name: 'Clockwork XIIC', item: 'Shiny Card' }],
+    replaces: true,
+    line: 'Hail Manik Compolten in Ak\'Anon and say "new warrior" for a Shiny Card, and hand it to Clockwork XIIC; he gives one card at a time, so ask again each round.'
+  },
+  {
+    // Erudite: 76 Kobold Molars to Tiam Khonsir in Erudin, one a trade: Deepwater Knights +7, High
+    // Council of Erudin +5, Heretics and Kerra Isle -1. Kobolds in The Warrens dropped 141 in about an
+    // hour (some 25 s a molar).
+    page: 'Kobold Molars (Good)',
+    zone: 'Erudin',
+    npc: 'Tiam Khonsir',
+    hits: { 'Deepwater Knights': 7, 'High Council of Erudin': 5, Heretics: -1, 'Kerra Isle': -1 },
+    guessed: [],
+    items: [{ name: 'Kobold Molar', count: 1, how: 'drop', where: 'kobolds in The Warrens', sec: 25 }],
+    log: { seen: 76, sec: 2 },
+    parts: [{ name: 'Tiam Khonsir', item: 'Kobold Molar' }],
+    replaces: true,
+    line: 'Hand Kobold Molars to Tiam Khonsir in Erudin, one a trade (try a whole stack). Kobolds in The Warrens drop them.'
+  },
+  {
+    // Troll: /say "grub locker" to The Gobbler in Neriak Foreign Quarter for a Grub Locker (no trade, one
+    // a say, as many as asked for: 602 in the log), and hand each to Nerbilik in The Ocean of Tears:
+    // DaBashers +10, Grobb Merchants +5, Broken Skull Clan -1, and a little platinum (425 rounds, some 1 s each).
+    page: 'Grub Locker',
+    zone: 'The Ocean of Tears',
+    npc: 'Nerbilik',
+    hits: { DaBashers: 10, 'Grobb Merchants': 5, 'Broken Skull Clan': -1 },
+    guessed: [],
+    items: [{ name: 'Grub Locker', count: 1, how: 'drop', where: 'The Gobbler (Neriak Foreign Quarter), one for each /say grub locker', sec: 1 }],
+    log: { seen: 425, sec: 1 },
+    parts: [{ name: 'Nerbilik', item: 'Grub Locker' }],
+    line: 'Say "grub locker" to The Gobbler in Neriak Foreign Quarter, once for every locker needed, and hand the lockers to Nerbilik in The Ocean of Tears, one a trade.'
+  },
+  {
+    // Ogre: /say "bake muffins" to Gretta Mottle in South Kaladim for a Muffin Crate, fill it with Muffins
+    // you baked (eqlwiki: ten, unstacked) into a Full Muffin Crate, and hand it to Innkeep Morpa in The
+    // Feerrott: Merchants of Oggok, Clurg and Oggok Guards +5 (403 crates). A crate came some 17 s after
+    // the one before, and baking took about 5 s a crate more; the Fruit, Flour and Milk are not counted.
+    page: 'Fresh Baked Muffins',
+    key: 'morpa',
+    zone: 'The Feerrott',
+    npc: 'Innkeep Morpa',
+    hits: { 'Merchants of Oggok': 5, Clurg: 5, 'Oggok Guards': 5 },
+    guessed: [],
+    items: [
+      {
+        name: 'Full Muffin Crate',
+        count: 1,
+        how: 'crafted',
+        where: 'a Muffin Crate from Gretta Mottle (South Kaladim, /say bake muffins) filled with ten Muffins you baked',
+        sec: 25
+      }
+    ],
+    log: { seen: 403, sec: 3 },
+    line: 'Say "bake muffins" to Gretta Mottle in South Kaladim for a Muffin Crate, once for every crate needed; bake Muffins, fill each crate with ten (unstacked) and combine it into a Full Muffin Crate, and hand them to Innkeep Morpa in The Feerrott.'
+  },
+  {
+    // Qeynos: Brandy to Captain Rohand in South Qeynos. The log saw one trade of 400 (bought from Ania
+    // Klephia in North Qeynos): Coalition of Tradefolk and Antonius Bayle +2,000, Circle of Unseen Hands
+    // -2,000, Merchants of Qeynos +1,460 and Guards of Qeynos +1,407, so +5 a Brandy, and those two a
+    // little under on average. One trade, so the log alone counts it as done once.
+    page: "Rohand's Brandy",
+    zone: 'South Qeynos',
+    npc: 'Captain Rohand',
+    hits: { 'Coalition of Tradefolk': 5, 'Antonius Bayle': 5, 'Merchants of Qeynos': 3.7, 'Guards of Qeynos': 3.5, 'Circle of Unseen Hands': -5 },
+    guessed: [],
+    items: [{ name: 'Brandy', count: 1 }],
+    log: { seen: 400, sec: 0.5 },
+    parts: [{ name: 'Captain Rohand', item: 'Brandy' }],
+    line: 'Buy Brandy (Ania Klephia in North Qeynos sells it) and hand it to Captain Rohand in South Qeynos: a whole stack in one trade counts each bottle.'
   }
 ]
 

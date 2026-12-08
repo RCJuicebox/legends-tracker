@@ -1044,6 +1044,38 @@ describe('the catalog', () => {
     expect(buildCatalog(input(100)).activities[1].blocked).toBeUndefined()
   })
 
+  it('plans the race unlock rounds from a log that never did them (from Alanna’s guide, by way of SEQO)', () => {
+    // A fresh log, each race's unlock factions open: one repeatable round for each.
+    const rounds: [string, string, string][] = [
+      ['cycle:phosphorous powder for zok zribb', 'Guktan Elders', 'Zok Zribb'],
+      ['cycle:tumpy tonics', 'Storm Guard', 'Trantor Everhot'],
+      ['cycle:lion meat shipment quest', 'Rogues of the White Rose', 'Teria O`Danos'],
+      ['cycle:series c black boxes', 'Gem Choppers', 'Clockwork XIIC'],
+      ['cycle:kobold molars (good)', 'Deepwater Knights', 'Tiam Khonsir'],
+      ['cycle:grub locker', 'DaBashers', 'Nerbilik'],
+      ['cycle:fresh baked muffins#morpa', 'Oggok Guards', 'Innkeep Morpa'],
+      ["cycle:rohand's brandy", 'Coalition of Tradefolk', 'Captain Rohand']
+    ]
+    for (const [id, faction, npc] of rounds) {
+      const acts = buildCatalog(catalogInput({ factions: [faction], targets: [faction] })).activities
+      const round = acts.find((a) => a.id === id)
+      expect(round, id).toMatchObject({ kind: 'quest', npc, source: 'log' })
+      expect(round!.hits[faction]).toBeGreaterThan(0)
+      expect(plannable(round!, NO_CHOICES)).toBe(true)
+      // What goes in has a time of its own: a powder some 27 s, two a trade.
+      expect(unitTime(round!, DEFAULT_SETTINGS).seconds).toBeLessThan(120)
+    }
+    // A log that did them: its hand-ins are the round's, not a second way.
+    const logged = buildCatalog(
+      catalogInput({
+        factions: ['Guktan Elders'],
+        targets: ['Guktan Elders'],
+        sources: handIns('Zok Zribb', 'The Rathe Mountains', 5, [['Guktan Elders', 5]], 'Phosphorous Powder')
+      })
+    ).activities.filter((a) => a.hits['Guktan Elders'] > 0)
+    expect(logged.map((a) => a.id)).toEqual(['cycle:phosphorous powder for zok zribb'])
+  })
+
   it('plans the quest rounds known from play, with their amounts and pace', () => {
     const input = (con: number) =>
       catalogInput({
