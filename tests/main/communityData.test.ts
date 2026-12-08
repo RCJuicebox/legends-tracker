@@ -31,7 +31,6 @@ describe('the community download', () => {
     expect(fetchFile).toHaveBeenCalledTimes(1)
 
     // A later run reads the copy kept.
-    await new Promise((r) => setTimeout(r, 50))
     const again = new CommunityData(
       () => undefined,
       answer(500),

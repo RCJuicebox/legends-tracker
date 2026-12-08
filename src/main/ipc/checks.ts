@@ -103,6 +103,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'loot:get': none,
   'loot:offers': none,
   'loot:byMob': none,
+  'loot:chatPrices': none,
   'trade:wanted': none,
   'lootAlerts:test': args(str),
   'hunter:autoTimers': args(bool),

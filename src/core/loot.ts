@@ -1,6 +1,7 @@
 import { baseName, itemKey, mergeLevel } from './inventory'
 import { SELF } from './combatLines'
 import { displayName, nameKey } from './combatMeter'
+import { zoneTier } from './zones'
 import type { LogLine } from './logLine'
 import type { InvItem, Inventory, ItemInfo, Segment } from '../shared/types'
 
@@ -326,6 +327,30 @@ export interface MobDrops {
   mob: string
   kills: number
   items: { item: string; n: number; perKill: number }[]
+  /** How fast it died, over the fights it was the only enemy in; null with none. */
+  speed: KillSpeed | null
+}
+
+/** Kill times: how many, the average and the fastest, in ms; `tiers` splits them by difficulty once any was in a tiered instance. */
+export interface KillSpeed {
+  n: number
+  avgMs: number
+  bestMs: number
+  /** By tier (null: out in the world), lowest first; empty when every kill was on one tier or none. */
+  tiers: { tier: number | null; n: number; avgMs: number; bestMs: number }[]
+}
+
+function speedOf(times: readonly { ms: number; tier: number | null }[]): KillSpeed | null {
+  if (!times.length) return null
+  const sum = (list: readonly { ms: number }[]) => ({
+    n: list.length,
+    avgMs: Math.round(list.reduce((a, t) => a + t.ms, 0) / list.length),
+    bestMs: Math.min(...list.map((t) => t.ms))
+  })
+  const by = new Map<number | null, { ms: number }[]>()
+  for (const t of times) by.set(t.tier, [...(by.get(t.tier) ?? []), t])
+  const tiers = by.size > 1 || [...by.keys()].some((k) => k) ? [...by].map(([tier, list]) => ({ tier, ...sum(list) })).sort((a, b) => (a.tier ?? -1) - (b.tier ?? -1)) : []
+  return { ...sum(times), tiers }
 }
 
 /**
@@ -333,16 +358,20 @@ export interface MobDrops {
  * (each enemy that died in one), drops from the ledger's entries since the oldest fight, by the corpse
  * they came from, whoever looted. Mobs with no kill in that span are left out.
  */
-export function dropRates(entries: readonly LootEntry[], fights: readonly Pick<Segment, 'startedAt' | 'enemies' | 'entities'>[]): MobDrops[] {
+export function dropRates(entries: readonly LootEntry[], fights: readonly Pick<Segment, 'startedAt' | 'endedAt' | 'zone' | 'enemies' | 'entities'>[]): MobDrops[] {
   const since = fights.length ? Math.min(...fights.map((f) => f.startedAt)) : Infinity
-  const kills = new Map<string, { name: string; n: number }>()
-  for (const f of fights)
+  const kills = new Map<string, { name: string; n: number; times: { ms: number; tier: number | null }[] }>()
+  for (const f of fights) {
+    const engaged = Object.keys(f.enemies).length
     for (const [k, alive] of Object.entries(f.enemies)) {
       if (alive) continue
-      const had = kills.get(k) ?? { name: f.entities[k]?.name ?? k, n: 0 }
+      const had = kills.get(k) ?? { name: f.entities[k]?.name ?? k, n: 0, times: [] }
       had.n++
+      // A fight with one enemy times its kill, first blow to last; with more, whose time it was is not known.
+      if (engaged === 1 && f.endedAt > f.startedAt) had.times.push({ ms: f.endedAt - f.startedAt, tier: zoneTier(f.zone) })
       kills.set(k, had)
     }
+  }
   const drops = new Map<string, Map<string, number>>()
   for (const e of entries) {
     if (e.at < since) continue
@@ -353,12 +382,12 @@ export function dropRates(entries: readonly LootEntry[], fights: readonly Pick<S
     drops.set(k, items)
   }
   return [...kills]
-    .map(([k, { name, n }]) => ({
+    .map(([k, { name, n, times }]) => ({
       mob: name,
       kills: n,
-      items: [...(drops.get(k) ?? [])].map(([item, c]) => ({ item, n: c, perKill: c / n })).sort((a, b) => b.n - a.n || a.item.localeCompare(b.item))
+      items: [...(drops.get(k) ?? [])].map(([item, c]) => ({ item, n: c, perKill: c / n })).sort((a, b) => b.n - a.n || a.item.localeCompare(b.item)),
+      speed: speedOf(times)
     }))
-    .filter((m) => m.items.length)
     .sort((a, b) => b.kills - a.kills || a.mob.localeCompare(b.mob))
 }
 

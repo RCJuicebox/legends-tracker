@@ -250,6 +250,14 @@ merchants pay. The name links to eqlwiki, and a second link searches Allakhazam.
 Gear page's (cached a week, fetched only for items on screen); a page found under a different
 spelling is missed and says so.
 
+**By mob** lists each mob killed in the fights the meter keeps, with what dropped from its corpses
+and how often a kill, and how fast it died: the average and the fastest, first blow to last, over
+the fights it had to itself, by difficulty tier in the hover. **Chat prices** lists what players
+offered to sell (WTS) and buy (WTB) items for in General, /auction, /shout and /ooc, over your log
+and its archives: the middle price in platinum, the range and how many offers, one player's repeats
+within six hours counted once. A loot row carries the price chat asks for its item. The reading of
+chat is SEQO's (MIT).
+
 ## Respawns
 
 How long each mob you kill takes to come back, measured from the log. A kill opens a watch on that
@@ -1300,7 +1308,7 @@ roaming profile:
 | `faction-npcs.json` | eqlwiki's page for each named mob the faction plan's kill camps would hold: whether Legends has it, its health, respawn and kill amounts; kept a month, a name with no page asked again after a week |
 | `faction-since.json`, `slayer-since.json` | What the live log, and the character's log on another PC, has shown since the factions and achievements exports (standings moved, achievements completed, Slayer kills), and how far each was read, so a start reads on from there rather than from the export's line |
 | `kokoro\` | The Kokoro voices: the model (`model-<hash>.onnx`, 92 MB), each voice used (`voices\`) and the phrases they made (`phrases\`, the 4,000 heard most recently) |
-| `log-history.json` | Casts, melee, purchases, AAs bought and zones entered counted over each character's log and archives, for Gear, Spell upgrades, Tradeskills, Stats › AAs and the Exploration achievements; only what a log gains is read again |
+| `log-history.json` | Casts, melee, purchases, chat prices, AAs bought and zones entered counted over each character's log and archives, for Gear, Spell upgrades, Tradeskills, Stats › AAs and the Exploration achievements; only what a log gains is read again |
 
 It also holds `ocr.ps1`, the OCR script, written each run; the screen captures an OCR read takes are
 deleted as soon as it is done. Everything here can be fetched or counted again, so the folder can be

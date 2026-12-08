@@ -40,6 +40,7 @@ import type { Calibration } from '../core/groupHealth'
 import type { Offer, Purchase, Recipe } from '../core/tradeskills'
 import type { CatalogItem } from '../core/wikiItem'
 import type { DropSource, FactionKill, MobFacts } from '../core/community'
+import type { ItemPrice } from '../core/chatPrices'
 import type { AchMarks, AchievementsView, CharacterSheet, GameFolderCheck, InventoryView, ItemInfo, MoteStock } from './character'
 import type { CombatSnapshot, Segment, SegmentSummary, StitchedTimeline } from './combat'
 import type { AppSettings, AudioSettings, CharacterSettings, FocusSource, MeterOverlayOptions, OverlayConfig, SpellRule } from './settings'
@@ -428,6 +429,8 @@ export interface Invokes {
   'loot:offers': () => Record<string, Offer>
   /** Each mob killed in the fights kept, with what dropped from it and how often (FEAT-037). */
   'loot:byMob': () => MobDrops[]
+  /** What players asked and paid for items in General, /auction, /shout and /ooc, over the played character's logs; the most offered first. */
+  'loot:chatPrices': () => ItemPrice[]
   /** What the starred recipes take, by ingredient's item key: each recipe and how many a batch takes (FEAT-036). */
   'trade:wanted': () => Record<string, { product: string; count: number }[]>
   /** The Loot page's phone alert: a test message to the Discord webhook typed in. */
@@ -774,6 +777,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'loot:get': true,
   'loot:offers': true,
   'loot:byMob': true,
+  'loot:chatPrices': true,
   'trade:wanted': true,
   'lootAlerts:test': true,
   'hunter:autoTimers': true,

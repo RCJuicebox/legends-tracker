@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import { act, type ComponentType } from 'react'
+import { createRoot } from 'react-dom/client'
+import { beforeAll, expect, it, vi } from 'vitest'
+import { defaultSettings } from '../../src/main/storeCore'
+import { DEFAULT_CHARACTER } from '../../src/shared/types'
+import type { AppState } from '../../src/shared/ipc'
+import type { MobDrops } from '../../src/core/loot'
+import type { ItemPrice } from '../../src/core/chatPrices'
+
+// Loot › By mob's time to kill, and Loot › Chat prices.
+
+const seen = (el: Element) => {
+  const c = el.cloneNode(true) as Element
+  c.querySelectorAll('.sr-only').forEach((n) => n.remove())
+  return c.textContent ?? ''
+}
+
+const appState: AppState = {
+  settings: defaultSettings(),
+  status: { watching: false, logFile: '', character: '', zone: '', spellsLoaded: 0, spellError: '', lastLineAt: 0, logSize: 0 },
+  timers: [],
+  feed: [],
+  archive: { busy: false, message: '', pendingUntilGameExits: [], gameRunning: false, liveRotation: 'unknown' },
+  character: DEFAULT_CHARACTER,
+  characterKey: 'Kelwyn_neriak',
+  voices: [],
+  speechError: '',
+  kokoro: { state: 'absent', fraction: null, error: '' },
+  arranging: false,
+  devices: [],
+  triggerErrors: [],
+  hotkeysTaken: []
+}
+
+const mobs: MobDrops[] = [
+  {
+    mob: 'a ghoul',
+    kills: 3,
+    items: [],
+    speed: {
+      n: 3,
+      avgMs: 42_000,
+      bestMs: 31_000,
+      tiers: [
+        { tier: null, n: 1, avgMs: 50_000, bestMs: 50_000 },
+        { tier: 4, n: 2, avgMs: 38_000, bestMs: 31_000 }
+      ]
+    }
+  },
+  { mob: 'a rat', kills: 1, items: [{ item: 'Rat Whiskers', n: 1, perKill: 1 }], speed: null }
+]
+const side = (median: number, n: number) => ({ n, median, low: median / 2, high: median, players: n, lastAt: Date.now(), lastPp: median })
+const prices: ItemPrice[] = [
+  { key: 'golden hilt', item: 'Golden Hilt', sell: side(2000, 4), buy: null },
+  { key: 'lion skin', item: 'Lion Skin', sell: null, buy: side(500, 1) }
+]
+
+const invoke = vi.fn((channel: string) => {
+  switch (channel) {
+    case 'app:state':
+      return Promise.resolve(structuredClone(appState))
+    case 'loot:get':
+      return Promise.resolve({ entries: [], coin: {}, sessions: [] })
+    case 'loot:byMob':
+      return Promise.resolve(mobs)
+    case 'loot:chatPrices':
+      return Promise.resolve(prices)
+    default:
+      return new Promise(() => {})
+  }
+})
+
+let Loot: ComponentType
+let StateProvider: ComponentType<{ children: React.ReactNode }>
+
+beforeAll(async () => {
+  Object.assign(window, { eql: { invoke, send: vi.fn(), on: vi.fn(() => () => {}) }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  ;({ StateProvider } = await import('../../src/renderer/src/state'))
+  ;({ Loot } = await import('../../src/renderer/src/pages/Loot'))
+})
+
+const settle = async (host: Element, until: (t: string) => boolean) => {
+  for (let i = 0; i < 20 && !until(seen(host)); i++) await act(async () => new Promise((r) => setTimeout(r, 20)))
+}
+
+it('shows each mob’s time to kill, and the chat prices', async () => {
+  const host = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(host)
+  await act(async () =>
+    root.render(
+      <StateProvider>
+        <Loot />
+      </StateProvider>
+    )
+  )
+  const button = (t: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === t)!
+  await settle(host, (t) => t.includes('By mob'))
+  await act(async () => button('By mob').click())
+  await settle(host, (t) => t.includes('a ghoul'))
+  const text = seen(host)
+  expect(text).toContain('a ghoul3 kills0:42 best 0:31 · 2 tiersNothing dropped')
+  expect(text).toContain('a rat1 kill–Rat Whiskers ×1')
+  expect(host.innerHTML).toContain('D4: 0:38 on average, fastest 0:31, over 2 kills')
+
+  await act(async () => button('Chat prices').click())
+  await settle(host, (t) => t.includes('Golden Hilt'))
+  expect(seen(host)).toContain('Golden Hilt2k (1k–2k) ×4–')
+  expect(seen(host)).toContain('Lion Skin–500 (250–500) ×1')
+  act(() => root.unmount())
+  host.remove()
+})

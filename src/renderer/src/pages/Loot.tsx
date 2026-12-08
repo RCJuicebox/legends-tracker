@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { num, pct, timeOfDay, when } from '../../../core/format'
+import { clock, num, pct, timeOfDay, when } from '../../../core/format'
 import { useInvoke, useItemInfo, useLootView, useModule, useVisibleInterval } from '../hooks'
 import { useRemembered } from '../remember'
 import { actDone } from '../toast'
@@ -7,8 +7,9 @@ import { wikiUrl } from '../../../core/format'
 import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, Tabs, Tip, ToggleChip } from '../components/ui'
 import { useCommunityMobs } from '../components/Community'
 import { dropDetail, type MobFacts } from '../../../core/community'
-import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type LootEntry, type LootOutcome, type WorthFrom } from '../../../core/loot'
+import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type KillSpeed, type LootEntry, type LootOutcome, type WorthFrom } from '../../../core/loot'
 import { itemKey } from '../../../core/inventory'
+import { priceKey, ppText, type ItemPrice, type PriceSide } from '../../../core/chatPrices'
 import type { ItemInfo } from '../../../shared/types'
 import { NotWatching } from '../components/NotWatching'
 import { LootAlertCard } from '../components/LootAlertCard'
@@ -112,11 +113,15 @@ function LootRecord() {
   // The drops a starred recipe on Tradeskills takes (FEAT-036).
   const wanted = useInvoke('trade:wanted').data ?? {}
   useVisibleInterval(offersQ.reload, 60_000)
+  // What players ask and pay in chat, by price key (the +N kept).
+  const chatQ = useInvoke('loot:chatPrices')
+  useVisibleInterval(chatQ.reload, 5 * 60_000)
+  const chat = useMemo(() => new Map((chatQ.data ?? []).map((p) => [p.key, p])), [chatQ.data])
   const sales = useMemo(() => lastSales(view?.entries ?? []), [view])
   const worthOf = (e: LootEntry) => itemWorth(e.base, { sales, offers: offersQ.data ?? {}, wikiValue: info[itemKey(e.base)]?.use?.value })
 
   const toggle = (k: LootOutcome) => setHidden(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k])
-  const [by, setBy] = useRemembered<'sessions' | 'mobs'>('loot.by', 'sessions')
+  const [by, setBy] = useRemembered<'sessions' | 'mobs' | 'prices'>('loot.by', 'sessions')
   // One status for the list, not one a row still on its way from eqlwiki (LT-684).
   const lookingUp = shownNames.filter((n) => !info[itemKey(n)]).length
   // Everything hidden by the outcome chips, nothing typed: said so, with a way back (LT-693).
@@ -131,7 +136,8 @@ function LootRecord() {
           onChange={setBy}
           options={[
             ['sessions', 'By session', 'Everything looted, newest first, session by session'],
-            ['mobs', 'By mob', 'What each mob dropped over the fights the meter keeps, and how often a kill']
+            ['mobs', 'By mob', 'What each mob dropped over the fights the meter keeps, and how often a kill'],
+            ['prices', 'Chat prices', 'What players asked and paid for items in General, /auction, /shout and /ooc, over your log and its archives']
           ]}
         />
         <FilterBox placeholder="Filter by item, mob or looter…" label="Filter loot" value={filter} onChange={setFilter} width={260} />
@@ -159,6 +165,8 @@ function LootRecord() {
 
       {by === 'mobs' ? (
         <ByMob filter={filter} entries={view?.entries.length ?? 0} />
+      ) : by === 'prices' ? (
+        <ChatPrices filter={filter} prices={chatQ.data} error={chatQ.error} retry={chatQ.reload} />
       ) : !view ? (
         <Pending error={q.error} retry={q.reload} what="the loot" />
       ) : !groups.length ? (
@@ -212,7 +220,18 @@ function LootRecord() {
                 )}
                 <WorthChip w={sessionWorth(g.entries, worthOf)} />
               </div>
-              {open && g.entries.map((e) => <Row key={e.id} e={e} info={info[itemKey(e.base)]} worth={worthOf(e)} wanted={wanted[itemKey(e.base)]} refresh={refresh} />)}
+              {open &&
+                g.entries.map((e) => (
+                  <Row
+                    key={e.id}
+                    e={e}
+                    info={info[itemKey(e.base)]}
+                    worth={worthOf(e)}
+                    chat={chat.get(priceKey(e.plus ? `${e.base} +${e.plus}` : e.base))}
+                    wanted={wanted[itemKey(e.base)]}
+                    refresh={refresh}
+                  />
+                ))}
             </div>
           )
         })
@@ -233,15 +252,23 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
   const names = useMemo(() => (q.data ?? []).map((m) => m.mob), [q.data])
   const players = useCommunityMobs(names)
   if (!q.data) return <Pending error={q.error} retry={q.reload} what="the drops by mob" />
-  if (!rows.length)
-    return <div className="card empty">{q.data.length ? 'Nothing matches the filter.' : 'No mob killed in the fights the meter keeps has dropped anything yet.'}</div>
+  if (!rows.length) return <div className="card empty">{q.data.length ? 'Nothing matches the filter.' : 'No mob has died in the fights the meter keeps yet.'}</div>
   return (
     <div className="card">
       <p className="faint small m-0 mb-8">
-        Over the fights the damage meter keeps (its last 300): kills from the fights, drops from the corpses in the same time, whoever looted.
+        Over the fights the damage meter keeps (its last 300): kills from the fights, drops from the corpses in the same time, whoever looted. Time to kill is the average, first
+        blow to last, over the fights the mob had to itself, and the fastest; hover for each difficulty tier.
         {players && ' 🌐 is how often other players saw it drop (SEQO), over their kills of the mob.'}
       </p>
       <table className="table small">
+        <thead>
+          <tr>
+            <th>Mob</th>
+            <th>Kills</th>
+            <th>Time to kill</th>
+            <th>Drops</th>
+          </tr>
+        </thead>
         <tbody>
           {rows.map((m) => (
             <tr key={m.mob}>
@@ -252,7 +279,9 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
                 {num(m.kills)} kill{m.kills === 1 ? '' : 's'}
                 {players?.get(m.mob) && <PlayersKills m={players.get(m.mob)!} />}
               </td>
+              <td className="mono nowrap">{m.speed ? <SpeedCell s={m.speed} /> : <span className="faint">–</span>}</td>
               <td>
+                {!m.items.length && <span className="faint">Nothing dropped</span>}
                 {m.items.slice(0, 6).map((i, k) => {
                   const theirs = players?.get(m.mob)?.drops.find((d) => itemKey(d.item) === itemKey(i.item))
                   return (
@@ -275,6 +304,95 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** What one side of chat said, for a hover: the middle price, the range, how many offers by how many players, and the newest. */
+function sideText(verb: string, s: PriceSide): string {
+  const range = s.low === s.high ? '' : `, ${ppText(s.low)}–${ppText(s.high)}`
+  return `${verb} ${ppText(s.median)} pp in the middle${range}, over ${num(s.n)} offer${s.n === 1 ? '' : 's'} by ${num(s.players)} player${s.players === 1 ? '' : 's'}; the newest ${ppText(s.lastPp)} pp ${when(s.lastAt)}`
+}
+
+/** A loot row's chat price: what players ask for one, else what they offer to pay. */
+function ChatChip({ p }: { p: ItemPrice }) {
+  const s = p.sell ?? p.buy!
+  const text = [p.sell && sideText('Asked', p.sell), p.buy && sideText('Wanted for', p.buy)].filter(Boolean).join('. ')
+  return (
+    <Tip className="chip as-is" text={`In chat (General, /auction, /shout, /ooc): ${text}. Asking prices, not sales.`}>
+      chat {p.sell ? 'asks' : 'pays'} {ppText(s.median)} pp
+    </Tip>
+  )
+}
+
+/** Chat prices: each item players asked or paid for in chat, the most offered first. */
+function ChatPrices({ filter, prices, error, retry }: { filter: string; prices: ItemPrice[] | null; error: string | undefined; retry: () => void }) {
+  const f = filter.trim().toLowerCase()
+  if (!prices) return <Pending error={error} retry={retry} what="the chat prices" />
+  const rows = prices.filter((p) => !f || p.item.toLowerCase().includes(f))
+  if (!rows.length)
+    return (
+      <div className="card empty">
+        {prices.length
+          ? 'Nothing matches the filter.'
+          : 'No priced WTS or WTB in your log or its archives yet: they are read from General, /auction, /shout and /ooc, so a channel you leave is never heard.'}
+      </div>
+    )
+  const cell = (s: PriceSide | null, verb: string) =>
+    s ? (
+      <Tip text={sideText(verb, s)}>
+        <b>{ppText(s.median)}</b>
+        {s.low !== s.high && <span className="faint"> ({`${ppText(s.low)}–${ppText(s.high)}`})</span>}
+        <span className="faint"> ×{num(s.n)}</span>
+      </Tip>
+    ) : (
+      <span className="faint">–</span>
+    )
+  return (
+    <div className="card">
+      <p className="faint small m-0 mb-8">
+        What players asked (WTS) and offered to pay (WTB) in General, /auction, /shout and /ooc, in platinum for one: the middle price, the range and how many offers. One player's
+        ad said again within six hours counts once. Asking prices, not what anything sold for. The reading of chat is SEQO's.
+      </p>
+      <table className="table small">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Asked</th>
+            <th>Wanted for</th>
+            <th>Last seen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.key}>
+              <td>
+                <a href={wikiUrl(p.item.replace(/ \+\d+$/, ''))} target="_blank" rel="noreferrer" title="Open on eqlwiki">
+                  {p.item}
+                </a>
+              </td>
+              <td className="mono nowrap">{cell(p.sell, 'Asked')}</td>
+              <td className="mono nowrap">{cell(p.buy, 'Wanted for')}</td>
+              <td className="faint nowrap">{when(Math.max(p.sell?.lastAt ?? 0, p.buy?.lastAt ?? 0))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const tierName = (t: number | null) => (t === null ? 'Out in the world' : `D${t}`)
+
+/** A mob's time to kill: the average and the fastest, each tier in the hover. */
+function SpeedCell({ s }: { s: KillSpeed }) {
+  const line = (x: { n: number; avgMs: number; bestMs: number }) =>
+    `${clock(x.avgMs / 1000)} on average, fastest ${clock(x.bestMs / 1000)}, over ${num(x.n)} kill${x.n === 1 ? '' : 's'}`
+  const text = s.tiers.length ? s.tiers.map((t) => `${tierName(t.tier)}: ${line(t)}`).join('; ') : `${line(s)}, first blow to last`
+  return (
+    <Tip text={text}>
+      {clock(s.avgMs / 1000)} <span className="faint">best {clock(s.bestMs / 1000)}</span>
+      {s.tiers.length > 1 && <span className="faint"> · {s.tiers.length} tiers</span>}
+    </Tip>
   )
 }
 
@@ -309,12 +427,14 @@ function Row({
   e,
   info,
   worth,
+  chat,
   wanted,
   refresh
 }: {
   e: LootEntry
   info: ItemInfo | undefined
   worth: { copper: number; from: WorthFrom } | null
+  chat: ItemPrice | undefined
   wanted: { product: string; count: number }[] | undefined
   refresh: (name: string) => Promise<void>
 }) {
@@ -350,6 +470,7 @@ function Row({
             {worth.from === 'wiki' ? ' (wiki)' : ''}
           </span>
         )}
+        {chat && <ChatChip p={chat} />}
       </div>
       <div className="loot-side">
         <span>

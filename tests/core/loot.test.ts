@@ -324,6 +324,8 @@ describe('drop rates per mob (FEAT-037)', () => {
   it('counts kills from the fights kept and drops from the same span, by the corpse', () => {
     const fight = (startedAt: number, dead: string[]) => ({
       startedAt,
+      endedAt: startedAt,
+      zone: 'Befallen',
       enemies: Object.fromEntries(dead.map((d) => [d.toLowerCase(), false])),
       entities: Object.fromEntries(dead.map((d) => [d.toLowerCase(), { name: d } as never]))
     })
@@ -332,8 +334,38 @@ describe('drop rates per mob (FEAT-037)', () => {
       [fight(100, ['a haunted chest']), fight(140, ['a haunted chest', 'a skeleton']), fight(170, ['a haunted chest']), fight(180, ['a haunted chest'])]
     )
     expect(rows).toEqual([
-      { mob: 'a haunted chest', kills: 4, items: [{ item: 'Mote of Major Potential', n: 3, perKill: 0.75 }] },
-      { mob: 'a skeleton', kills: 1, items: [{ item: 'Bone Chips', n: 1, perKill: 1 }] }
+      { mob: 'a haunted chest', kills: 4, items: [{ item: 'Mote of Major Potential', n: 3, perKill: 0.75 }], speed: null },
+      { mob: 'a skeleton', kills: 1, items: [{ item: 'Bone Chips', n: 1, perKill: 1 }], speed: null }
     ])
+  })
+  it('times kills a fight had to itself, by difficulty tier, and keeps mobs that dropped nothing', () => {
+    const fight = (startedAt: number, secs: number, zone: string, dead: string[], alive: string[] = []) => ({
+      startedAt,
+      endedAt: startedAt + secs * 1000,
+      zone,
+      enemies: Object.fromEntries([...dead.map((d) => [d.toLowerCase(), false]), ...alive.map((d) => [d.toLowerCase(), true])]),
+      entities: Object.fromEntries([...dead, ...alive].map((d) => [d.toLowerCase(), { name: d } as never]))
+    })
+    const [rat] = dropRates(
+      [],
+      [
+        fight(0, 30, 'Befallen 4 (Refined)', ['a rat']),
+        fight(100_000, 50, 'Befallen 4 (Refined)', ['a rat']),
+        fight(200_000, 20, 'Befallen', ['a rat']),
+        // Two enemies: not timed, still a kill.
+        fight(300_000, 5, 'Befallen', ['a rat'], ['a bat'])
+      ]
+    )
+    expect(rat.kills).toBe(4)
+    expect(rat.items).toEqual([])
+    expect(rat.speed).toEqual({
+      n: 3,
+      avgMs: 33_333,
+      bestMs: 20_000,
+      tiers: [
+        { tier: null, n: 1, avgMs: 20_000, bestMs: 20_000 },
+        { tier: 4, n: 2, avgMs: 40_000, bestMs: 30_000 }
+      ]
+    })
   })
 })

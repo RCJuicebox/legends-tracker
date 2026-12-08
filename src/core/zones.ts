@@ -13,6 +13,14 @@ export function baseZone(zone: string): string {
   return m ? (m[1] ?? m[2]) : zone
 }
 
+/** A zone's difficulty tier: 4 for "The Plane of Fear 4 (Refined)", 0 for an instance with none ("Nagafen's Lair - Solo"), null out in the world. */
+export function zoneTier(zone: string): number | null {
+  const m = INSTANCE.exec(zone)
+  if (!m) return null
+  const n = / (\d+) \((?:Refined|Awakened|Adaptive|Fused)\)$/.exec(zone)
+  return n ? Number(n[1]) : 0
+}
+
 /** A zone reduced for "same place": the instance, "The", spacing and punctuation dropped. */
 export function zoneKey(zone: string): string {
   const k = baseZone(zone)

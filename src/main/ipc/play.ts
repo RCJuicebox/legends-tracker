@@ -92,6 +92,11 @@ export function registerPlayIpc(ctx: AppContext): void {
     const key = ctx.characterKey()
     return isCharacterKey(key) ? ctx.offers.latest(ctx.historyOf(key)) : {}
   })
+  // Chat prices over the played character's logs: the channels are the same whoever listens.
+  handle('loot:chatPrices', async () => {
+    const key = ctx.characterKey()
+    return isCharacterKey(key) ? ctx.chatPrices.prices(ctx.historyOf(key)) : []
+  })
   handle('respawns:get', () => engine.combat.respawnView())
   handle('respawns:forget', (key) => {
     if (typeof key === 'string') engine.respawns.forget(key)

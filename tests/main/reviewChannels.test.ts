@@ -93,7 +93,7 @@ describe('the 10-19 review’s channels', () => {
 
   it('loot:offers, loot:byMob and trade:wanted (LT-725, FEAT-037, FEAT-036)', async () => {
     expect((await call('loot:offers'))['bone chips'].copper).toBe(3)
-    expect(await call('loot:byMob')).toEqual([{ mob: 'a skeleton', kills: 1, items: [{ item: 'Bone Chips', n: 2, perKill: 2 }] }])
+    expect(await call('loot:byMob')).toEqual([{ mob: 'a skeleton', kills: 1, items: [{ item: 'Bone Chips', n: 2, perKill: 2 }], speed: null }])
     expect(await call('trade:wanted')).toEqual({ 'bone chips': [{ product: 'Bone Bracer', count: 6 }] })
   })
 

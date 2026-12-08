@@ -35,6 +35,7 @@ import { meleeCounter } from '../core/meleeTally'
 import { RecipeBook } from './recipes'
 import { AchievementHistory, completionsConsumer } from './achievementHistory'
 import { OfferHistory, PurchaseHistory, offerConsumer, purchaseConsumer } from './purchases'
+import { ChatPriceHistory, chatPriceConsumer } from './chatPrices'
 import type { Factions } from '../features/factions/main'
 import type { SlayerPlanner } from '../features/slayer/main'
 import type { HunterPlanner } from '../features/hunter/main'
@@ -113,6 +114,8 @@ export interface AppContext {
   purchases: PurchaseHistory
   /** What merchants last offered the character for each item (LT-725). */
   offers: OfferHistory
+  /** What players ask and pay for items in chat, over the logs. */
+  chatPrices: ChatPriceHistory
   /** The Factions page's side: faction changes and their causes over the logs, and the wiki pages behind the plan. */
   factions: Factions
   /** The faction plan followed and the Slayer counts, for the achievements overlay. */
@@ -234,6 +237,7 @@ export function createContext(): AppContext {
       spellMerges: dayConsumer(spellMergeCounter),
       purchases: purchaseConsumer,
       offers: offerConsumer,
+      chatPrices: chatPriceConsumer,
       skills: skillConsumer,
       aas: aaConsumer,
       zones: zoneConsumer,
@@ -282,6 +286,7 @@ export function createContext(): AppContext {
     recipeBook: new RecipeBook((p) => toMain('state:recipes', p)),
     purchases: new PurchaseHistory(logHistory, 'purchases'),
     offers: new OfferHistory(logHistory, 'offers'),
+    chatPrices: new ChatPriceHistory(logHistory, 'chatPrices'),
     npcPages: new NpcPages(),
     factions: features.factions,
     skills: new SkillHistory(logHistory, 'skills'),

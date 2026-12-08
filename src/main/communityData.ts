@@ -100,7 +100,7 @@ export class CommunityData {
       const res = await this.fetchFile(COMMUNITY_URL, had?.etag ?? '')
       if (res.status === 304 && had) {
         had.fetchedAt = Date.now()
-        this.save(had)
+        await this.save(had)
         this.report()
         return false
       }
@@ -108,7 +108,7 @@ export class CommunityData {
       const data = keepCommunity(await res.json())
       this.file = { version: CACHE_VERSION, fetchedAt: Date.now(), etag: res.etag, data }
       this.built = null
-      this.save(this.file)
+      await this.save(this.file)
       this.report()
       log.info(`SEQO community data: ${data.mobs.length} mobs from ${data.installs} players`)
       this.onChange()
@@ -120,10 +120,11 @@ export class CommunityData {
     }
   }
 
-  private save(f: CommunityFile): void {
+  /** Written before the download counts as done, so a later run (or a test) finds it. */
+  private async save(f: CommunityFile): Promise<void> {
     this.disk ??= new JsonFile(this.path, f, { pretty: false })
     this.disk.set(f)
-    void this.disk.flush()
+    await this.disk.flush()
   }
 
   private report(): void {
