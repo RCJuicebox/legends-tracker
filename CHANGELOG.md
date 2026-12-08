@@ -4,6 +4,8 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
+- **Gear shows focus effects on Kunark and Velious gear.** eqlwiki's pages for eras Legends has not opened yet name almost no focus effects (4 of its 881 Kunark items), so with those eras switched on the Focus items tab, the upgrade finder and the optimiser found none. An item whose page names no focus now takes the one The Al'Kabor Project's item database lists for it, such as Extended Range III on the Supple Scale Armband, and is marked **TAKP, unconfirmed**: on the gear in play both know, TAKP's focus matches the wiki's every time, but Legends may change one. The wiki's word wins as soon as a page has it.
+
 - **Crawls have a page of their own.** Dungeon Crawls moved out of Motes to a Crawls page under Play, with a tab for each crawl that has a route (Kedge Keep for now; more to come) and a Runs and XP tab for the experience every run brought. The Places to sit view is gone, and its marks are taken off the game's map the next time you open a crawl's tab. A window left on Motes › Crawl route or Crawl XP opens on Crawls.
 
 - **Kedge Keep's route leaves out Priestess Auraia and Auraline.** A crawl doesn't ask for them, so the route drops Auraia's stop (10 stops now), and a run never counts or waits on either, even when a /con calls Auraline rare.

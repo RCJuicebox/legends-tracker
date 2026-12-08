@@ -9,6 +9,7 @@ package-lock.json
 # Prose is wrapped by hand.
 *.md
 src/shared/game/takpSpawns.json
+src/shared/game/takpFoci.json
 src/shared/game/skyQuests.json
 src/shared/game/epicItems.json
 src/shared/game/crawlRoutes.json

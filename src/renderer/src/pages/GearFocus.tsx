@@ -5,6 +5,7 @@ import { type FocusCandidate, type GearModel, type OwnedFocus } from '../gear/us
 import { DAY_WINDOWS, Info, Pending, Segmented, TypedNumber } from '../components/ui'
 import { isoDays, num, pct as pctOf } from '../../../core/format'
 import { itemPageUrl } from '../../../core/wikiItem'
+import { TAKP_FOCUS_NOTE } from '../../../core/takpFoci'
 
 /** A focus figure, given as a percentage already (10.5), to one place. */
 export const pct = (n: number) => pctOf(n / 100, 1)
@@ -132,7 +133,8 @@ export function FocusTab({ m }: { m: GearModel }) {
         What each focus does comes from the game's own spell file: its strength, its level cap and how fast it fades past it, and which spells it touches (beneficial or
         detrimental, instant or over time, pets, lifetaps, instruments). Foci that differ only in strength and level cap are ranks of one line; Extended Enhancement III and Tavee's
         Greater Diuturnity are the same focus. Casts come from your log and its archives ("You begin casting"); the percentages shown are a focus's strength averaged over the casts
-        it touches (hover one for each spell). Which item carries which focus comes from eqlwiki.com.
+        it touches (hover one for each spell). Which item carries which focus comes from eqlwiki.com; where its page names none (most gear of eras not open yet), from The Al'Kabor
+        Project's item data, marked "TAKP, unconfirmed" until the wiki says.
       </p>
     </div>
   )
@@ -206,6 +208,11 @@ function FocusRow({ m, l }: { m: GearModel; l: FocusLine }) {
                 <span className="faint">
                   {slotWords(c.item.statsblock)} · {c.era}
                 </span>
+                {c.item.focusFrom === 'takp' && (
+                  <span className="chip pill warn" title={TAKP_FOCUS_NOTE}>
+                    TAKP, unconfirmed
+                  </span>
+                )}
                 {c.owned && <span className="chip pill gold">yours</span>}
               </div>
             ))}

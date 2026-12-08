@@ -1146,7 +1146,12 @@ level slider scales them. Pages are kept a week; **Refresh item stats** fetches 
   its focus) or **This slot only**. The era buttons hide what is out of era on Legends.
 - **Effects**, one kind at a time. **Focus items**: each focus effect on gear, worth what it does to the spells your log shows you
   casting, spell by spell; only the best of a kind works on a spell, as in game. What a focus does
-  comes from `spells_us.txt`, which items carry it from eqlwiki.
+  comes from `spells_us.txt`, which items carry it from eqlwiki. Where an item's page names no focus
+  (most gear of eras Legends has not opened: the wiki's pages for it are pre-Legends copies), the
+  focus is the one [TAKP's AllaClone](https://allaclone.takproject.net/) lists for it
+  (`src/shared/game/takpFoci.json`, read by `scripts/takp-foci.mjs`), shown as **TAKP, unconfirmed**:
+  on the gear in play both sources know, TAKP's focus is the wiki's every time, but Legends is not
+  bound to keep it.
   **Worn effects** and **Procs**: worth damage a minute against your own melee in the log; the stats
   a worn effect gives are priced by your weights.
 - **Gear optimiser**: the best way to wear what you own (worn, carried, banked, in Storage ›

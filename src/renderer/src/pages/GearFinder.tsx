@@ -12,6 +12,7 @@ import { className } from '../../../shared/game/classes'
 import { Ago, ErrorText, GameCommand, Info, PageLink, Pending, Progress, Segmented, ToggleChip, TypedNumber, Switch } from '../components/ui'
 import { num, pct, signed } from '../../../core/format'
 import { itemPageUrl } from '../../../core/wikiItem'
+import { TAKP_FOCUS_NOTE } from '../../../core/takpFoci'
 import { useGearModel, type GearMode } from '../gear/useGearModel'
 import { useCharacterWeights } from '../gear/useCharacterWeights'
 import { ItemIcon, source } from './gearBits'
@@ -484,9 +485,13 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                         {c.focus && (
                           <span
                             className={`chip pill ${c.focus.gain > 0 ? 'will' : ''}`}
-                            title={c.focus.gain > 0 ? `Adds ${num(c.focus.gain)} to your focus effects` : 'A focus you already have as good, or one you do not want'}
+                            title={[
+                              c.focus.gain > 0 ? `Adds ${num(c.focus.gain)} to your focus effects` : 'A focus you already have as good, or one you do not want',
+                              ...(c.item.focusFrom === 'takp' ? [TAKP_FOCUS_NOTE] : [])
+                            ].join('\n')}
                           >
                             {c.focus.name}
+                            {c.item.focusFrom === 'takp' ? ' · TAKP, unconfirmed' : ''}
                           </span>
                         )}
                         {c.effects &&

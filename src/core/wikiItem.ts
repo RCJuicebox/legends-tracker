@@ -15,6 +15,8 @@ export interface CatalogItem {
   icon: number
   /** The focus effect it carries ("Extended Enhancement II"); '' for none. */
   focus: string
+  /** Set when the focus is not its page's word: 'takp' for one filled in from TAKP's item data (takpFoci.ts), not confirmed on Legends. */
+  focusFrom?: 'takp'
   /** The page's era template name without " Era": 'Classic', 'Chardok Revamp' …; '' when untagged. */
   era: string
   /** For an untagged crafted item: the era tags its recipe's ingredients carry (from the recipe book). */
