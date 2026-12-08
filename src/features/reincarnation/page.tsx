@@ -11,6 +11,7 @@ import { day, num, who } from '../../core/format'
 import type { ClassId } from '../../shared/game/classes'
 import {
   COMPLETIONIST,
+  RACE_COMPLETIONIST,
   MAX_MAINS,
   REINC_CLASSES,
   REINC_RACES,
@@ -47,8 +48,9 @@ const HOW = (
   <>
     <div>
       <b>Reincarnating</b> takes a Token of Reincarnation and a three-class loadout at level {LEVEL_CAP}. It sets the race and the three classes back to level 1 and gives a rank in
-      each one’s Reincarnation AA. Each AA has three ranks; a class’s third adds an activated ability (they all share one timer). Completionist goes up a rank each time every class
-      AA reaches the next one. The first reincarnation also turns the hard caps on the seven stats into soft caps (the 2026-11-10 patch notes, and the game’s own window).
+      each one’s Reincarnation AA. Each AA has three ranks; a class’s third adds an activated ability (they all share one timer). Class Completionist goes up a rank each time every
+      class AA reaches the next one, and Race Completionist each time every race AA does. The first reincarnation also turns the hard caps on the seven stats into soft caps (the
+      2026-11-10 patch notes, and the game’s own window).
     </div>
     <div>
       <b>Ranks</b> are read from your log as the game writes them (“You have gained the ability …”, “You have improved …”), the same lines Stats › AAs reads. Click a bar’s parts to
@@ -160,22 +162,32 @@ function plannedCounts(stages: readonly PlanStage[]): Partial<Record<ReincKey, n
 
 const NO_RANK: LineRank = { rank: 0, from: 'none', logged: 0 }
 
+function Completionist({ name, rank, children }: { name: string; rank: number; children: ReactNode }) {
+  const short = name.replace('Reincarnation: ', '')
+  return (
+    <div className="card row">
+      <b>{short}</b>
+      <span className="rc-bar static" aria-label={`${short}: rank ${rank} of ${REINC_RANKS}`}>
+        {Array.from({ length: REINC_RANKS }, (_, i) => (
+          <span key={i} className={`rc-part ${i < rank ? 'done' : 'open'}`} />
+        ))}
+      </span>
+      <span className="small faint">{children}</span>
+    </div>
+  )
+}
+
 function Progress({ s, stages, onRank }: { s: ReincState; stages: PlanStage[]; onRank: (key: ReincKey, rank: number | null) => void }) {
   const planned = useMemo(() => plannedCounts(stages), [stages])
   const left = (k: ReincKey) => Math.max(0, Math.min(planned[k] ?? 0, REINC_RANKS - (s.ranks[k]?.rank ?? 0)))
   return (
     <div className="stack gap-16">
-      <div className="card row">
-        <b>{COMPLETIONIST.name.replace('Reincarnation: ', '')}</b>
-        <span className="rc-bar static" aria-label={`Completionist: rank ${s.completionist} of ${REINC_RANKS}`}>
-          {Array.from({ length: REINC_RANKS }, (_, i) => (
-            <span key={i} className={`rc-part ${i < s.completionist ? 'done' : 'open'}`} />
-          ))}
-        </span>
-        <span className="small faint">
-          {COMPLETIONIST.passive} ({COMPLETIONIST.first} at rank 1); it also brings {COMPLETIONIST.active}.
-        </span>
-      </div>
+      <Completionist name={COMPLETIONIST.name} rank={s.completionist}>
+        {COMPLETIONIST.passive} ({COMPLETIONIST.first} at rank 1); it also brings {COMPLETIONIST.active}.
+      </Completionist>
+      <Completionist name={RACE_COMPLETIONIST.name} rank={s.raceCompletionist}>
+        {RACE_COMPLETIONIST.passive} ({RACE_COMPLETIONIST.first} at rank 1). Counted without Drakkin, which the page leaves out.
+      </Completionist>
       <div className="rc-cols">
         <div className="card">
           <h3>Classes</h3>

@@ -47,7 +47,7 @@ const POINTS = /^You have gained (?:an|\d+) ability point(?:\(s\)|s)?!\s+You now
 const REFUNDED = /^The alternate ability (.+) has been refunded\.$/
 
 /** "Symphonic Aura: Disabled" → "Symphonic Aura". */
-const abilityName = (name: string): string => name.replace(/: (?:Enabled|Disabled)$/, '').trim()
+export const abilityName = (name: string): string => name.replace(/: (?:Enabled|Disabled)$/, '').trim()
 
 /** An AA line's meaning, or null for any other line. Every line of a log comes through here, so it looks at the start first. */
 export function parseAaLine(text: string): AaLine | null {

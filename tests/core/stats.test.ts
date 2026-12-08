@@ -12,7 +12,7 @@ import {
   tripleAttackChance,
   windowOffense
 } from '../../src/core/combatModel'
-import { aaEffects, aaTotal, latestAas } from '../../src/core/aa'
+import { aaEffects, aaTotal, latestAas, weakerRank } from '../../src/core/aa'
 import { acWorth } from '../../src/core/statsModel'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -186,7 +186,66 @@ describe('AAs from the log, on single-digit days', () => {
     const across = [...entry('Wed Sep  9 23:59:59 2026', 33, 'Combat Stability'), ...entry('Thu Sep 10 00:00:00 2026', 34, 'Other')].join('\n')
     expect(latestAas(across)!.count).toBe(2)
     const apart = [...entry('Thu Sep 10 00:00:00 2026', 33, 'Combat Stability'), ...entry('Thu Sep 10 00:05:00 2026', 34, 'Other')].join('\n')
-    expect(latestAas(apart)!.count).toBe(1)
+    expect(latestAas(apart)!.when).toBe('Thu Sep 10 00:05:00 2026')
+  })
+})
+
+describe('AAs from the log, held and next ranks (Rulers of Kunark, 2026-12-08)', () => {
+  const entry = (stamp: string, id: number, name: string, text: string, cost: number) => [
+    `[${stamp}] Ability #${id}: ${name}`,
+    `[${stamp}] Description: ${text}`,
+    `[${stamp}] Cost per Level: ${cost}`
+  ]
+  const ND12 = 'This passive ability increases your maximum base health (derived from your stamina) by 12%.'
+  const ND13 = 'This passive ability increases your maximum base health (derived from your stamina) by 13.25%.'
+  const CS10 = 'This passive ability increases the armor class soft cap of your class by 10%.'
+  const CS13 = 'This passive ability increases the armor class soft cap of your class by 13%.'
+  const PLANAR = 'This passive ability increases the maximum that your strength, stamina, agility, dexterity, wisdom, intelligence, and charisma can be raised to by 5 points.'
+  const RAGE = 'This passive ability increases your attack power by 10.'
+  const before = (t: string) => [...entry(t, 33, 'Combat Stability', CS10, 6), ...entry(t, 315, 'Natural Durability', ND12, 2)]
+
+  it('takes the weaker of two lines as held, whichever comes first, and keeps the other as the next rank', () => {
+    const aa = latestAas(
+      [
+        ...entry('Tue Dec  8 14:05:14 2026', 33, 'Combat Stability', CS10, 6),
+        ...entry('Tue Dec  8 14:05:14 2026', 315, 'Natural Durability', ND13, 4),
+        ...entry('Tue Dec  8 14:05:14 2026', 33, 'Combat Stability', CS13, 8),
+        ...entry('Tue Dec  8 14:05:14 2026', 315, 'Natural Durability', ND12, 2)
+      ].join('\n')
+    )!
+    expect(aa.count).toBe(2)
+    expect(aaTotal(aa, 'softcap_pct')).toBe(10)
+    expect(aaTotal(aa, 'base_hp_pct')).toBe(12)
+    const nd = aa.abilities.find((a) => a.name === 'Natural Durability')!
+    expect(nd.cost).toBe(2)
+    expect(nd.next).toMatchObject({ cost: 4, effects: { base_hp_pct: 13.25 } })
+  })
+
+  it('reads the rank a line only adds a clause to as the next one', () => {
+    expect(weakerRank('cures you of up to 20 detrimental effects.', 'cures you of up to 20 detrimental effects. Reduces the reuse time of this ability by 3 minutes.')).toBe(-1)
+    expect(weakerRank('Harm Touch XI … up to 1211 damage', 'Harm Touch X … up to 1101 damage')).toBe(1)
+    expect(weakerRank('by 20%', 'by 20%')).toBe(0)
+  })
+
+  it('leaves out an ability new to the list since the one before, unless the log shows it bought since', () => {
+    const later = 'Tue Dec  8 14:05:14 2026'
+    const log = [
+      ...before('Mon Dec  7 15:13:10 2026'),
+      '[Tue Dec  8 13:00:00 2026] You have gained the ability "Rage" at a cost of 5 ability points.',
+      ...before(later),
+      ...entry(later, 142, 'Planar Power', PLANAR, 2),
+      ...entry(later, 900, 'Rage', RAGE, 5)
+    ].join('\n')
+    const aa = latestAas(log)!
+    expect(aa.notHeld.map((a) => a.name)).toEqual(['Planar Power'])
+    expect(aa.abilities.map((a) => a.name)).toEqual(['Combat Stability', 'Natural Durability', 'Rage'])
+    expect(aaTotal(aa, 'attack')).toBe(10)
+  })
+
+  it('takes every ability listed once as held when no list came before', () => {
+    const aa = latestAas([...before('Tue Dec  8 14:05:14 2026'), ...entry('Tue Dec  8 14:05:14 2026', 142, 'Planar Power', PLANAR, 2)].join('\n'))!
+    expect(aa.notHeld).toEqual([])
+    expect(aa.count).toBe(3)
   })
 })
 

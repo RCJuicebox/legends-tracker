@@ -252,6 +252,7 @@ describe('AAs in the /alternateadv list the log never saw bought', () => {
     when: 'Thu Sep 24 20:38:13 2026',
     count: abilities.length,
     abilities: abilities.map(([name, cost], i) => ({ id: i, name, cost, description: '', effects: {} })),
+    notHeld: [],
     totals: {}
   })
 

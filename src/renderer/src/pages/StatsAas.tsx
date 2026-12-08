@@ -225,6 +225,11 @@ function Ranks({ a, list, from }: { a: AaAbility; list: AaSummary | null; from: 
   )
 }
 
+const effectText = (effects: AaSummary['abilities'][number]['effects']) =>
+  (Object.entries(effects) as [AaEffect, number][]).map(([k, v]) => `${AA_USES[k].label} ${v}${AA_USES[k].unit}`).join(', ')
+
+const nextCount = (aa: AaSummary) => aa.abilities.filter((a) => a.next).length
+
 /** The newest /alternateadv list: what the AC and Combat tabs fill their AA figures from. */
 function AbilityList({ aa, status, onRead }: { aa: AaSummary | null; status: string; onRead: () => void }) {
   const [open, setOpen] = useState(false)
@@ -233,7 +238,11 @@ function AbilityList({ aa, status, onRead }: { aa: AaSummary | null; status: str
     <div className="card stack gap-8">
       <div className="row small gap-12">
         <h2 className="m-0">Your ability list</h2>
-        <span className="muted">{aa ? `${aa.count} abilities, from your /alternateadv list of ${aa.when}.` : 'None read yet.'}</span>
+        <span className="muted">
+          {aa
+            ? `${plural(aa.count, 'ability', 'abilities')}${nextCount(aa) ? `, ${nextCount(aa)} with a rank left to buy` : ''}, from your /alternateadv list of ${aa.when}.`
+            : 'None read yet.'}
+        </span>
         {status && <span className="faint">{status}</span>}
         <span className="grow" />
         {aa && (
@@ -258,14 +267,25 @@ function AbilityList({ aa, status, onRead }: { aa: AaSummary | null; status: str
           ))}
         </div>
       )}
+      {aa && aa.notHeld.length > 0 && (
+        <p className="faint small m-0" title={aa.notHeld.map((a) => `${a.name}: ${a.description}`).join('\n')}>
+          Not bought yet: {aa.notHeld.map((a) => a.name).join(', ')}. The list names them at their first rank; they are new to it since your list before, and the log shows no
+          purchase of them since, so they count for nothing here.
+        </p>
+      )}
       {open && aa && (
         <div className="small stats-aalist">
           {aa.abilities.map((a) => (
-            <div key={`${a.id}-${a.name}`}>
+            <div key={`${a.id}-${a.name}`} title={a.next ? `Now: ${a.description}\nNext rank: ${a.next.description}` : a.description}>
               <b>{a.name}</b>
               {a.cost !== null && <span className="faint"> · cost {a.cost}</span>}
-              {Object.keys(a.effects).length > 0 && (
-                <span className="muted"> · {(Object.entries(a.effects) as [AaEffect, number][]).map(([k, v]) => `${AA_USES[k].label} ${v}${AA_USES[k].unit}`).join(', ')}</span>
+              {Object.keys(a.effects).length > 0 && <span className="muted"> · {effectText(a.effects)}</span>}
+              {a.next && (
+                <span className="faint">
+                  {' '}
+                  · next rank{a.next.cost !== null ? ` ${plural(a.next.cost, 'point')}` : ''}
+                  {Object.keys(a.next.effects).length > 0 ? `: ${effectText(a.next.effects)}` : ''}
+                </span>
               )}
             </div>
           ))}

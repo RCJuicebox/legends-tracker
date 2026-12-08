@@ -7,6 +7,7 @@ import {
   REINC_RACES,
   classLevels,
   completionistRank,
+  raceCompletionistRank,
   lastReincarnated,
   doneRanks,
   raceAtCap,
@@ -60,6 +61,8 @@ describe('the Reincarnation AAs', () => {
     expect(reincKeyOf('Race Reincarnation: Race 18')).toBeNull()
     expect(reincKeyOf('Race Reincarnation: Drakkin')).toBeNull()
     expect(reincKeyOf('Reincarnation: Completionist')).toBeNull()
+    expect(reincKeyOf('Reincarnation: Class Completionist')).toBeNull()
+    expect(reincKeyOf('Reincarnation: Race Completionist')).toBeNull()
     expect(reincKeyOf('Banestrike')).toBeNull()
   })
 
@@ -104,6 +107,13 @@ describe('ranks', () => {
     expect(completionistRank(ranks({}))).toBe(0)
     expect(completionistRank(ranks({ ...all(2), 'class:war': 1 }))).toBe(1)
     expect(completionistRank(ranks(all(3)))).toBe(3)
+  })
+
+  it('give Race Completionist the rank every race but Drakkin has reached', () => {
+    const all = (n: number) => Object.fromEntries(REINC_RACES.map((r) => [`race:${r.race}`, n])) as Partial<Record<ReincKey, number>>
+    expect(raceCompletionistRank(ranks({}))).toBe(0)
+    expect(raceCompletionistRank(ranks({ ...all(2), 'race:Iksar': 1 }))).toBe(1)
+    expect(raceCompletionistRank(ranks(all(2)))).toBe(2)
   })
 })
 

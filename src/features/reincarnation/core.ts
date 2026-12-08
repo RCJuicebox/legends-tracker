@@ -6,8 +6,9 @@ import type { Inventory } from '../../shared/character'
 // class and per race, three ranks each, and a plan made from the player's priority list: the trios and
 // races to reincarnate as, and the trios to level as between them. A reincarnation takes a Token of Reincarnation and a three-class loadout at the level cap; it
 // sets the race and the three classes back to level 1 and gives one rank in each of their four AAs.
-// Rank 3 of a class AA adds an activated ability (all of them share one timer). Completionist rises
-// a rank each time every class AA reaches the next rank.
+// Rank 3 of a class AA adds an activated ability (all of them share one timer). Class Completionist
+// rises a rank each time every class AA reaches the next rank; Race Completionist (new with Rulers of
+// Kunark, 2026-12-08) does the same for the race AAs.
 //
 // What each AA does is the client's own wording at rank 1 (dbstr_us.txt 26000–26202, read 2026-11-11
 // from the test character's /alternateadv list), put shortly; the patch notes say only that ranks 2 and
@@ -197,11 +198,19 @@ export const REINC_RACES: readonly ReincRace[] = PLAYABLE_RACES.filter((r): r is
   first: RACE_FACTS[race][1]
 }))
 
+// The game called it "Reincarnation: Completionist" until Rulers of Kunark (2026-12-08).
 export const COMPLETIONIST = {
-  name: 'Reincarnation: Completionist',
+  name: 'Reincarnation: Class Completionist',
   passive: 'Melee damage, a rank each time every class AA reaches the next rank',
   first: '1%',
   active: 'Improved Ranger Gate'
+} as const
+
+/** New with Rulers of Kunark (2026-12-08, AA 26203): "completing all Race Reincarnations". No activated ability named. */
+export const RACE_COMPLETIONIST = {
+  name: 'Reincarnation: Race Completionist',
+  passive: 'Maximum hit points, a rank each time every race AA reaches the next rank',
+  first: '1%'
 } as const
 
 /** A line's key: `class:shd`, `race:Wood Elf`. */
@@ -398,8 +407,14 @@ export function rankOf(logged: HandRank | undefined, hand: HandRank | undefined)
   return logged ? { rank: l, from: 'log', logged: l } : { rank: 0, from: 'none', logged: 0 }
 }
 
-/** Completionist's rank: how many ranks every class AA has reached. */
+/** Class Completionist's rank: how many ranks every class AA has reached. */
 export const completionistRank = (ranks: Partial<Record<ReincKey, LineRank>>): number => Math.min(...REINC_CLASSES.map((c) => ranks[classKey(c.id)]?.rank ?? 0))
+
+/**
+ * Race Completionist's rank: how many ranks every race AA has reached. Taken over the races the page
+ * lists, so without Drakkin's; whether the game wants Drakkin too is not known.
+ */
+export const raceCompletionistRank = (ranks: Partial<Record<ReincKey, LineRank>>): number => Math.min(...REINC_RACES.map((r) => ranks[raceKey(r.race)]?.rank ?? 0))
 
 /** Rank events of the four AAs one reincarnation gives come together; further apart than this, they are two. */
 const ONE_REINCARNATION_MS = 2 * 60_000
@@ -835,6 +850,7 @@ export interface ReincState {
   /** Every line's rank, by key. */
   ranks: Partial<Record<ReincKey, LineRank>>
   completionist: number
+  raceCompletionist: number
   /** The order the player wants ranks in. */
   priority: PriorityEntry[]
   /** Each class at the level cap or not, as far as anything says. */

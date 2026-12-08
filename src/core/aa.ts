@@ -1,8 +1,15 @@
-// Alternate Advancement, read from the log. In game, /alternateadv list writes every held ability to
-// chat: "Ability #<id>: <Name>", "Description: <text>", "Cost per Level: <n>". Each description
-// states the effect at the rank held, so the numbers come straight out of the prose.
+// Alternate Advancement, read from the log. In game, /alternateadv list writes abilities to chat:
+// "Ability #<id>: <Name>", "Description: <text>", "Cost per Level: <n>". Each description states the
+// effect at one rank, so the numbers come straight out of the prose.
+//
+// Which rank: since Rulers of Kunark (2026-12-08) the list names an ability twice when a rank is left
+// to buy, once at the rank held and once at the next, in no fixed order (Natural Durability lists
+// its next rank first). The held one is the weaker. An ability not held at all is listed once, at its
+// first rank; nothing in the list says so, so one is taken as not held when the list before had no
+// line of it and the log shows no purchase of it since.
 
-import { LogClock } from './logLine'
+import { parseAaLine, abilityName } from './aaHistory'
+import { LogClock, parseLogLine } from './logLine'
 
 const ABILITY = /^Ability #(\d+): (.+?)\s*$/
 const DESCRIPTION = /^Description: ?(.*)$/
@@ -13,22 +20,23 @@ const COST = /^Cost per Level: ?(\d+)/
  * parse-aa.py follows it. Matched literally on purpose. "Melee avoidance" in particular must not be read loosely:
  * strikethrough abilities describe the opponent's defences.
  */
+// Numbers can carry decimals (Natural Durability: 13.25%).
 const EFFECTS: [AaEffect, RegExp][] = [
-  ['softcap_pct', /armor class soft cap(?: of your class)? by (\d+)%/i],
-  ['melee_crit_pct', /critical (?:melee )?hit with (?:all skills|your melee)[^.]*?by (\d+)%/i],
-  ['attack', /increases your attack power by (\d+)/i],
-  ['dual_wield_pct', /chance to successfully dual wield by (\d+)%/i],
-  ['avoidance_pct', /increases your melee avoidance by (\d+)%/i],
-  ['all_stats', /increases your strength, stamina, agility, dexterity, wisdom, intelligence, and charisma by (\d+)/i],
-  ['base_hp_pct', /increases your maximum base health .*? by (\d+)%/i],
-  ['hp_regen', /increases your health regeneration by (\d+)/i],
-  ['resists_all', /improves your cold, disease, fire, magic, and poison resistances by (\d+)/i],
-  ['double_riposte_pct', /(\d+)% chance to perform a double riposte/i],
-  ['strikethrough_pct', /strike through your opponent[^.]*?by (\d+)%/i],
-  ['melee_dmg_pct', /improves the base damage of your melee attacks[^.]*?by (\d+)%/i],
+  ['softcap_pct', /armor class soft cap(?: of your class)? by (\d+(?:\.\d+)?)%/i],
+  ['melee_crit_pct', /critical (?:melee )?hit with (?:all skills|your melee)[^.]*?by (\d+(?:\.\d+)?)%/i],
+  ['attack', /increases your attack power by (\d+(?:\.\d+)?)/i],
+  ['dual_wield_pct', /chance to successfully dual wield by (\d+(?:\.\d+)?)%/i],
+  ['avoidance_pct', /increases your melee avoidance by (\d+(?:\.\d+)?)%/i],
+  ['all_stats', /increases your strength, stamina, agility, dexterity, wisdom, intelligence, and charisma by (\d+(?:\.\d+)?)/i],
+  ['base_hp_pct', /increases your maximum base health .*? by (\d+(?:\.\d+)?)%/i],
+  ['hp_regen', /increases your health regeneration by (\d+(?:\.\d+)?)/i],
+  ['resists_all', /improves your cold, disease, fire, magic, and poison resistances by (\d+(?:\.\d+)?)/i],
+  ['double_riposte_pct', /(\d+(?:\.\d+)?)% chance to perform a double riposte/i],
+  ['strikethrough_pct', /strike through your opponent[^.]*?by (\d+(?:\.\d+)?)%/i],
+  ['melee_dmg_pct', /improves the base damage of your melee attacks[^.]*?by (\d+(?:\.\d+)?)%/i],
   // "grants a 10% increase in your current and maximum haste"; the Monk's: "increases the Monks current and maximum haste by 10%".
-  ['haste_pct', /(\d+)% increase in your current and maximum haste|current and maximum haste by (\d+)%/i],
-  ['ac', /increases your armor class by (\d+)/i]
+  ['haste_pct', /(\d+(?:\.\d+)?)% increase in your current and maximum haste|current and maximum haste by (\d+(?:\.\d+)?)%/i],
+  ['ac', /increases your armor class by (\d+(?:\.\d+)?)/i]
 ]
 
 export type AaEffect =
@@ -65,19 +73,27 @@ export const AA_USES: Record<AaEffect, { label: string; unit: string; feeds: str
   ac: { label: 'Armor class', unit: '', feeds: 'shown only', applied: false }
 }
 
-interface AaAbility {
-  id: number
-  name: string
+interface AaRankText {
   cost: number | null
   description: string
   effects: Partial<Record<AaEffect, number>>
 }
 
+interface AaAbility extends AaRankText {
+  id: number
+  name: string
+  /** The next rank to buy, when the list names one. */
+  next?: AaRankText
+}
+
 export interface AaSummary {
   /** The dump's timestamp as the log wrote it. */
   when: string
+  /** Abilities held. */
   count: number
   abilities: AaAbility[]
+  /** Listed at their first rank but not held: new to the list since the one before, with no purchase in the log since. */
+  notHeld: AaAbility[]
   totals: Partial<Record<AaEffect, { sum: number; from: [string, number][] }>>
 }
 
@@ -158,31 +174,87 @@ export function aaEffects(description: string): Partial<Record<AaEffect, number>
   return out
 }
 
-/** One of each ability (the list repeats some), and every effect totalled with who gave it. */
-function summarizeAas(list: RawEntry[]): AaSummary {
-  const seen = new Set<string>()
-  const abilities: AaAbility[] = []
-  const totals: AaSummary['totals'] = {}
+const numbers = (s: string): number[] => (s.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+
+/**
+ * Of an ability's two lines, -1 when `a` is the weaker (the rank held), 1 when `b` is, 0 when they
+ * cannot be told apart. The numbers are compared in order: the first that differs decides, smaller
+ * held ("10%" against "13%", Harm Touch's "1101" against "1211"); when one line only adds a clause
+ * (Purify Body's next rank adds "reuses 3 minutes sooner"), the shorter is held. Every pair in the
+ * first list after Kunark (2026-12-08) fits this, but a rank written as a number that falls ("reuse
+ * time of 10 minutes", then 8) would not.
+ */
+export function weakerRank(a: string, b: string): number {
+  const x = numbers(a)
+  const y = numbers(b)
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1
+  return Math.sign(x.length - y.length)
+}
+
+const rankText = (e: RawEntry): AaRankText => ({ cost: e.cost, description: e.description, effects: aaEffects(e.description) })
+
+/**
+ * Each ability once, at the rank held, with its next rank when listed; and every effect totalled with
+ * who gave it. `notHeld(e)` says an ability listed once is not held at all.
+ */
+function summarizeAas(list: RawEntry[], notHeld: (e: RawEntry) => boolean = () => false): AaSummary {
+  const lines = new Map<string, RawEntry[]>()
   for (const e of list) {
     const k = `${e.id}|${e.name}`
-    if (seen.has(k)) continue
-    seen.add(k)
-    const effects = aaEffects(e.description)
-    abilities.push({ id: e.id, name: e.name, cost: e.cost, description: e.description, effects })
-    for (const [key, v] of Object.entries(effects) as [AaEffect, number][]) {
+    const seen = lines.get(k)
+    if (!seen) lines.set(k, [e])
+    // The list can name one rank twice; a line the same as the first adds nothing.
+    else if (!seen.some((s) => s.description === e.description)) seen.push(e)
+  }
+  const abilities: AaAbility[] = []
+  const unheld: AaAbility[] = []
+  const totals: AaSummary['totals'] = {}
+  for (const [first, second] of lines.values()) {
+    const [held, next] = second && weakerRank(second.description, first.description) < 0 ? [second, first] : [first, second]
+    const ability: AaAbility = { id: held.id, name: held.name, ...rankText(held), ...(next && { next: rankText(next) }) }
+    if (!next && notHeld(held)) {
+      unheld.push(ability)
+      continue
+    }
+    abilities.push(ability)
+    for (const [key, v] of Object.entries(ability.effects) as [AaEffect, number][]) {
       const t = (totals[key] ??= { sum: 0, from: [] })
       t.sum += v
-      t.from.push([e.name, v])
+      t.from.push([held.name, v])
     }
   }
   abilities.sort((x, y) => x.name.localeCompare(y.name))
-  return { when: list[0]?.when ?? '', count: abilities.length, abilities, totals }
+  unheld.sort((x, y) => x.name.localeCompare(y.name))
+  return { when: list[0]?.when ?? '', count: abilities.length, abilities, notHeld: unheld, totals }
+}
+
+/** Names (lower case) of the abilities the log shows bought after a time, and every one when `after` is null. */
+function boughtAfter(lines: string[], after: number): Set<string> {
+  const names = new Set<string>()
+  const clock = new LogClock()
+  for (const raw of lines) {
+    if (!raw.includes('ability')) continue
+    const l = clock.parse(raw.replace(/\r$/, ''))
+    if (!l || l.time <= after) continue
+    const p = parseAaLine(l.text)
+    if (p?.kind === 'rank') names.add(p.name.toLowerCase())
+  }
+  return names
 }
 
 /** The newest dump in some log text, or null when there is none. */
 export function latestAas(text: string): AaSummary | null {
-  const dumps = findAaDumps(text.split('\n'))
-  return dumps.length ? summarizeAas(dumps[dumps.length - 1]) : null
+  const lines = text.split('\n')
+  const dumps = findAaDumps(lines)
+  if (!dumps.length) return null
+  const latest = dumps[dumps.length - 1]
+  const before = dumps.length > 1 ? dumps[dumps.length - 2] : null
+  // With no list before it in the text, nothing can be called not held.
+  if (!before) return summarizeAas(latest)
+  const listed = new Set(before.map((e) => e.id))
+  const since = parseLogLine(`[${before[before.length - 1].when}] Ability #`)?.time ?? 0
+  const bought = boughtAfter(lines, since)
+  return summarizeAas(latest, (e) => !listed.has(e.id) && !bought.has(abilityName(e.name).toLowerCase()))
 }
 
 export const aaTotal = (s: AaSummary | null | undefined, key: AaEffect) => s?.totals[key]?.sum ?? 0
