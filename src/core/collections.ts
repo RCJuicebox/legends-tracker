@@ -61,6 +61,8 @@ export interface CollectionPiece {
 export interface CollectionPage {
   id: string
   title: string
+  /** The achievement it completes ("Collections: Apothic Armor", "Collections: Bard Epic"), by name as the achievements export lists it; '' for none. */
+  achievement: string
   /** In the order the page lays them out. */
   pieces: CollectionPiece[]
 }
@@ -76,15 +78,22 @@ export interface CollectionChapter {
 export interface CollectionBook {
   id: string
   title: string
+  /** The achievement it completes ("Collections: EverQuest"); '' for none. */
+  achievement: string
   chapters: CollectionChapter[]
 }
 
 /**
  * The Collections as the Collections window shows them: books of chapters of pages, each in the files'
- * order. A chapter's achievement is named as the game names every one of them ("Collections: " and the
- * chapter's title, AchievementsClient.txt 20001001–5). A page with no slot, or a slot on no page, is left out.
+ * order. A book, chapter or page with an ACHIEVEMENT_ID (books and pages since the 2026-12-08 patch) is
+ * named by AchievementsClient.txt, as the achievements export names it: a page's need not be its title
+ * ("Bard" is "Collections: Bard Epic"). Without that file a chapter or book falls back to "Collections: "
+ * and its title, as the game names every one of those, and a page to none. A page with no slot, or a slot
+ * on no page, is left out.
  */
-export function parseCollectionBooks(t: { books: string; chapters: string; pages: string; itemPages: string; items: string }): CollectionBook[] {
+export function parseCollectionBooks(t: { books: string; chapters: string; pages: string; itemPages: string; items: string; achievements?: string }): CollectionBook[] {
+  const named = new Map(rowsOf(t.achievements ?? '').map((r) => [r[0], r[1]?.trim() ?? '']))
+  const achievementOf = (id: string | undefined, fallback: string) => (id?.trim() ? named.get(id.trim()) || fallback : '')
   const items = new Map(rowsOf(t.items).map((r) => [r[0], { slot: Number(r[0]), itemId: Number(r[1]) || 0, name: r[3]?.trim() ?? '', slotMask: Number(r[4]) || 0 }]))
   const slotsOf = new Map<string, { piece: CollectionPiece; at: number }[]>()
   for (const r of rowsOf(t.itemPages)) {
@@ -97,25 +106,25 @@ export function parseCollectionBooks(t: { books: string; chapters: string; pages
     const slots = slotsOf.get(r[0])
     if (!slots?.length) continue
     const pieces = [...slots].sort((a, b) => a.at - b.at).map((s) => s.piece)
-    pagesOf.set(r[1], [...(pagesOf.get(r[1]) ?? []), { id: r[0], title: r[2] ?? '', pieces }])
+    pagesOf.set(r[1], [...(pagesOf.get(r[1]) ?? []), { id: r[0], title: r[2] ?? '', achievement: achievementOf(r[4], ''), pieces }])
   }
   const chaptersOf = new Map<string, CollectionChapter[]>()
   for (const r of rowsOf(t.chapters)) {
     const pages = pagesOf.get(r[0])
     if (!pages?.length) continue
     const title = r[2] ?? ''
-    chaptersOf.set(r[1], [...(chaptersOf.get(r[1]) ?? []), { id: r[0], title, achievement: r[4] ? `Collections: ${title}` : '', pages }])
+    chaptersOf.set(r[1], [...(chaptersOf.get(r[1]) ?? []), { id: r[0], title, achievement: achievementOf(r[4], `Collections: ${title}`), pages }])
   }
   return rowsOf(t.books).flatMap((r) => {
     const chapters = chaptersOf.get(r[0])
-    return chapters?.length ? [{ id: r[0], title: r[1] ?? '', chapters }] : []
+    return chapters?.length ? [{ id: r[0], title: r[1] ?? '', achievement: achievementOf(r[2], `Collections: ${r[1] ?? ''}`), chapters }] : []
   })
 }
 
-/** The Collections' books, for Goals › Collections. */
+/** The Collections' books, for Goals › Collections, with their achievements' names. */
 export const COLLECTION_BOOKS: GameTable<CollectionBook[]> = {
-  files: COLLECTION_ITEMS.files,
-  parse: ([books, chapters, pages, itemPages, items]) => parseCollectionBooks({ books, chapters, pages, itemPages, items })
+  files: [...COLLECTION_ITEMS.files, 'Achievements/AchievementsClient.txt'],
+  parse: ([books, chapters, pages, itemPages, items, achievements]) => parseCollectionBooks({ books, chapters, pages, itemPages, items, achievements })
 }
 
 /** The worn slots a slot mask's bits name, in the game's order (bit 0 the charm slot … bit 22 ammo). */

@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Collections count each page's own achievement.** Since the 12-08 patch every Collections page and book is an achievement of its own (“Collections: Apothic Armor”, “Collections: Monk Epic”, “Collections: EverQuest”), not only each chapter. Goals › Collections now marks a page collected when your achievements export has its achievement done, and every page of a book when the book’s is, and a collected piece’s tip names the achievement that settled it. Write the export again in game (`/outputfile achievements`) to pick them up.
+
 ## 2.36.0 (2026-12-08)
 
 - **Know the moment your server is up after a patch.** A new optional module (on from the start; switch it off under Settings › Modules) follows Daybreak's own server status feed, the one behind daybreakgames.com/status, which each server reports to about once a minute, so it beats any post on Discord. While your character's server is locked or down, Live shows a Servers card with every Legends server's state, and when yours comes up you get a Windows notification, a spoken cue and, if you have set a Discord webhook on Loot › Phone alert, a message on your phone. Each can be switched off on the card, and you can watch another server, or any of them, instead of your own.

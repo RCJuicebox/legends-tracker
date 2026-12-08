@@ -14,7 +14,9 @@ import type { Inventory } from '../../shared/character'
 //       You have completed the collection book EverQuest.            every chapter of it
 //       You have already finished collecting Apothic Crown.          that item, wherever it goes
 //     and, a guess no log has shown yet, "You have collected Apothic Crown!" (eqstr 537, an old string);
-//   - the achievements export: each chapter is an achievement ("Collections: The Plane of Sky");
+//   - the achievements export: each page, chapter and book is an achievement ("Collections: Apothic
+//     Armor", "Collections: The Plane of Sky", "Collections: EverQuest"; pages and books since the
+//     2026-12-08 patch);
 //   - the player's own ticks, which win over all of these (a page title the log cannot place, or a piece
 //     added before the log began).
 // What is in hand comes from the inventory export and what the log saw looted since it.
@@ -159,7 +161,7 @@ export interface CollectionState {
 
 export type PieceStatus = 'collected' | 'ready' | 'missing'
 
-/** What says a piece is collected: the player's tick, the log (the item, its page, chapter or book), or the chapter's achievement. */
+/** What says a piece is collected: the player's tick, the log (the item, its page, chapter or book), or its page's, chapter's or book's achievement. */
 export type CollectedBy = 'hand' | 'item' | 'page' | 'chapter' | 'book' | 'achievement'
 
 export interface PieceView {
@@ -171,6 +173,8 @@ export interface PieceView {
   by?: CollectedBy
   /** When the log said so. */
   at?: number
+  /** The achievement done that says so, when `by` is 'achievement'. */
+  achievement?: string
   /** Whether the player's tick decides it (either way). */
   marked: boolean
   /** Copies held, and where; a copy goes to one slot only, the first that wants it. */
@@ -181,6 +185,9 @@ export interface PieceView {
 export interface PageView {
   id: string
   title: string
+  /** The achievement it completes, and whether the achievements export has it done. */
+  achievement: string
+  achievementDone: boolean
   pieces: PieceView[]
   collected: number
   ready: number
@@ -201,6 +208,9 @@ export interface ChapterView {
 export interface BookView {
   id: string
   title: string
+  /** The achievement it completes, and whether the achievements export has it done. */
+  achievement: string
+  achievementDone: boolean
   chapters: ChapterView[]
   collected: number
   ready: number
@@ -224,8 +234,8 @@ export interface CollectionViews {
 }
 
 /**
- * Each piece's state. Evidence goes widest first: a book, a chapter (its log line or its achievement), a
- * page, an item; the player's tick wins over every one. A page completed by title is placed when its
+ * Each piece's state. Evidence goes widest first: the log's book or chapter line, then the book's,
+ * chapter's or page's achievement, then the log's page line, then an item; the player's tick wins over every one. A page completed by title is placed when its
  * title is its own, or when the log said it as many times as there are pages of that title still open
  * (one whose pieces are all collected already, by their own lines or ticks, had its line too);
  * otherwise it is listed as unplaced for the player to tick. A copy in hand goes to the first open slot
@@ -233,18 +243,19 @@ export interface CollectionViews {
  */
 export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'log' | 'held' | 'achievements'>): CollectionViews {
   const done = new Set(s.achievements?.done ?? [])
-  type Place = { book: CollectionBook; chapterTitle: string; page: CollectionPage; by?: CollectedBy; at?: number }
+  const achieved = (name: string) => name !== '' && done.has(name)
+  type Place = { book: CollectionBook; chapterTitle: string; page: CollectionPage; by?: CollectedBy; at?: number; achievement?: string }
   const places: Place[] = []
   for (const book of s.books) {
     const bookAt = s.log.books[titleKey(book.title)]
     for (const ch of book.chapters) {
       const chAt = s.log.chapters[titleKey(ch.title)]
-      const achieved = ch.achievement !== '' && done.has(ch.achievement)
       for (const page of ch.pages) {
         const p: Place = { book, chapterTitle: ch.title, page }
+        const achievement = [book.achievement, ch.achievement, page.achievement].find(achieved)
         if (bookAt) Object.assign(p, { by: 'book', at: bookAt })
         else if (chAt) Object.assign(p, { by: 'chapter', at: chAt })
-        else if (achieved) p.by = 'achievement'
+        else if (achievement) Object.assign(p, { by: 'achievement', achievement })
         places.push(p)
       }
     }
@@ -277,6 +288,7 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
       const mark = s.marks[key]
       const by: CollectedBy | undefined = mark === true ? 'hand' : mark === false ? undefined : (p.by ?? (itemAt ? 'item' : undefined))
       const at = by === 'item' ? itemAt : by && by !== 'hand' ? p.at : undefined
+      const achievement = by === 'achievement' ? p.achievement : undefined
       const h = s.held[k]
       let status: PieceStatus = by ? 'collected' : 'missing'
       if (!by && (left.get(k) ?? 0) > 0) {
@@ -290,6 +302,7 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
         status,
         ...(by ? { by } : {}),
         ...(at ? { at } : {}),
+        ...(achievement ? { achievement } : {}),
         marked: mark !== undefined,
         held: h?.count ?? 0,
         where: h?.where ?? []
@@ -298,6 +311,8 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
     pageViews.set(p, {
       id: p.page.id,
       title: p.page.title,
+      achievement: p.page.achievement,
+      achievementDone: achieved(p.page.achievement),
       pieces,
       collected: pieces.filter((x) => x.status === 'collected').length,
       ready: pieces.filter((x) => x.status === 'ready').length
@@ -316,12 +331,12 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
         id: ch.id,
         title: ch.title,
         achievement: ch.achievement,
-        achievementDone: ch.achievement !== '' && done.has(ch.achievement),
+        achievementDone: achieved(ch.achievement),
         pages,
         ...sum(pages, (p) => p.pieces.length)
       }
     })
-    return { id: book.id, title: book.title, chapters, ...sum(chapters, (c) => c.total) }
+    return { id: book.id, title: book.title, achievement: book.achievement, achievementDone: achieved(book.achievement), chapters, ...sum(chapters, (c) => c.total) }
   })
   return { books, ...sum(books, (b) => b.total), unplaced }
 }

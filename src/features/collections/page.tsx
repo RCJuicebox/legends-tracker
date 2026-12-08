@@ -19,13 +19,13 @@ import { collectionViews, filterViews, type ChapterView, type CollectedBy, type 
 const HOW = (
   <>
     <div>
-      <b>The books</b> are the game’s own, read from its Resources folder (the Collections window: <i>EverQuest</i> and <i>Rulers of Kunark</i>). Each chapter done is an
-      achievement.
+      <b>The books</b> are the game’s own, read from its Resources folder (the Collections window: <i>EverQuest</i> and <i>Rulers of Kunark</i>). Each page, chapter and book done
+      is an achievement.
     </div>
     <div>
       <b>Collected</b> comes from your log (“You have completed the collection page …”, its chapter or book, and “You have already finished collecting …”), from the Collections
       achievements in your achievements export, and from your own ticks, which win over both. No file the game writes lists the pieces you have added, so a piece added before your
-      log began needs a tick, or its page, chapter or achievement done.
+      log began needs a tick, or its page, chapter or book done in your log or your achievements export.
     </div>
     <div>
       <b>Ready to add</b> is a piece in your bags, bank, depot, worn or in Storage by your inventory export (<code>/outputfile inventory</code>), or looted since it. Right-click it
@@ -43,7 +43,7 @@ const BY: Record<CollectedBy, string> = {
   page: 'your log said its page was completed',
   chapter: 'your log said its chapter was completed',
   book: 'your log said its book was completed',
-  achievement: 'the chapter’s achievement is done in your achievements export'
+  achievement: 'its achievement is done in your achievements export'
 }
 
 /** The same, in a word or two beside the piece. */
@@ -138,6 +138,11 @@ export function Collections() {
                   <span className="muted small">
                     {num(b.collected)} of {num(b.total)} collected
                   </span>
+                  {b.achievementDone && (
+                    <Tip className="chip ok" text={`${b.achievement} is done in your achievements export`}>
+                      Achievement done
+                    </Tip>
+                  )}
                 </h2>
                 <div className="stack">
                   {b.chapters.map((c) => (
@@ -183,11 +188,11 @@ function Sources({ s }: { s: CollectionState }) {
       <span>
         {s.achievements ? (
           <>
-            Chapters: {s.achievements.file}, written <Ago t={s.achievements.modified} />.
+            Achievements: {s.achievements.file}, written <Ago t={s.achievements.modified} />.
           </>
         ) : (
           <>
-            No achievements export: <GameCommand cmd="/outputfile achievements" /> marks each chapter whose achievement is done.
+            No achievements export: <GameCommand cmd="/outputfile achievements" /> marks each page, chapter and book whose achievement is done.
           </>
         )}
       </span>
@@ -228,7 +233,13 @@ function Chapter({ c, total, drops, onMark }: { c: ChapterView; total?: ChapterV
                 <span className="muted small mono">
                   {num(page.collected)}/{num(page.pieces.length)}
                 </span>
-                {page.collected === page.pieces.length && <span className="chip ok">Done</span>}
+                {page.achievementDone ? (
+                  <Tip className="chip ok" text={`${page.achievement} is done in your achievements export`}>
+                    Done
+                  </Tip>
+                ) : (
+                  page.collected === page.pieces.length && <span className="chip ok">Done</span>
+                )}
               </div>
               <ul className="coll-pieces">
                 {p.pieces.map((x) => (
@@ -244,7 +255,8 @@ function Chapter({ c, total, drops, onMark }: { c: ChapterView; total?: ChapterV
 }
 
 function Piece({ x, drops, onMark }: { x: PieceView; drops: Drops; onMark: (key: string, on: boolean | null) => void }) {
-  const said = x.by ? `${BY[x.by]}${x.at ? `, ${day(x.at)}` : ''}` : ''
+  const how = x.by === 'achievement' && x.achievement ? `${x.achievement} is done in your achievements export` : x.by ? BY[x.by] : ''
+  const said = x.by ? `${how}${x.at ? `, ${day(x.at)}` : ''}` : ''
   return (
     <li className={`coll-piece ${x.status}`}>
       <input

@@ -28,6 +28,25 @@ const files = {
     "#SLOT_ID^ITEM_ID^SOURCE_GEOMETRY_ID^ITEM_NAME^SLOT_MASK^\r\n0^1239^76^Apothic Crown^4^\r\n1^1240^72^Apothic Robe^131072^\r\n50^5^^Celestial Fists^8192^\r\n164^27715^^Wu's Fist of Mastery^24576^\r\n300^1^^Claw of the Savage Spirit^8192^\r\n301^1^^Claw of the Savage Spirit^8192^\r\n"
 }
 const books = parseCollectionBooks(files)
+
+// The 2026-12-08 patch gave books and pages their own achievements, named in AchievementsClient.txt (a
+// page's need not be its title: the epic page Monk is "Collections: Monk Epic").
+const patched = {
+  ...files,
+  books: '#ID^TITLE^ACHIEVEMENT_ID^FEATURE_ID^\r\n1^EverQuest^20001006^2158259^\r\n2^Rulers of Kunark^20001007^2158260^\r\n',
+  pages: '#ID^CHAPTER_ID^TITLE^ART_INDEX^ACHIEVEMENT_ID^\r\n2^1^Apothic Armor^0^20001102^\r\n25^2^Monk^0^^\r\n55^5^Monk^12^20001155^\r\n64^5^Beastlord^6^20001164^\r\n',
+  achievements: [
+    '20001001^Collections: The Planes of Hate and Fear^Complete every page of The Planes of Hate and Fear in the EverQuest Collections book.^0^25^0^0^',
+    '20001002^Collections: The Plane of Sky^…^0^25^0^0^',
+    '20001005^Collections: Class Epic Weapons^…^0^25^0^0^',
+    '20001006^Collections: EverQuest^Complete every chapter of the EverQuest Collections book.^0^50^0^0^',
+    '20001007^Collections: Rulers of Kunark^…^0^50^0^0^',
+    '20001102^Collections: Apothic Armor^Collect every piece of Apothic Armor in the EverQuest Collections book.^0^10^0^0^',
+    '20001155^Collections: Monk Epic^Collect the Monk epic weapon in the Rulers of Kunark Collections book.^0^10^0^0^',
+    '20001164^Collections: Beastlord Epic^…^0^10^0^0^'
+  ].join('\r\n')
+}
+const patchedBooks = parseCollectionBooks(patched)
 const at = (h: number) => Date.UTC(2026, 11, 7, h)
 
 const state = (over: Partial<CollectionState> = {}): CollectionState => ({
@@ -61,7 +80,22 @@ describe('the Collections books', () => {
     expect(slotsOfMask(0)).toBe('')
   })
 
-  it('reads nothing from missing files', () => expect(COLLECTION_BOOKS.parse(['', '', '', '', ''])).toEqual([]))
+  it('names each book’s, chapter’s and page’s achievement as the client’s achievement list does', () => {
+    expect(patchedBooks.map((b) => b.achievement)).toEqual(['Collections: EverQuest', 'Collections: Rulers of Kunark'])
+    expect(patchedBooks[0].chapters[0].pages[0].achievement).toBe('Collections: Apothic Armor')
+    expect(patchedBooks[0].chapters[1].pages[0].achievement).toBe('')
+    expect(patchedBooks[1].chapters[0].pages.map((p) => p.achievement)).toEqual(['Collections: Monk Epic', 'Collections: Beastlord Epic'])
+    // Without the list a chapter and a book still get the game's own naming; a page, whose name may differ, gets none.
+    const bare = parseCollectionBooks({ ...patched, achievements: '' })
+    expect(bare.map((b) => b.achievement)).toEqual(['Collections: EverQuest', 'Collections: Rulers of Kunark'])
+    expect(bare[1].chapters[0].achievement).toBe('Collections: Class Epic Weapons')
+    expect(bare[1].chapters[0].pages[0].achievement).toBe('')
+    // The 2026-12-01 files: no book or page achievements.
+    expect(books.map((b) => b.achievement)).toEqual(['', ''])
+    expect(books[0].chapters[0].pages[0].achievement).toBe('')
+  })
+
+  it('reads nothing from missing files', () => expect(COLLECTION_BOOKS.parse(['', '', '', '', '', ''])).toEqual([]))
 })
 
 describe('the log’s Collections lines', () => {
@@ -110,6 +144,31 @@ describe('the views', () => {
     expect(piece(v, 'Celestial Fists')[0]).toMatchObject({ status: 'collected', by: 'item', at: at(3) })
     expect(v.collected).toBe(3)
     expect(v.total).toBe(6)
+  })
+
+  it('marks a page collected by its own achievement, and every page of a book by the book’s', () => {
+    const done = (names: string[]) => ({ file: 'x', modified: 0, done: names })
+    let v = collectionViews(state({ books: patchedBooks, achievements: done(['Collections: Monk Epic']) }))
+    expect(piece(v, "Wu's Fist of Mastery")[0]).toMatchObject({ status: 'collected', by: 'achievement', achievement: 'Collections: Monk Epic' })
+    expect(piece(v, 'Claw of the Savage Spirit').map((x) => x.status)).toEqual(['missing', 'missing'])
+    expect(v.books[1].chapters[0].pages[0]).toMatchObject({ achievement: 'Collections: Monk Epic', achievementDone: true })
+    expect(v.books[1].chapters[0].achievementDone).toBe(false)
+    // The page known done by its achievement printed its own Monk line: one line is its, and a second the Sky's.
+    v = collectionViews(state({ books: patchedBooks, achievements: done(['Collections: Monk Epic']), log: { ...emptyCollectionTally(), pages: { monk: [at(2)] } } }))
+    expect(piece(v, 'Celestial Fists')[0].status).toBe('missing')
+    expect(v.unplaced).toEqual([])
+    v = collectionViews(state({ books: patchedBooks, achievements: done(['Collections: Monk Epic']), log: { ...emptyCollectionTally(), pages: { monk: [at(1), at(2)] } } }))
+    expect(piece(v, 'Celestial Fists')[0]).toMatchObject({ status: 'collected', by: 'page', at: at(2) })
+    // A book's achievement: every piece in it, named by the book's; a log line still wins, with its date.
+    v = collectionViews(state({ books: patchedBooks, achievements: done(['Collections: Rulers of Kunark', 'Collections: Monk Epic']) }))
+    expect(piece(v, 'Claw of the Savage Spirit')[0]).toMatchObject({ by: 'achievement', achievement: 'Collections: Rulers of Kunark' })
+    expect(v.books[1]).toMatchObject({ achievementDone: true, collected: 3 })
+    expect(v.books[0].achievementDone).toBe(false)
+    v = collectionViews(
+      state({ books: patchedBooks, achievements: done(['Collections: Apothic Armor']), log: { ...emptyCollectionTally(), chapters: { 'the planes of hate and fear': at(4) } } })
+    )
+    expect(piece(v, 'Apothic Crown')[0]).toMatchObject({ by: 'chapter', at: at(4) })
+    expect(piece(v, 'Apothic Crown')[0].achievement).toBeUndefined()
   })
 
   it('places a shared page title only when it is said as often as such pages are open', () => {
