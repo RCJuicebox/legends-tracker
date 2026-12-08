@@ -298,7 +298,7 @@ export class BuffCoordinator implements EngineFeature {
       return d.permanent ? null : d.seconds
     }
     if (caster === 'You') return own(spell, rank)
-    if (!caster) return unseenBuffSeconds(spell, this.queries.character(), (s) => own(s, 0))
+    if (!caster) return unseenBuffSeconds(spell, rank, this.queries.character(), (s) => own(s, 0))
     // What their last fades on you said, with two or more of them (LT-748); else their /who level, unfocused.
     const learned = learnedSeconds(this.store.buffs.get().lasts?.[caster.toLowerCase()]?.[spell.name])
     if (learned !== null) return learned

@@ -23,6 +23,8 @@ import type { CatalogFile } from '../../shared/ipc'
 
 export function registerCharacterIpc(ctx: AppContext): void {
   const { store, engine } = ctx
+  // Every ranked name the character has cast (casts.json), for the rank they have of each spell.
+  const rankedNamesCast = (character: unknown): string[] => (isCharacterKey(character) ? Object.values(store.casts.get()[character] ?? {}).map((c) => c.rankedName) : [])
   /** A character's log, with its archives: where cast and melee history are read from. */
   const history = (character: string) => ctx.historyOf(character)
   /** A character's live log alone. */
@@ -96,7 +98,8 @@ export function registerCharacterIpc(ctx: AppContext): void {
       const spell = book.resolve(name)?.spell.name
       if (spell) casts[spell] = (casts[spell] ?? 0) + n
     }
-    const report = focusReport(specs, castableSpells(book.all(), classes, level), classes, level, casts)
+    const ranks = book.ranksOf([...Object.keys(recent?.counts ?? {}), ...rankedNamesCast(character)])
+    const report = focusReport(specs, castableSpells(book.all(), classes, level, ranks), classes, level, casts)
     return { ...report, window: recent ? { total: recent.total, from: recent.from, to: recent.to } : null }
   })
 
@@ -199,7 +202,7 @@ export function registerCharacterIpc(ctx: AppContext): void {
       ctx.petScanned.add(character)
       await ctx.petStore.scan(character, liveLog(character), (name) => petSummonName(book, name))
     }
-    return { character, ...(await ctx.petStore.get(character)), spells: book ? petSpells(book, ids, lvl) : [], spellsLoaded: !!book }
+    return { character, ...(await ctx.petStore.get(character)), spells: book ? petSpells(book, ids, lvl, book.ranksOf(rankedNamesCast(character))) : [], spellsLoaded: !!book }
   })
   handle('pet:profile', (spell, force) => {
     if (typeof spell !== 'string' || !spell.trim() || spell.length > 100) throw new Error('Not a spell.')

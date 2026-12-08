@@ -207,7 +207,16 @@ describe('what a rank gives', () => {
     const { rows } = castRows(book, { 'Envenomed Bolt X': 1 }, character)
     expect(rows[0].classLevels).toEqual({ Shaman: 49, Necromancer: 50 })
     expect(castableByMine(rows[0], [{ name: 'Shaman', level: 50 }])).toBe(true)
-    expect(castableByMine(rows[0], [{ name: 'Shaman', level: 48 }])).toBe(false)
+    // Unranked, a Shaman needs 49 for it.
+    expect(castableByMine({ ...rows[0], rank: 0 }, [{ name: 'Shaman', level: 48 }])).toBe(false)
+    // 12-08-2026 patch: every two ranks take a level off, so rank X is cast five levels early (44), and the
+    // class line reads the way the Spell window's does.
+    expect(castableByMine(rows[0], [{ name: 'Shaman', level: 44 }])).toBe(true)
+    expect(castableByMine(rows[0], [{ name: 'Shaman', level: 43 }])).toBe(false)
+    expect(castableByMine({ ...rows[0], rank: 3 }, [{ name: 'Shaman', level: 48 }])).toBe(true)
+    expect(castableByMine({ ...rows[0], rank: 3 }, [{ name: 'Shaman', level: 47 }])).toBe(false)
+    expect(rows[0].classes).toBe('Shaman 49 (44), Necromancer 50 (45)')
+    expect(castRows(book, { 'Envenomed Bolt': 1 }, character).rows[0].classes).toBe('Shaman 49, Necromancer 50')
     expect(
       castableByMine(rows[0], [
         { name: 'Shadow Knight', level: 50 },

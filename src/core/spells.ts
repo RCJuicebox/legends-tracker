@@ -1,4 +1,4 @@
-import { LEVEL_CAP } from '../shared/game/levels'
+import { HIGHEST_SPELL_LEVEL } from '../shared/game/levels'
 import { SPA } from '../shared/game/spa'
 import { CLASS_NAMES, type ResistType, type SpellCategory, type SpellSummary } from '../shared/types'
 
@@ -144,12 +144,9 @@ const ROMAN: Record<string, number> = {
 }
 const RANK_SUFFIX = /^(.*?) (?:Rk\. )?(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|XIV|XV)$/
 
-/**
- * A spell no class gets by the level cap is not kept (32,172 of the 73,975 in the 2026-09 client):
- * nobody in Legends casts it, and the book is read and held without it. An NPC's or an item's spell
- * (every class at 255) is kept.
- */
-export { LEVEL_CAP }
+// A spell no class can cast by the level cap, even at the top rank (HIGHEST_SPELL_LEVEL: 60), is not
+// kept (32,172 of the 73,975 in the 2026-09 client, when the cap was 50): nobody in Legends casts it,
+// and the book is read and held without it. An NPC's or an item's spell (every class at 255) is kept.
 
 function categorize(beneficial: boolean, hasDuration: boolean, effects: SpellEffect[]): SpellCategory {
   const has = (spa: number, sign?: 1 | -1) => effects.some((e) => e.spa === spa && (sign === undefined || Math.sign(e.base) === sign))
@@ -217,7 +214,7 @@ export class SpellBook {
         if (count === F.cls) clsFrom = at
         if (count === F.cls + 15) {
           clsTo = end
-          // Class levels seen before on a spell not kept (LEVEL_CAP): the rest of the row need not be read.
+          // Class levels seen before on a spell not kept (HIGHEST_SPELL_LEVEL): the rest of the row need not be read.
           if (levelSets.get(text.slice(clsFrom, clsTo))?.kept === false) {
             beyondCap = true
             break
@@ -248,9 +245,9 @@ export class SpellBook {
       if (!set) {
         const levels = levelKey.split('^').map(Number)
         const lowest = Math.min(...levels)
-        // Kept: a spell some class gets by the cap; an ability granted outside the spell book (254:
+        // Kept: a spell some class can cast by the cap at the top rank; an ability granted outside the spell book (254:
         // Harm Touch X, the disciplines); an NPC's or item's spell (every class 255).
-        levelSets.set(levelKey, (set = { levels, kept: lowest <= LEVEL_CAP || lowest >= ABILITY }))
+        levelSets.set(levelKey, (set = { levels, kept: lowest <= HIGHEST_SPELL_LEVEL || lowest >= ABILITY }))
       }
       const classLevels = set.levels
       // The row as this layout expects it: a whole id, a name, sixteen class levels 0-255, an icon.
@@ -328,6 +325,19 @@ export class SpellBook {
     if (!m) return undefined
     const base = this.byName.get(m[1])
     return base ? { spell: base, rank: ROMAN[m[2]], rankedName } : undefined
+  }
+
+  /**
+   * The highest rank of each spell among names as the log prints them, by the spell's own name: what
+   * a character has of a spell, since a rank lowers the level it is cast at (levelToCast).
+   */
+  ranksOf(rankedNames: Iterable<string>): Map<string, number> {
+    const out = new Map<string, number>()
+    for (const name of rankedNames) {
+      const r = this.resolve(name)
+      if (r && r.rank > (out.get(r.spell.name) ?? 0)) out.set(r.spell.name, r.rank)
+    }
+    return out
   }
 
   /** Every spell, one per name. */

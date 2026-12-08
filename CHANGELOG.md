@@ -4,6 +4,10 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
+- **Level 55.** The tracker's level cap is 55 for Rulers of Kunark: the level boxes on Stats, the spells your trio can cast, and Buffs' offers from every class go up to it. Reincarnation still plans at level 50, as it came; nothing has said yet whether it moves to 55.
+
+- **Ranked spells are yours five levels early.** Since the 12-08 patch every two ranks of a spell take a level off the level it needs, so a level 60 spell at rank 10 is cast at 55. Motes › Spell upgrades and Next count a spell as your trio's once the rank you have reached brings it down to your level, and its class line reads the way the game's Spell window does ("Shadow Knight 60 (55)"). Spell timers, the pet list and Gear › Focus items go by your rank too: the highest rank your log shows you casting.
+
 - **Collections count each page's own achievement.** Since the 12-08 patch every Collections page and book is an achievement of its own (“Collections: Apothic Armor”, “Collections: Monk Epic”, “Collections: EverQuest”), not only each chapter. Goals › Collections now marks a page collected when your achievements export has its achievement done, and every page of a book when the book’s is, and a collected piece’s tip names the achievement that settled it. Write the export again in game (`/outputfile achievements`) to pick them up.
 
 ## 2.36.0 (2026-12-08)

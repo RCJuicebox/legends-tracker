@@ -1,5 +1,6 @@
 import type { Spell } from './spells'
 import { clock } from './format'
+import { levelToCast } from '../shared/game/levels'
 import { CATEGORY_LABELS, CLASS_NAMES, type CharacterSettings, type DurationBreakdown, type SpellCategory } from '../shared/types'
 
 export const TICK_MS = 6000
@@ -68,13 +69,16 @@ export function formulaTicks(level: number, formula: number, cap: number): numbe
   return cap && cap < t ? cap : t
 }
 
-/** The level a spell's formula is evaluated at: the level of a class that can cast it. */
-export function casterLevel(spell: Spell, character: CharacterSettings): number {
+/**
+ * The level a spell's formula is evaluated at: the level of a class that can cast it, at this rank
+ * (a rank takes levels off what a class needs, levelToCast).
+ */
+export function casterLevel(spell: Spell, character: CharacterSettings, rank = 0): number {
   let best = 0
   CLASS_NAMES.forEach((name, i) => {
     const lv = character.classLevels[name]
     const req = spell.classLevels[i]
-    if (lv && req > 0 && req < 255 && lv >= req) best = Math.max(best, lv)
+    if (lv && req > 0 && req < 255 && lv >= levelToCast(req, rank)) best = Math.max(best, lv)
   })
   return best || character.level
 }

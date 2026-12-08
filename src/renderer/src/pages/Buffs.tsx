@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { LEVEL_CAP } from '../../../shared/game/levels'
 import { duration, num, wikiUrl } from '../../../core/format'
 import { api, clock } from '../api'
 import { useInvoke } from '../hooks'
@@ -344,8 +345,8 @@ function BestCombination({ view, unpick }: { view: BuffView; unpick: (spell: str
           ]}
         />
         <span className="small muted">
-          {scope === 'group' ? 'From what your group and you can cast, and what is on you.' : 'From every class at level 50, and your own self-only buffs, to plan with.'} Worth{' '}
-          {num(total)} in all.
+          {scope === 'group' ? 'From what your group and you can cast, and what is on you.' : `From every class at level ${LEVEL_CAP}, and your own self-only buffs, to plan with.`}{' '}
+          Worth {num(total)} in all.
         </span>
       </div>
       {order.length > 1 && (

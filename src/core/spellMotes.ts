@@ -32,6 +32,7 @@ import { effectValue } from './effectValue'
 import { parseStatsBlock, type ItemStats } from './inventory'
 import { PET_TARGETS } from './buffs'
 import { CLASS_NAMES, type CharacterSettings, type SpellCategory } from '../shared/types'
+import { levelToCast } from '../shared/game/levels'
 import { EFFECT_RANK_PCT, RANK_BONUS, UNIVERSAL, UTILITY_BONUS, type RankBonus } from '../shared/game/guide'
 
 const MAX_RANK = 10
@@ -244,11 +245,25 @@ export interface MyClass {
  * Whether one of your classes can cast the spell at its level: a spell a Necromancer gets at 39 is
  * not the Shadow Knight's until 49, so under the level cap it is theirs alone.
  */
-export function castableByMine(row: Pick<SpellCastRow, 'classLevels'>, mine: MyClass[]): boolean {
+export function castableByMine(row: Pick<SpellCastRow, 'classLevels' | 'rank'>, mine: MyClass[]): boolean {
   return mine.some((m) => {
     const l = row.classLevels[m.name]
-    return l !== undefined && l <= m.level
+    // A rank takes levels off what the class needs: rank 10 of a level-55 spell is cast at 50.
+    return l !== undefined && levelToCast(l, row.rank) <= m.level
   })
+}
+
+/** The classes that cast a spell and at what level, as the Spell window has it: "Shadow Knight 55 (50)" at rank 10. */
+export function classesText(classLevels: readonly number[], rank: number): string {
+  return classLevels
+    .map((l, i) => {
+      if (!(l > 0 && l < 255)) return ''
+      if (l === 254) return `${CLASS_NAMES[i]} (ability)`
+      const at = levelToCast(l, rank)
+      return `${CLASS_NAMES[i]} ${l}${at < l ? ` (${at})` : ''}`
+    })
+    .filter(Boolean)
+    .join(', ')
 }
 
 /** An ability granted outside the spell book (Harm Touch X, Life Burn I): no class has a level under 254 for it. */
@@ -288,7 +303,8 @@ export function castRows(
     }
     const pet = summonsPet(s)
     const value = valueGainOf(s.category, s.effects)
-    const level = casterLevel(s, character)
+    // Worked out again below once the highest rank is known: a rank changes the level it is cast at.
+    const level = casterLevel(s, character, r.rank)
     rows.set(s.name, {
       name: s.name,
       rank: r.rank,
@@ -308,10 +324,7 @@ export function castRows(
       valueNote: value.note,
       resistable: !s.beneficial,
       resisted: 0,
-      classes: s.classLevels
-        .map((l, i) => (l > 0 && l < 255 ? `${CLASS_NAMES[i]} ${l === 254 ? '(ability)' : l}` : ''))
-        .filter(Boolean)
-        .join(', '),
+      classes: '',
       classLevels: Object.fromEntries(s.classLevels.flatMap((l, i) => (l > 0 && l < 254 ? [[CLASS_NAMES[i], l]] : [])))
     })
   }
@@ -323,6 +336,14 @@ export function castRows(
     const r = book.resolve(name)
     const row = rows.get(r?.spell.name ?? '')
     if (r && row) row.rank = Math.max(row.rank, r.rank)
+  }
+  for (const row of rows.values()) {
+    const s = book.named(row.name)
+    if (!s) continue
+    const level = casterLevel(s, character, row.rank)
+    row.ticks = formulaTicks(level, s.formula, s.cap)
+    row.rankStats = rankStatsOf(s, level)
+    row.classes = classesText(s.classLevels, row.rank)
   }
   return { rows: [...rows.values()], unknown: unknown.sort((a, b) => b.casts - a.casts) }
 }

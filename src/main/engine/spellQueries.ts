@@ -28,7 +28,7 @@ export class SpellQueries {
   durationFor(spell: Spell, rank: number) {
     const c = this.character()
     const rule = this.ruleFor(spell.name)
-    const level = casterLevel(spell, c)
+    const level = casterLevel(spell, c, rank)
     const focus = focusFor(spell, c, level)
     const extra = rule.extraFocusPct ?? 0
     return computeDuration({

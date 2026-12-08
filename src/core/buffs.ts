@@ -17,7 +17,7 @@
 
 import type { CharacterSettings } from '../shared/types'
 import { CLASS_NAMES } from '../shared/game/classes'
-import { LEVEL_CAP } from '../shared/game/levels'
+import { LEVEL_CAP, levelToCast } from '../shared/game/levels'
 import { CLASS_NUMBER, type ClassId } from '../shared/game/classes'
 import { isSong } from './spellKinds'
 import { RESIST_SPA, STAT_SPA } from '../shared/game/spa'
@@ -137,7 +137,7 @@ export interface BuffOffer {
   effects: BuffEffect[]
   /** The level each class gets it at, by tracker class id. */
   classes: Record<string, number>
-  /** How long it lasts at level 50, unfocused, in seconds. */
+  /** How long it lasts at the level cap, unfocused, in seconds. */
   seconds: number
   group: boolean
   /** Self only: nobody can cast it on you but you. */
@@ -232,7 +232,7 @@ export function buffOffers(book: SpellBook, tierPct: Record<SpellCategory, numbe
   const out = new Map<string, BuffOffer>()
   for (const s of book.all()) {
     if (!s.beneficial || PET_TARGETS.includes(s.targetType) || isSong(s) || /^Item Benefit/i.test(s.name)) continue
-    const d = computeDuration({ spell: s, rank: 0, level: 50, tierPct, focusPct: 0 })
+    const d = computeDuration({ spell: s, rank: 0, level: maxLevel, tierPct, focusPct: 0 })
     if (!d.permanent && d.seconds < MIN_BUFF_SEC) continue
     // Values at the level cap, as a caster at the top would give them.
     const valued = s.effects.map((e) => ({ spa: e.spa, base: effectValue(e, maxLevel), max: e.max ?? 0 }))
@@ -311,10 +311,10 @@ interface Cast {
  * until its fade line rather than being dropped twelve seconds after an unfocused level-50 guess, which
  * ran forty minutes short of the real fade for two buffs in three (LT-510).
  */
-export function unseenBuffSeconds(spell: Spell, character: Pick<CharacterSettings, 'classLevels'>, own: (spell: Spell) => number | null): number | null {
+export function unseenBuffSeconds(spell: Spell, rank: number, character: Pick<CharacterSettings, 'classLevels'>, own: (spell: Spell) => number | null): number | null {
   const casts = CLASS_NAMES.some((name, i) => {
     const req = spell.classLevels[i]
-    return req > 0 && req < 255 && (character.classLevels[name] ?? 0) >= req
+    return req > 0 && req < 255 && (character.classLevels[name] ?? 0) >= levelToCast(req, rank)
   })
   return casts ? own(spell) : null
 }

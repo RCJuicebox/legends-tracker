@@ -16,6 +16,7 @@ import { formulaTicks } from './durations'
 import { effectLimitsAllow } from './focus'
 import { SUMMON_SPAS } from '../shared/game/spa'
 import { CLASS_NUMBER, type ClassId } from '../shared/game/classes'
+import { levelToCast } from '../shared/game/levels'
 
 export type FocusKind = 'damage' | 'healing' | 'haste' | 'duration' | 'range' | 'reagent' | 'mana' | 'pet' | 'instrument'
 
@@ -89,12 +90,17 @@ export interface CastSpell {
   level: number
 }
 
-/** Every spell the classes get by this level. */
-export function castableSpells(all: Iterable<Spell>, classes: string[], level: number): CastSpell[] {
+/**
+ * Every spell the classes get by this level, at the rank the character has of it (`ranks`, by spell
+ * name: a rank lowers the level it is cast at). `level` stays the spell's own level, which focus
+ * limits go by: whether they use the rank-lowered one is not known.
+ */
+export function castableSpells(all: Iterable<Spell>, classes: string[], level: number, ranks: ReadonlyMap<string, number> = new Map()): CastSpell[] {
   const idx = classes.map((c) => CLASS_NUMBER[c as ClassId] - 1).filter((i) => i >= 0)
   const out: CastSpell[] = []
   for (const spell of all) {
-    const levels = idx.map((i) => spell.classLevels[i]).filter((l) => l > 0 && l < 254 && l <= level)
+    const rank = ranks.get(spell.name) ?? 0
+    const levels = idx.map((i) => spell.classLevels[i]).filter((l) => l > 0 && l < 254 && levelToCast(l, rank) <= level)
     if (levels.length && spell.effects.length) out.push({ spell, level: Math.min(...levels) })
   }
   return out

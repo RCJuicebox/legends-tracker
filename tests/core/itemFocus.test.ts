@@ -90,6 +90,13 @@ describe('reading focus spells', () => {
     expect(focusApplies(dmg2, cast(puma, 50), 50, bits)).toBe(false)
   })
 
+  it('counts a spell over your level once its rank brings it down to you, keeping its own level for focus limits', () => {
+    const kunark = spell(6, 'Kunark Bolt', { classLevels: at({ 4: 54 }), effects: [fx(0, -500)] })
+    expect(castableSpells([kunark], ['shd'], 50)).toEqual([])
+    expect(castableSpells([kunark], ['shd'], 50, new Map([['Kunark Bolt', 7]]))).toEqual([])
+    expect(castableSpells([kunark], ['shd'], 50, new Map([['Kunark Bolt', 8]]))).toEqual([{ spell: kunark, level: 54 }])
+  })
+
   it('judges each line on the spells the character casts, by how often', () => {
     const spells = castableSpells([puma, spear, quick, wizOnly], ['shd', 'mnk', 'shm'], 50)
     expect(spells.map((s) => s.spell.name).sort()).toEqual(['Short Buff', 'Spear of Pain', 'Spirit of the Puma'])

@@ -1,3 +1,4 @@
+import { LEVEL_CAP } from '../../src/shared/game/levels'
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -368,8 +369,8 @@ describe('offers from the spell file', () => {
     // Deadeye is see-invisible and infravision only; Levitate is timed.
     expect(named('Deadeye')).toBeUndefined()
     expect(named('Levitate')).toBeUndefined()
-    // Every offer is castable at 50 by some class and is on a line.
-    for (const o of offers) expect(Object.values(o.classes).every((l) => l <= 50)).toBe(true)
+    // Every offer is castable at the level cap by some class and is on a line.
+    for (const o of offers) expect(Object.values(o.classes).every((l) => l <= LEVEL_CAP)).toBe(true)
   })
 
   it('keeps Rune I to IV apart, and reads wards and heal-per-hit', () => {

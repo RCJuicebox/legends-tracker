@@ -26,6 +26,7 @@ import type { PieceSource } from './gearOptimizer'
 import { parseWikiTables } from './wikiTable'
 import type { SpellBook } from './spells'
 import { classColumn, classIdOf } from '../shared/game/classes'
+import { levelToCast } from '../shared/game/levels'
 
 // ---- slots ----
 
@@ -549,19 +550,23 @@ export function petSummonName(book: SpellBook, rankedName: string): string | nul
   return r.rank ? rankedName.replace(/\s+[IVXL]+$/, '') : r.spell.name
 }
 
-/** Every pet these classes can summon by this level, lowest first. Class ids are the tracker's. */
-export function petSpells(book: SpellBook, classes: string[], level: number): PetSpellOption[] {
+/**
+ * Every pet these classes can summon by this level, lowest first, each at the level it needs at the
+ * rank the character has of it (`ranks`, by spell name: a rank lowers it). Class ids are the tracker's.
+ */
+export function petSpells(book: SpellBook, classes: string[], level: number, ranks: ReadonlyMap<string, number> = new Map()): PetSpellOption[] {
   const idx = classColumn
   const out = new Map<string, PetSpellOption>()
   for (const s of book.all()) {
     if (!summonsPet(s)) continue
+    const rank = ranks.get(s.name) ?? 0
     const mine = classes.filter((c) => {
       const l = s.classLevels[idx(c)]
-      return l > 0 && l < 254 && l <= level
+      return l > 0 && l < 254 && levelToCast(l, rank) <= level
     })
     if (!mine.length) continue
     const name = s.name.replace(/\s+[IVXL]+$/, '')
-    const lvl = Math.min(...mine.map((c) => s.classLevels[idx(c)]))
+    const lvl = Math.min(...mine.map((c) => levelToCast(s.classLevels[idx(c)], rank)))
     const had = out.get(name)
     if (!had || lvl < had.level) out.set(name, { spell: name, level: lvl, classes: mine })
   }

@@ -1,11 +1,10 @@
 import { CLASSES, CLASS_TABLE, classIdOf, type ClassId } from '../../shared/game/classes'
 import { PLAYABLE_RACES } from '../../shared/game/races'
-import { LEVEL_CAP } from '../../shared/game/levels'
 import type { Inventory } from '../../shared/character'
 
 // Goals › Reincarnation (an optional module): the 2026-11-10 patch's Reincarnation AAs, one line per
 // class and per race, three ranks each, and a plan made from the player's priority list: the trios and
-// races to reincarnate as, and the trios to level as between them. A reincarnation takes a Token of Reincarnation and a three-class loadout at the level cap; it
+// races to reincarnate as, and the trios to level as between them. A reincarnation takes a Token of Reincarnation and a three-class loadout at REINC_LEVEL; it
 // sets the race and the three classes back to level 1 and gives one rank in each of their four AAs.
 // Rank 3 of a class AA adds an activated ability (all of them share one timer). Completionist rises
 // a rank each time every class AA reaches the next rank.
@@ -468,8 +467,12 @@ export function reincarnationsLeft(ranks: Partial<Record<ReincKey, LineRank>>): 
  * whose lines differ would tell it apart from an average, say.
  */
 export const XP_PENALTY_PER_RANK = 10
-/** The penalty is on levels up to the cap, not on AA experience. */
-export const XP_PENALTY_LEVELS = LEVEL_CAP
+/**
+ * The level a reincarnation takes its classes and race at, and the levels the XP penalty is on (not AA
+ * experience): 50, the cap when Reincarnation came (2026-11-10). Kunark raises the level cap to 55; the
+ * game's own text names no level, and nothing has said yet whether Reincarnation moves with it.
+ */
+export const REINC_LEVEL = 50
 
 // ---- Class levels ----
 

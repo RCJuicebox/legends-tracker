@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { LEVEL_CAP, SpellBook } from '../../src/core/spells'
+import { SpellBook } from '../../src/core/spells'
+import { HIGHEST_SPELL_LEVEL, LEVEL_CAP } from '../../src/shared/game/levels'
 import { fixtureBook } from '../helpers'
 
 const NL = String.fromCharCode(10)
@@ -119,7 +120,8 @@ describe('SpellBook.parse', () => {
   })
 
   it('leaves out a spell no class gets by the level cap, and keeps an NPC or item spell', () => {
-    // Puma as three spells: one a class gets at 50, one only at 51 and up, one with every class at 255.
+    // Puma as spells: one a class gets at the cap, one only at the top rank's reach (60 at cap 55: rank 11
+    // takes five levels off), two past it, one with every class at 255.
     const puma = spells()
       .split(NL)
       .find((l) => l.includes('^Spirit of the Puma^'))!
@@ -129,14 +131,16 @@ describe('SpellBook.parse', () => {
       puma.map((v, i) => (i === 0 ? String(id) : i === 1 ? name : i >= 36 && i < 52 ? String(levels(i - 36)) : v)).join('^')
     const text = [
       as(90001, 'At the Cap', (c) => (c === 3 ? LEVEL_CAP : 255)),
-      as(90002, 'Past the Cap', (c) => (c === 3 ? LEVEL_CAP + 1 : c === 5 ? 65 : 255)),
-      as(90003, 'Past the Cap Too', (c) => (c === 3 ? LEVEL_CAP + 1 : c === 5 ? 65 : 255)),
+      as(90006, 'At a Top Rank', (c) => (c === 3 ? HIGHEST_SPELL_LEVEL : 255)),
+      as(90002, 'Past the Cap', (c) => (c === 3 ? HIGHEST_SPELL_LEVEL + 1 : c === 5 ? 65 : 255)),
+      as(90003, 'Past the Cap Too', (c) => (c === 3 ? HIGHEST_SPELL_LEVEL + 1 : c === 5 ? 65 : 255)),
       as(90004, 'An Item Effect', () => 255),
       // An ability granted outside the spell book: 254 for the class, no level.
       as(90005, 'An Ability', (c) => (c === 3 ? 254 : 255))
     ].join(NL)
     const book = SpellBook.parse(text, strings())
-    expect([...book.all()].map((s) => s.name)).toEqual(['At the Cap', 'An Item Effect', 'An Ability'])
+    expect([...book.all()].map((s) => s.name)).toEqual(['At the Cap', 'At a Top Rank', 'An Item Effect', 'An Ability'])
+    expect(HIGHEST_SPELL_LEVEL).toBe(60)
     expect(book.get(90002)).toBeUndefined()
   })
 
@@ -149,6 +153,11 @@ describe('SpellBook.parse', () => {
     // The name alone is the class's ability, over the NPC's row of the same name.
     expect(book.resolve('Harm Touch')?.spell.id).toBe(88)
     expect(book.get(17042)?.name).toBe('Harm Touch')
+  })
+
+  it('gives the highest rank seen of each spell, by its own name', () => {
+    const ranks = fixtureBook().ranksOf(['Envenomed Bolt III', 'Envenomed Bolt X', 'Envenomed Bolt VII', 'Superior Healing', 'Not A Spell IV'])
+    expect([...ranks]).toEqual([['Envenomed Bolt', 10]])
   })
 
   it('holds identical class levels and effects once', () => {
