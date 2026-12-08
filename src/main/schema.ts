@@ -34,6 +34,7 @@ export const SCHEMAS: Readonly<Record<string, number>> = {
   'epics.json': 1,
   'crawl.json': 1,
   'reincarnation.json': 1,
+  'collections.json': 1,
   'slayer-races.json': 1,
   'achievements-history.json': 1,
   'best-dps.json': 1,

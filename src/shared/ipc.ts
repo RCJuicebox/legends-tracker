@@ -20,6 +20,7 @@ import type { SlayerMap, SlayerMark } from '../features/slayer/spawns'
 import type { HunterPlanData } from '../features/hunter/core'
 import type { SkyState } from '../features/sky/core'
 import type { EpicState } from '../features/epics/core'
+import type { CollectionState } from '../features/collections/core'
 import type { CrawlData } from '../features/crawl/core'
 import type { CrawlXpData } from '../features/crawl/xp'
 import type { PriorityEntry, ReincState } from '../features/reincarnation/core'
@@ -543,6 +544,10 @@ export interface Invokes {
   'epics:have': (character: string, item: string, have: number) => EpicState
   /** Whether the epic pieces wanted in a zone are said on zoning in; turns it on or off when given. */
   'epics:zoneAlert': (on?: boolean) => boolean
+  /** What Goals › Collections shows for a character: the books, the Collections lines its logs hold, what is in hand from its inventory export and loot since, the chapters' achievements done, and the slots ticked by hand. */
+  'collections:state': (character: string) => CollectionState
+  /** Ticks a slot ("page:slot") collected or not by hand, or null to go back to what the log and the exports say; the state after. */
+  'collections:mark': (character: string, key: string, on: boolean | null) => CollectionState
   /** What Goals › Reincarnation shows for a character: each class and race AA's rank, the priority list the plan is made from, which classes are at the cap, the reincarnations made and the tokens held. */
   'reincarnation:state': (character: string) => ReincState
   /** Sets a Reincarnation AA's rank by hand (`class:shd`, `race:Wood Elf`; 0 to 3), or null to go back to the log's; the state after. */
@@ -828,6 +833,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'epics:tick': true,
   'epics:have': true,
   'epics:zoneAlert': true,
+  'collections:state': true,
+  'collections:mark': true,
   'reincarnation:state': true,
   'reincarnation:rank': true,
   'reincarnation:priority': true,

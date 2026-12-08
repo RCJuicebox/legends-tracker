@@ -5041,6 +5041,28 @@ input[aria-invalid='true'] {
   height: 100%;
   background: var(--accent);
 }
+/* Goals › Collections: a chapter's pages side by side, each a list of its pieces. */
+.coll-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px 20px;
+  margin-top: 8px;
+}
+.coll-pieces {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.coll-piece {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.coll-piece.collected > a,
+.coll-piece.collected > a:visited {
+  color: var(--muted);
+}
 /* The steps as a tree: each row indented by its depth, its parts listed under it. */
 .epic-steps {
   list-style: none;

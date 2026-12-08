@@ -199,6 +199,18 @@ export const MODULES = [
     stops: 'Its page. It does no work in the background either way.'
   },
   {
+    id: 'collections',
+    label: 'Collections',
+    group: 'Goals',
+    page: 'collections',
+    defaultOn: false,
+    channels: ['collections:'],
+    summary:
+      'The game’s Collections, book by book and page by page: which pieces are collected, which are in your bags or bank ready to add, and which are still to find. Looting a piece a page still wants is said on the Live feed and the alert overlay.',
+    stops:
+      'Its page, the loot cue, and the count of Collections lines over your log: turned on again, it reads what it missed. Gear › What can go keeps collection pieces either way.'
+  },
+  {
     id: 'screencues',
     label: 'Health and mana cues',
     group: 'Cues',

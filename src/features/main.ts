@@ -7,13 +7,21 @@ import { SkyTracker } from './sky/main'
 import { EpicTracker } from './epics/main'
 import { ReincarnationTracker } from './reincarnation/main'
 import { CrawlGuide } from './crawl/main'
+import { CollectionsTracker } from './collections/main'
 
 // The feature modules' main sides, built one way (LT-632): each class's static create takes the same
 // FeatureDeps, and each one's log-history counts are spread into the LogHistory's from here. A new
 // feature is a line in each, and its field on AppContext.
 
 /** Every feature module's log-history consumers, by name. */
-export const FEATURE_CONSUMERS = { ...Factions.consumers, ...SlayerPlanner.consumers, ...SkyTracker.consumers, ...EpicTracker.consumers, ...CrawlGuide.consumers }
+export const FEATURE_CONSUMERS = {
+  ...Factions.consumers,
+  ...SlayerPlanner.consumers,
+  ...SkyTracker.consumers,
+  ...EpicTracker.consumers,
+  ...CrawlGuide.consumers,
+  ...CollectionsTracker.consumers
+}
 
 /**
  * The counts that belong to optional modules alone, each with the modules that read it: with all of
@@ -23,7 +31,8 @@ export const FEATURE_CONSUMERS = { ...Factions.consumers, ...SlayerPlanner.consu
 export const CONSUMER_MODULES: Readonly<Record<string, readonly ModuleId[]>> = Object.fromEntries([
   ...Object.keys(SkyTracker.consumers).map((k) => [k, ['sky']] as const),
   ...Object.keys(EpicTracker.consumers).map((k) => [k, ['epics', 'spellquests']] as const),
-  ...Object.keys(CrawlGuide.consumers).map((k) => [k, ['crawl']] as const)
+  ...Object.keys(CrawlGuide.consumers).map((k) => [k, ['crawl']] as const),
+  ...Object.keys(CollectionsTracker.consumers).map((k) => [k, ['collections']] as const)
 ])
 
 /** Every feature module, built. */
@@ -35,6 +44,7 @@ export function createFeatures(d: FeatureDeps) {
     sky: SkyTracker.create(d),
     epics: EpicTracker.create(d),
     reincarnation: ReincarnationTracker.create(d),
-    crawl: CrawlGuide.create(d)
+    crawl: CrawlGuide.create(d),
+    collections: CollectionsTracker.create(d)
   }
 }

@@ -48,3 +48,105 @@ export function parseCollections(t: { books: string; chapters: string; pages: st
   }
   return out
 }
+
+/** One slot of a page: the item it takes, and where the item is worn (the game's slot mask). */
+export interface CollectionPiece {
+  /** The slot's id in CollectionItems.txt: a page's two Claws of the Savage Spirit are two slots. */
+  slot: number
+  itemId: number
+  name: string
+  slotMask: number
+}
+
+export interface CollectionPage {
+  id: string
+  title: string
+  /** In the order the page lays them out. */
+  pieces: CollectionPiece[]
+}
+
+export interface CollectionChapter {
+  id: string
+  title: string
+  /** The achievement it completes ("Collections: The Plane of Sky"), by name as the achievements export lists it; '' for none. */
+  achievement: string
+  pages: CollectionPage[]
+}
+
+export interface CollectionBook {
+  id: string
+  title: string
+  chapters: CollectionChapter[]
+}
+
+/**
+ * The Collections as the Collections window shows them: books of chapters of pages, each in the files'
+ * order. A chapter's achievement is named as the game names every one of them ("Collections: " and the
+ * chapter's title, AchievementsClient.txt 20001001–5). A page with no slot, or a slot on no page, is left out.
+ */
+export function parseCollectionBooks(t: { books: string; chapters: string; pages: string; itemPages: string; items: string }): CollectionBook[] {
+  const items = new Map(rowsOf(t.items).map((r) => [r[0], { slot: Number(r[0]), itemId: Number(r[1]) || 0, name: r[3]?.trim() ?? '', slotMask: Number(r[4]) || 0 }]))
+  const slotsOf = new Map<string, { piece: CollectionPiece; at: number }[]>()
+  for (const r of rowsOf(t.itemPages)) {
+    const piece = items.get(r[1])
+    if (!piece?.name) continue
+    slotsOf.set(r[2], [...(slotsOf.get(r[2]) ?? []), { piece, at: Number(r[3]) || 0 }])
+  }
+  const pagesOf = new Map<string, CollectionPage[]>()
+  for (const r of rowsOf(t.pages)) {
+    const slots = slotsOf.get(r[0])
+    if (!slots?.length) continue
+    const pieces = [...slots].sort((a, b) => a.at - b.at).map((s) => s.piece)
+    pagesOf.set(r[1], [...(pagesOf.get(r[1]) ?? []), { id: r[0], title: r[2] ?? '', pieces }])
+  }
+  const chaptersOf = new Map<string, CollectionChapter[]>()
+  for (const r of rowsOf(t.chapters)) {
+    const pages = pagesOf.get(r[0])
+    if (!pages?.length) continue
+    const title = r[2] ?? ''
+    chaptersOf.set(r[1], [...(chaptersOf.get(r[1]) ?? []), { id: r[0], title, achievement: r[4] ? `Collections: ${title}` : '', pages }])
+  }
+  return rowsOf(t.books).flatMap((r) => {
+    const chapters = chaptersOf.get(r[0])
+    return chapters?.length ? [{ id: r[0], title: r[1] ?? '', chapters }] : []
+  })
+}
+
+/** The Collections' books, for Goals › Collections. */
+export const COLLECTION_BOOKS: GameTable<CollectionBook[]> = {
+  files: COLLECTION_ITEMS.files,
+  parse: ([books, chapters, pages, itemPages, items]) => parseCollectionBooks({ books, chapters, pages, itemPages, items })
+}
+
+/** The worn slots a slot mask's bits name, in the game's order (bit 0 the charm slot … bit 22 ammo). */
+const SLOT_BITS = [
+  'Charm',
+  'Ear',
+  'Head',
+  'Face',
+  'Ear',
+  'Neck',
+  'Shoulders',
+  'Arms',
+  'Back',
+  'Wrist',
+  'Wrist',
+  'Range',
+  'Hands',
+  'Primary',
+  'Secondary',
+  'Finger',
+  'Finger',
+  'Chest',
+  'Legs',
+  'Feet',
+  'Waist',
+  'Power source',
+  'Ammo'
+]
+
+/** Where a piece is worn, from its slot mask: "Head", "Primary / Secondary"; '' for none. */
+export function slotsOfMask(mask: number): string {
+  const names = SLOT_BITS.filter((_, bit) => mask & (1 << bit))
+  return [...new Set(names)].join(' / ')
+}

@@ -94,8 +94,8 @@ describe('Settings › Modules', () => {
   it('lists every module under its sidebar group, with where it stands and what is always on', async () => {
     const h = await draw(<Modules />)
     expect([...h.querySelectorAll('.module-group h2')].map((x) => x.textContent)).toEqual(['Play', 'Character', 'Goals', 'Cues'])
-    expect(h.querySelectorAll('.module-card')).toHaveLength(11)
-    expect(h.textContent).toContain('7 of 11 at work')
+    expect(h.querySelectorAll('.module-card')).toHaveLength(12)
+    expect(h.textContent).toContain('7 of 12 at work')
     expect(h.textContent).toContain('Always on: Live, Damage Meter, Loot and Respawns')
     expect(card(h, 'Slayer').querySelector('.module-state')?.textContent).toBe('On')
     expect(card(h, 'Plane of Sky').querySelector('.module-state')?.textContent).toBe('Off')
@@ -112,7 +112,7 @@ describe('Settings › Modules', () => {
     await click(moduleSwitch(h, 'Plane of Sky'))
     expect(saved.at(-1)?.modules).toEqual({ sky: true })
     expect(card(h, 'Plane of Sky').querySelector('.module-state')?.textContent).toBe('On')
-    expect(h.textContent).toContain('8 of 11 at work')
+    expect(h.textContent).toContain('8 of 12 at work')
     await click(button(card(h, 'Plane of Sky'), 'Open'))
     expect(went).toEqual([['sky', undefined]])
     await click(moduleSwitch(h, 'Tradeskills'))
@@ -130,7 +130,7 @@ describe('Settings › Modules', () => {
     expect(card(h, 'Hunter').textContent).toContain('It is switched on, and waits for Slayer, which it is built on.')
     // What is inside it waits with it.
     expect(card(h, 'Hunter').querySelector<HTMLButtonElement>('.module-parts [role="switch"]')?.disabled).toBe(true)
-    expect(h.textContent).toContain('5 of 11 at work')
+    expect(h.textContent).toContain('5 of 12 at work')
     await click(button(card(h, 'Hunter'), 'Turn Slayer on'))
     expect(saved.at(-1)?.modules).toEqual({ slayer: true })
     expect(card(h, 'Hunter').querySelector('.module-state')?.textContent).toBe('On')
@@ -152,7 +152,7 @@ describe('Settings › Modules', () => {
     expect(saved).toEqual([])
     await click(button(h.querySelector('.confirm')!, 'Yes'))
     expect(saved.at(-1)?.modules).toEqual({})
-    expect(h.textContent).toContain('7 of 11 at work')
+    expect(h.textContent).toContain('7 of 12 at work')
   })
 })
 

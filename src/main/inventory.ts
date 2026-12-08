@@ -123,6 +123,12 @@ export class InventoryFiles {
     return out
   }
 
+  /** What the character's log saw looted after its inventory export; undefined without an export or a log (Goals › Collections). */
+  async lootedSinceExport(character: string): Promise<LootedSince | undefined> {
+    const e = await this.exported(character)
+    return e ? this.lootedSince(character, e.modified) : undefined
+  }
+
   /** What the character's log saw looted after the export written at `after`; undefined without a log. */
   private async lootedSince(character: string, after: number): Promise<LootedSince | undefined> {
     await this.readSince(character, after).catch((e) => log.warn(`Could not read ${character}'s log for loot since the inventory export`, e))

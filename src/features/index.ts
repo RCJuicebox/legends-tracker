@@ -25,7 +25,8 @@ export const FEATURE_PAGES = [
   { id: 'sky', group: 'Goals', label: 'Plane of Sky', icon: 'cloud', after: 'hunter' },
   { id: 'epics', group: 'Goals', label: 'Epics', icon: 'scroll', after: 'sky' },
   { id: 'spellquests', group: 'Goals', label: 'Spell Quests', icon: 'book', after: 'epics' },
-  { id: 'reincarnation', group: 'Goals', label: 'Reincarnation', icon: 'reincarnate', after: 'spellquests' }
+  { id: 'reincarnation', group: 'Goals', label: 'Reincarnation', icon: 'reincarnate', after: 'spellquests' },
+  { id: 'collections', group: 'Goals', label: 'Collections', icon: 'collections', after: 'reincarnation' }
 ] as const satisfies readonly FeaturePage[]
 
 export type FeaturePageId = (typeof FEATURE_PAGES)[number]['id']

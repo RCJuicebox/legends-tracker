@@ -66,7 +66,8 @@ const PAGE_NAMES = [
   'Sky',
   'Epics',
   'SpellQuests',
-  'Reincarnation'
+  'Reincarnation',
+  'Collections'
 ]
 let pages: Record<string, Page>
 let StateProvider: ComponentType<{ children: React.ReactNode }>

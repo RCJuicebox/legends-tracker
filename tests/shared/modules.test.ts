@@ -140,8 +140,8 @@ describe('what goes with a module', () => {
     expect(pageShown('sky', {})).toBe(false)
     expect(pageShown('sky', { sky: true })).toBe(true)
     expect(pageShown('hunter', { slayer: false })).toBe(false)
-    expect(pagesOff({}).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation'])
-    expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['slayer', 'hunter', 'epics', 'spellquests', 'reincarnation'])
+    expect(pagesOff({}).map((m) => m.id)).toEqual(['sky', 'epics', 'spellquests', 'reincarnation', 'collections'])
+    expect(pagesOff({ slayer: false, sky: true }).map((m) => m.id)).toEqual(['slayer', 'hunter', 'epics', 'spellquests', 'reincarnation', 'collections'])
     // A module with no page of its own is never one of them.
     expect(pagesOff({ crawl: false, lootalerts: false, screencues: false }).map((m) => m.id)).not.toContain('crawl')
   })

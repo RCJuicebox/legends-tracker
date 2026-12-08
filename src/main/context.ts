@@ -40,6 +40,7 @@ import type { HunterPlanner } from '../features/hunter/main'
 import type { SkyTracker } from '../features/sky/main'
 import type { ReincarnationTracker } from '../features/reincarnation/main'
 import type { EpicTracker } from '../features/epics/main'
+import type { CollectionsTracker } from '../features/collections/main'
 import type { CrawlGuide } from '../features/crawl/main'
 import { BestDpsStore } from './bestDps'
 import { MemorizedSpells, memorizedConsumer } from './memorizedSpells'
@@ -121,6 +122,8 @@ export interface AppContext {
   sky: SkyTracker
   /** Goals › Epics' side (an optional module): the epic pieces counted over the logs, and each character's ticks and corrections. */
   epics: EpicTracker
+  /** Goals › Collections' side (an optional module): the Collections lines counted over the logs, and each character's slots ticked by hand. */
+  collections: CollectionsTracker
   /** Motes › Crawl route's side: the Dungeon Crawl routes, and the run in hand. */
   crawl: CrawlGuide
   /** Goals › Reincarnation's side (an optional module): each character's ranks set by hand and plan of trios. */
@@ -421,7 +424,20 @@ export function createContext(): AppContext {
   ctx.epics = features.epics
   ctx.reincarnation = features.reincarnation
   ctx.crawl = features.crawl
-  ctx.features = [ctx.factions, ctx.slayer, ctx.hunter, ctx.sky, ctx.epics, ctx.reincarnation, ctx.crawl, ctx.liveAchievements, new GroupHealth(), new LootAlerts()]
+  ctx.collections = features.collections
+  ctx.features = [
+    ctx.factions,
+    ctx.slayer,
+    ctx.hunter,
+    ctx.sky,
+    ctx.epics,
+    ctx.reincarnation,
+    ctx.crawl,
+    ctx.collections,
+    ctx.liveAchievements,
+    new GroupHealth(),
+    new LootAlerts()
+  ]
 
   ctx.refreshOverlayVisibility = () =>
     ctx.overlays.setShown(

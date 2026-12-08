@@ -1033,6 +1033,30 @@ class AA reaches the next one. Two tabs:
 The page also counts the Tokens of Reincarnation in your inventory export, and says whether the
 loadout on your record is at level 50 in all three classes.
 
+## Collections
+
+An optional module: off until you turn it on under Settings › Modules, when **Collections** joins
+Goals in the sidebar. The game's Collections (the 2026-12-01 patch) are books of chapters of pages,
+each page a set of items you right-click to add; each chapter done is an achievement. The page reads
+the books from the game's own files (`Resources\CollectionBooks.txt` and the four beside it) and shows
+every piece as one of three:
+
+- **Collected**: your log said so ("You have completed the collection page …", its chapter or its
+  book, or "You have already finished collecting …"), or the chapter's achievement is done in your
+  achievements export, or you ticked it. No file the game writes lists the pieces you have added, so
+  a piece added before your log began needs a tick, or its page, chapter or achievement done. Your
+  tick wins either way; **Undo tick** goes back to what the files say. A page title two chapters
+  share (Monk, in The Plane of Sky and in Class Epic Weapons) is placed when the log can tell which;
+  otherwise the page asks you to tick the right one.
+- **In hand**, ready to add: in your bags, bank, depot, worn or Storage by your inventory export, or
+  looted since it. A copy fills one slot: the Beastlord's page takes two Claws of the Savage Spirit.
+- **Still to find.**
+
+Show all, **Ready to add** or **Still to find**, and search by piece, page or chapter. While the
+module is on, looting a piece a page still wants is said on the Live feed and the alert overlay
+("Collections: Apothic Crown goes on The Planes of Hate and Fear › Apothic Armor."). Gear › What
+can go keeps every collection piece, module on or off.
+
 ## Stats
 
 Your character's record: up to three classes, the level of each, race (one of the sixteen playable
@@ -1151,17 +1175,17 @@ sessions under the meter, and what Spell Timers tracks and says by default on Sp
 The parts of the app you can do without, each with a switch, listed under the sidebar group it belongs
 to: **Loot phone alert** (Play); **Tradeskills** and **Dungeon crawls** (Character); **Factions**,
 **Slayer**, **Hunter**, [Plane of Sky](#plane-of-sky), [Epics](#epics), **Spell Quests** and
-[Reincarnation](#reincarnation) (Goals); **Health and mana cues** (Cues). Live, Damage Meter, Loot,
+[Reincarnation](#reincarnation) and [Collections](#collections) (Goals); **Health and mana cues** (Cues). Live, Damage Meter, Loot,
 Respawns, Stats, Gear, Motes, Achievements, Spell Timers, Buffs and Triggers are the app itself and
 are always on. Everything the app did before it had switches is on until you turn it off; Plane of
-Sky, Epics, Spell Quests and Reincarnation are off until you turn them on.
+Sky, Epics, Spell Quests, Reincarnation and Collections are off until you turn them on.
 
 A module that is off does no work, and is not merely hidden: its page leaves the sidebar (or its tab
 leaves the page it is on: Motes › Crawl route and Crawl XP, Loot › Phone alert, Triggers › Health and
 mana), it is given no log lines and no laps of the clock, it counts nothing over your logs, it has no
 part of the achievements overlay, the screen is not read for it, and the app refuses calls to it.
 What it saved is kept, and is there when you switch it on again; one that counts over your logs (Plane
-of Sky, Epics, the crawl runs) reads what it missed then. Each card says where the module stands:
+of Sky, Epics, Collections, the crawl runs) reads what it missed then. Each card says where the module stands:
 **On**; **Off**; **Waiting for** another module it is built on (Hunter is built on Slayer's spawns and
 map: switched on, it still waits while Slayer is off, and comes back with it); or **On, idle**, when
 it is on with nothing set up inside it yet. The ⓘ beside the name says exactly what stops. A module's
@@ -1239,6 +1263,7 @@ The settings folder, `%APPDATA%\Legends Tracker` (or the `EQL_USER_DATA` folder)
 | `sky.json` | Per character, the Plane of Sky wish list (each reward wanted, how many times, since when, and hand-ins you added), the Tests starred and ignored, hand-ins you added or took away, and what you said you hold where the log's count was wrong |
 | `epics.json` | Per character, the epic steps you ticked off by hand, and what you said you hold of an epic piece where the log's count was wrong |
 | `reincarnation.json` | Per character, the Reincarnation AA ranks you set by hand, your plan of trios and races, and the reincarnations you said you made |
+| `collections.json` | Per character, the Collections pieces you ticked collected, or not, by hand |
 | `achievements-history.json` | Each achievements export kept small, for Achievements › Progress over time: how many achievements were done, by section, and each Slayer achievement's count, one entry an export |
 | `hunter-spots.json` | The spots you found Hunter named at in play (Found it here on the Hunter page), drawn on its maps and marked on the game's map with the built-in ones |
 | `map-marks.json` | What the Slayer and Hunter pages last marked on the game's map (`maps\LegendsTracker`), each page's apart |
@@ -1298,7 +1323,7 @@ of the skin's Group window (and the Player window's mana and endurance bars for 
 | Path | What |
 |---|---|
 | `src/core` | Log parsing and tailing, spell book, duration model, spell tracker, triggers, archiver, log check, the damage meter (`combatLines` reads the lines, `combatRoster` knows who is on which side, `combatMeter` keeps the fights, `combatTimeline` their seconds for the chart, `combatView` sums them for display), the loot ledger (`loot`), motes (`motes` counts them, `moteCalc` plans item upgrades, `mergeValue` picks the best merge, `spellMotes` the best spell to upgrade). Plain TypeScript with no Electron dependency, so it is unit-tested directly |
-| `src/features` | Feature modules, one folder each (factions, slayer, hunter, sky, epics, reincarnation): the feature's logic (`core.ts`; for factions also `attribution.ts`, what caused each change, `questPages.ts`, eqlwiki's quest pages, and the achievement plan: `catalog.ts`, what can raise each faction, `names.ts`, `ways.ts`, one faction's ways to 2000, and `planner.ts` with its `model.ts`, `search.ts` and `steps.ts`; `cities.ts`, the Cities plan's guards), its main-process side (`main.ts`: the log-history consumers and what the page asks for; for slayer also `liveSource.ts`, the kills counted since the achievements export as the game is played, and for factions `followSource.ts`, the plan followed on the achievements overlay) and its pages (`page.tsx`, `planPage.tsx`, with the Plan tab's parts in `plan/`). `index.ts` lists their pages for the sidebar; which of them are optional modules, and what each stops when it is off, is `src/shared/modules.ts` |
+| `src/features` | Feature modules, one folder each (factions, slayer, hunter, sky, epics, reincarnation, collections, crawl): the feature's logic (`core.ts`; for factions also `attribution.ts`, what caused each change, `questPages.ts`, eqlwiki's quest pages, and the achievement plan: `catalog.ts`, what can raise each faction, `names.ts`, `ways.ts`, one faction's ways to 2000, and `planner.ts` with its `model.ts`, `search.ts` and `steps.ts`; `cities.ts`, the Cities plan's guards), its main-process side (`main.ts`: the log-history consumers and what the page asks for; for slayer also `liveSource.ts`, the kills counted since the achievements export as the game is played, and for factions `followSource.ts`, the plan followed on the achievements overlay) and its pages (`page.tsx`, `planPage.tsx`, with the Plan tab's parts in `plan/`). `index.ts` lists their pages for the sidebar; which of them are optional modules, and what each stops when it is off, is `src/shared/modules.ts` |
 | `src/shared` | What both processes use: the IPC contract (`ipc.ts`), the optional modules (`modules.ts`: the one list the sidebar, Settings › Modules and the main process's gates all read), settings and view types, the game's tables and what is known of the game beyond them (`game/`: classes, spell effect numbers, guide bonuses; `factions.ts`, the faction planner's lore from play and Allakhazam; `hunt.ts`, where to hunt each Slayer race; `skyQuests.json`, the Plane of Sky Tests, built by `scripts/sky-quests.mjs`; `epicItems.json`, the epic checklist, built by `scripts/epic-items.mjs`), the default overlays and hotkeys |
 | `src/main` | Electron main process: windows, tray, overlays, speech, icons, persistence, the engine that joins it all (`engine/`, with the contract its parts keep in `feature.ts`), the data sources and long jobs (`sources/`), IPC handlers by family (`ipc/`) |
 | `src/preload` | The IPC bridge, which lets a page use only the channels in the contract |
