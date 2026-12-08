@@ -39,6 +39,7 @@ import type { LiveModelsStatus } from '../core/liveModels'
 import type { Calibration } from '../core/groupHealth'
 import type { Offer, Purchase, Recipe } from '../core/tradeskills'
 import type { CatalogItem } from '../core/wikiItem'
+import type { DropSource, FactionKill, MobFacts } from '../core/community'
 import type { AchMarks, AchievementsView, CharacterSheet, GameFolderCheck, InventoryView, ItemInfo, MoteStock } from './character'
 import type { CombatSnapshot, Segment, SegmentSummary, StitchedTimeline } from './combat'
 import type { AppSettings, AudioSettings, CharacterSettings, FocusSource, MeterOverlayOptions, OverlayConfig, SpellRule } from './settings'
@@ -265,12 +266,22 @@ export interface LogFolderView {
   error: string
 }
 
+/** The copy of SEQO's community file kept: when SEQO built it, when it came, and how much it holds. */
+export interface CommunityStatus {
+  built: number
+  fetchedAt: number
+  /** SEQO installs that shared (one per player, near enough). */
+  players: number
+  records: number
+  mobs: number
+}
+
 export interface SourceView {
   id: string
   label: string
   /** What it is and what uses it, in a sentence. */
   what: string
-  kind: 'log' | 'game file' | 'wiki' | 'screen' | 'app'
+  kind: 'log' | 'game file' | 'wiki' | 'players' | 'screen' | 'app'
   status: SourceStatus
   /** What the last read found ("73,975 spells", "written 3 minutes ago"). */
   detail: string
@@ -548,6 +559,14 @@ export interface Invokes {
   'collections:state': (character: string) => CollectionState
   /** Ticks a slot ("page:slot") collected or not by hand, or null to go back to what the log and the exports say; the state after. */
   'collections:mark': (character: string, key: string, on: boolean | null) => CollectionState
+  /** The copy of SEQO's community file kept (Community data module), or null before the first download. */
+  'community:status': () => CommunityStatus | null
+  /** Where other players saw each item drop, the surest place first, up to `limit` places an item (by the name asked). */
+  'community:drops': (items: string[], limit: number) => Record<string, DropSource[]>
+  /** What other players saw of each mob ("mob" or "mob|zone"), in the order asked; null for one never seen. */
+  'community:mobs': (mobs: string[]) => (MobFacts | null)[]
+  /** Every mob other players saw move a faction by its kill, the biggest change first. */
+  'community:faction': (faction: string) => FactionKill[]
   /** What Goals › Reincarnation shows for a character: each class and race AA's rank, the priority list the plan is made from, which classes are at the cap, the reincarnations made and the tokens held. */
   'reincarnation:state': (character: string) => ReincState
   /** Sets a Reincarnation AA's rank by hand (`class:shd`, `race:Wood Elf`; 0 to 3), or null to go back to the log's; the state after. */
@@ -664,6 +683,8 @@ export interface Pushes {
   'state:achievements': (view: AchievementsView) => void
   'state:inventory': (view: InventoryView) => void
   'state:catalog': (progress: WikiProgress) => void
+  /** A new copy of SEQO's community file came: pages showing it ask again. */
+  'state:community': (status: CommunityStatus | null) => void
   'state:sources': (rows: SourceView[]) => void
   'state:jobs': (jobs: JobView[]) => void
   /** A faction moved in the log, or a factions export was written: the Factions page reads again. */
@@ -835,6 +856,10 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'epics:zoneAlert': true,
   'collections:state': true,
   'collections:mark': true,
+  'community:status': true,
+  'community:drops': true,
+  'community:mobs': true,
+  'community:faction': true,
   'reincarnation:state': true,
   'reincarnation:rank': true,
   'reincarnation:priority': true,
@@ -918,6 +943,7 @@ const PUSH_CHANNELS: Record<PushChannel, true> = {
   'state:achievements': true,
   'state:inventory': true,
   'state:catalog': true,
+  'state:community': true,
   'state:recipes': true,
   'state:achievementTrack': true,
   'state:sources': true,

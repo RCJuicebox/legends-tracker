@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRemembered } from '../remember'
 
 import { mergeLevel, slotLabel } from '../../../core/inventory'
@@ -15,6 +15,7 @@ import { itemPageUrl } from '../../../core/wikiItem'
 import { useGearModel, type GearMode } from '../gear/useGearModel'
 import { useCharacterWeights } from '../gear/useCharacterWeights'
 import { ItemIcon, source } from './gearBits'
+import { DropsFrom, useCommunityDrops } from '../components/Community'
 import { FocusTab } from './GearFocus'
 import { OptimizeTab } from './GearOptimize'
 import { TrioSweepCard } from '../gear/TrioSweepCard'
@@ -90,6 +91,9 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
     setJudge
   } = g.controls
   const [showWeights, setShowWeights] = useState(false)
+  // Where other players saw each piece not owned drop (Community data): the wiki's word is often old or missing.
+  const toGet = useMemo(() => (results ?? []).flatMap((r) => r.candidates.filter((c) => !c.owned).map((c) => c.item.title)), [results])
+  const drops = useCommunityDrops(toGet, 3)
   // The settings under the first row fold to one line: they are set once and read past on every tab.
   const [unfolded, setUnfolded] = useRemembered<boolean>('gear.settings', false)
   const state = catalog.state
@@ -508,7 +512,15 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                           </span>
                         ))}
                       </div>
-                      <div className="faint small">{source(c.item)}</div>
+                      <div className="faint small">
+                        {source(c.item)}
+                        {!c.owned && drops?.[c.item.title] && (
+                          <>
+                            {' · '}
+                            <DropsFrom sources={drops[c.item.title]} />
+                          </>
+                        )}
+                      </div>
                       {c.round && (c.round.placed !== r.slot || c.round.moves.length > 1) && (
                         <div className="small muted">
                           {c.round.placed && c.round.placed !== r.slot ? `Goes in ${slotLabel(c.round.placed)}. ` : ''}

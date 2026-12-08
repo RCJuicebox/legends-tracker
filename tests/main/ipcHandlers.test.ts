@@ -103,6 +103,7 @@ beforeAll(async () => {
     import('../../src/main/ipc/spells'),
     import('../../src/main/ipc/logs'),
     import('../../src/main/ipc/play'),
+    import('../../src/main/ipc/community'),
     import('../../src/main/ipc/audio'),
     import('../../src/main/ipc/character'),
     import('../../src/main/demo')

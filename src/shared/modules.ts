@@ -75,6 +75,17 @@ export const MODULES = [
           : null
   },
   {
+    id: 'community',
+    label: 'Community data',
+    group: 'Play',
+    where: 'Loot, Respawns, Epics, Spell Quests, Collections, Gear and Factions',
+    defaultOn: true,
+    channels: ['community:'],
+    summary:
+      'What other players’ logs saw, beside your own: where an item drops and how often, the gap between kills of a mob, its level and faction hits. From SEQO’s community file, which its players who share add to every hour; rough numbers, shown with the kills and players behind them.',
+    stops: 'The daily download, and the other players’ figures on those pages. The copy already downloaded stays.'
+  },
+  {
     id: 'tradeskills',
     label: 'Tradeskills',
     group: 'Character',

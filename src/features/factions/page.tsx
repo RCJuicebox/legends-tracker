@@ -5,6 +5,7 @@ import { useInvoke, useVisibleInterval } from '../../renderer/src/hooks'
 import { useRemembered } from '../../renderer/src/remember'
 import { useCharacterChoice } from '../../renderer/src/character'
 import { useNow } from '../../renderer/src/components/TimerBars'
+import { FactionKillsSeen } from '../../renderer/src/components/Community'
 import {
   Disclosure,
   ErrorText,
@@ -542,6 +543,7 @@ function History({ r, character, basis, ways }: { r: FactionRow; character: stri
       )}
       {r.standing && <span>{standingNote(r.standing, basis)}</span>}
       <Moved name={r.name} character={character} />
+      <FactionKillsSeen faction={r.name} />
       {(r.standing?.value ?? 0) < STANDING_MAX && <Ways r={r} character={character} ways={ways} />}
       <Sources name={r.name} />
       <span className="faint">

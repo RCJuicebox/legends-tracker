@@ -19,8 +19,11 @@ export function inZone(stepZone: string, zone: string): boolean {
   return stepZones(stepZone).some((z) => zoneKey(z) === k)
 }
 
-/** The pieces the character's lists of the kinds given still want from a zone, each once, with every list that wants it. */
-export function wantedHere(s: Counts, zone: string, kinds: readonly EpicList['kind'][]): EpicsTrackView['rows'] {
+/**
+ * The pieces the character's lists of the kinds given still want from a zone, each once, with every
+ * list that wants it. `placed` puts a piece the page gives no zone where other players saw it drop.
+ */
+export function wantedHere(s: Counts, zone: string, kinds: readonly EpicList['kind'][], placed?: (item: string) => string | undefined): EpicsTrackView['rows'] {
   if (!zone || !kinds.length) return []
   const mine = EPIC_LISTS.filter((c) => kinds.includes(c.kind) && s.classes.includes(c.cls))
   // Each kind counted on its own, as its page counts it.
@@ -32,7 +35,7 @@ export function wantedHere(s: Counts, zone: string, kinds: readonly EpicList['ki
     )
   )
   const by = new Map<string, EpicsTrackView['rows'][number]>()
-  for (const t of targets(views))
+  for (const t of targets(views, placed))
     if (inZone(t.zone, zone))
       for (const r of t.rows) {
         const had = by.get(r.name)

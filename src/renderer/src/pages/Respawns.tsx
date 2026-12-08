@@ -38,6 +38,9 @@ import {
 } from '../../../core/respawns'
 import { parseSpot } from '../../../core/where'
 import { NotWatching } from '../components/NotWatching'
+import { useCommunityMobs } from '../components/Community'
+import { baseZone } from '../../../core/zones'
+import type { MobFacts } from '../../../core/community'
 import { KillCounts } from './KillCounts'
 
 // How long mobs take to come back, measured from the log, and a timer on an overlay for any of them.
@@ -138,6 +141,9 @@ function RespawnTimes() {
     )
   }, [view, filter, hereOnly, showShared, zone, sort])
   const hiddenShared = (view?.rows ?? []).filter((r) => r.shared && !r.timer && !r.names).length
+  // Other players' gaps between kills of the same mobs (Community data), where the rows are one mob.
+  const asked = useMemo(() => rows.filter((r) => !r.names && r.name).map((r) => `${r.name}|${r.zone}`), [rows])
+  const players = useCommunityMobs(asked)
   // What the zone switch hides: kills elsewhere, which after zoning is every one on record.
   const elsewhere = hereOnly && zone ? (view?.rows ?? []).filter((r) => r.zone && r.zone !== zone && !r.timer).length : 0
   const timedElsewhere = hereOnly && zone ? (view?.rows ?? []).filter((r) => r.zone && r.zone !== zone && !!r.timer).length : 0
@@ -251,7 +257,15 @@ function RespawnTimes() {
               <tbody>
                 {rows.map((r) => (
                   <Fragment key={r.key}>
-                    <Row r={r} zone={zone} open={open === r.key} toggle={() => setOpen(open === r.key ? null : r.key)} overlays={overlays} onSaved={saved} />
+                    <Row
+                      r={r}
+                      zone={zone}
+                      players={players?.get(`${r.name}|${r.zone}`)}
+                      open={open === r.key}
+                      toggle={() => setOpen(open === r.key ? null : r.key)}
+                      overlays={overlays}
+                      onSaved={saved}
+                    />
                     {open === r.key && (
                       <tr>
                         <td colSpan={8} style={{ background: 'var(--bg-2)' }}>
@@ -297,6 +311,7 @@ function RespawnTimes() {
 function Row({
   r,
   zone,
+  players,
   open,
   toggle,
   overlays,
@@ -304,6 +319,8 @@ function Row({
 }: {
   r: RespawnRow
   zone: string
+  /** What other players saw of the mob (Community data). */
+  players?: MobFacts
   open: boolean
   toggle: () => void
   overlays: { id: string; name: string }[]
@@ -311,9 +328,16 @@ function Row({
 }) {
   const last = r.gaps[r.gaps.length - 1]
   const length = respawnLength(r)
+  // Other players' usual gap between their kills of it: a respawn in an open zone, but in an instance
+  // only how fast they clear, so there it is said and never stands in for a timer.
+  const theirs = players?.respawnSec ? players : undefined
+  const instanced = !!r.zone && baseZone(r.zone) !== r.zone
   const others = [
     r.tables ? `the tables say ${clock(r.tables.seconds)} for it${r.tables.from === 'classic' ? ' (classic’s timer)' : ''}` : '',
-    r.zoneTimer ? `the zone’s timers run ${clock(r.zoneTimer)} in the middle` : ''
+    r.zoneTimer ? `the zone’s timers run ${clock(r.zoneTimer)} in the middle` : '',
+    theirs
+      ? `other players' kills of it come ${clock(theirs.respawnSec!)} apart in the middle (${theirs.respawnGaps} gaps, SEQO)${instanced ? ', in instances, where that is how fast they clear' : ''}`
+      : ''
   ].filter(Boolean)
   const backAt = r.pendingSince && length ? r.pendingSince + length * 1000 : null
   const overlayName = r.timer ? (overlays.find((o) => o.id === r.timer!.overlay)?.name ?? r.timer.overlay) : ''
@@ -356,6 +380,8 @@ function Row({
           `≤ ${clock(r.estimate)}`
         ) : r.tables || r.zoneTimer ? (
           <span className="faint">~{clock((r.tables?.seconds ?? r.zoneTimer)!)} by the tables</span>
+        ) : theirs && !instanced ? (
+          <span className="faint">~{clock(theirs.respawnSec!)} by other players 🌐</span>
         ) : (
           <span className="faint">{r.pendingSince ? 'watching…' : '—'}</span>
         )}

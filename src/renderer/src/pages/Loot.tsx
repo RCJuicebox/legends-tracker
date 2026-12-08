@@ -4,7 +4,9 @@ import { useInvoke, useItemInfo, useLootView, useModule, useVisibleInterval } fr
 import { useRemembered } from '../remember'
 import { actDone } from '../toast'
 import { wikiUrl } from '../../../core/format'
-import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, Tabs, ToggleChip } from '../components/ui'
+import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, Tabs, Tip, ToggleChip } from '../components/ui'
+import { useCommunityMobs } from '../components/Community'
+import { dropDetail, type MobFacts } from '../../../core/community'
 import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type LootEntry, type LootOutcome, type WorthFrom } from '../../../core/loot'
 import { itemKey } from '../../../core/inventory'
 import type { ItemInfo } from '../../../shared/types'
@@ -227,12 +229,18 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
   const q = useInvoke('loot:byMob', [], [entries])
   const f = filter.trim().toLowerCase()
   const rows = (q.data ?? []).filter((m) => !f || m.mob.toLowerCase().includes(f) || m.items.some((i) => i.item.toLowerCase().includes(f)))
+  // Other players' kills of the same mobs (Community data), for their rate beside yours.
+  const names = useMemo(() => (q.data ?? []).map((m) => m.mob), [q.data])
+  const players = useCommunityMobs(names)
   if (!q.data) return <Pending error={q.error} retry={q.reload} what="the drops by mob" />
   if (!rows.length)
     return <div className="card empty">{q.data.length ? 'Nothing matches the filter.' : 'No mob killed in the fights the meter keeps has dropped anything yet.'}</div>
   return (
     <div className="card">
-      <p className="faint small m-0 mb-8">Over the fights the damage meter keeps (its last 300): kills from the fights, drops from the corpses in the same time, whoever looted.</p>
+      <p className="faint small m-0 mb-8">
+        Over the fights the damage meter keeps (its last 300): kills from the fights, drops from the corpses in the same time, whoever looted.
+        {players && ' 🌐 is how often other players saw it drop (SEQO), over their kills of the mob.'}
+      </p>
       <table className="table small">
         <tbody>
           {rows.map((m) => (
@@ -242,20 +250,44 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
               </td>
               <td className="mono nowrap">
                 {num(m.kills)} kill{m.kills === 1 ? '' : 's'}
+                {players?.get(m.mob) && <PlayersKills m={players.get(m.mob)!} />}
               </td>
               <td>
-                {m.items.slice(0, 6).map((i, k) => (
-                  <span key={i.item}>
-                    {k > 0 && ' · '}
-                    {i.item} ×{num(i.n)} <span className="faint">({i.perKill <= 1 ? pct(i.perKill) : `${i.perKill.toFixed(1)} a kill`})</span>
-                  </span>
-                ))}
+                {m.items.slice(0, 6).map((i, k) => {
+                  const theirs = players?.get(m.mob)?.drops.find((d) => itemKey(d.item) === itemKey(i.item))
+                  return (
+                    <span key={i.item}>
+                      {k > 0 && ' · '}
+                      {i.item} ×{num(i.n)} <span className="faint">({i.perKill <= 1 ? pct(i.perKill) : `${i.perKill.toFixed(1)} a kill`})</span>
+                      {theirs?.rate != null && (
+                        <Tip className={theirs.few ? 'faint' : 'muted'} text={`Other players (SEQO): ${dropDetail(theirs)}`}>
+                          {' '}
+                          🌐 {theirs.rate <= 1 ? pct(theirs.rate) : `${theirs.rate.toFixed(1)} a kill`}
+                        </Tip>
+                      )}
+                    </span>
+                  )
+                })}
                 {m.items.length > 6 && <span className="faint"> +{m.items.length - 6} more</span>}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** Other players' kills of a mob, under yours: how many, by how many players, and its /con level. */
+function PlayersKills({ m }: { m: MobFacts }) {
+  return (
+    <div>
+      <Tip
+        className="faint small"
+        text={`Other players (SEQO) saw ${num(m.kills)} kills of ${m.mob} in ${m.zone}, by ${num(m.players)} players${m.level ? `; /con level ${m.level}` : ''}${m.few ? ': few, so rough' : ''}`}
+      >
+        🌐 {num(m.kills)}
+      </Tip>
     </div>
   )
 }

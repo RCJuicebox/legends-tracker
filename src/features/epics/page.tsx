@@ -11,6 +11,8 @@ import { num, who, wikiUrl } from '../../core/format'
 import { itemKey } from '../../core/inventory'
 import { heldOf } from '../../core/itemTally'
 import { useCharacterChoice } from '../../renderer/src/character'
+import { DropsFrom, useCommunityDrops } from '../../renderer/src/components/Community'
+import { surestZone, type DropSource } from '../../core/community'
 import { EPIC_CLASSES, EPIC_SOURCE, EPIC_URL, tickKey, type EpicList, type EpicState } from './core'
 import { ANYWHERE, classViews, filterViews, itemRows, NO_FILTER, pickClasses, targets, type ClassView, type CountFrom, type EpicFilter, type StepView } from './views'
 
@@ -92,6 +94,21 @@ type Act = {
   have: (item: string, n: number) => void
 }
 
+/** Where other players saw each item drop (the Community data module), or null. */
+type Drops = Record<string, DropSource[]> | null
+
+/** The items of every step still to gather, for where other players saw them drop. */
+function stillWanted(views: readonly ClassView[]): string[] {
+  const out: string[] = []
+  const walk = (v: StepView) => {
+    if (v.done) return
+    if (v.step.item) out.push(v.step.item)
+    v.parts.forEach(walk)
+  }
+  for (const c of views) c.steps.forEach(walk)
+  return out
+}
+
 /** A checklist page: a kind of list (epics, or spell quests), with the counts, ticks and corrections the Epics module keeps. */
 export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
   const chars = useCharacterChoice('inventory', { withLogs: true })
@@ -128,6 +145,8 @@ export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
   const tick = (classes: readonly string[]) => character && setFilter({ ...kept, ticked: { ...kept.ticked, [character]: c.classes.filter((x) => classes.includes(x)) } })
   const picked = useMemo(() => pickClasses({ cls: ticked }, mine, c.kind), [ticked, mine, c.kind])
   const views = useMemo(() => (s ? classViews(picked, s, counted) : []), [s, picked, counted])
+  const wanted = useMemo(() => stillWanted(views), [views])
+  const drops = useCommunityDrops(wanted)
 
   return (
     <>
@@ -204,9 +223,9 @@ export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
             </div>
           )}
           {view === 'checklist' ? (
-            <Checklist views={views} f={f} act={act} empty={ticked.length ? c.empty(ticked.join(' or ')) : 'No class ticked.'} />
+            <Checklist views={views} f={f} act={act} drops={drops} empty={ticked.length ? c.empty(ticked.join(' or ')) : 'No class ticked.'} />
           ) : view === 'targets' ? (
-            <Targets views={views} />
+            <Targets views={views} drops={drops} />
           ) : (
             <Items s={s} kind={c.kind} filter={text} onText={setText} onHave={act.have} />
           )}
@@ -291,7 +310,7 @@ function InGame() {
 }
 
 /** Each list picked (a class's epic, or a spell quest): what finishes it, how far along its pieces are, and its steps as a tree. */
-function Checklist({ views, f, act, empty }: { views: readonly ClassView[]; f: EpicFilter; act: Act; empty: string }) {
+function Checklist({ views, f, act, drops, empty }: { views: readonly ClassView[]; f: EpicFilter; act: Act; drops: Drops; empty: string }) {
   if (!views.length) return <div className="card empty">{empty}</div>
   return (
     <div className="stack mb-16">
@@ -345,7 +364,7 @@ function Checklist({ views, f, act, empty }: { views: readonly ClassView[]; f: E
             ) : (
               <ul className="epic-steps">
                 {shown.map((v) => (
-                  <StepRow key={v.name} v={v} act={act} />
+                  <StepRow key={v.name} v={v} act={act} drops={drops} />
                 ))}
               </ul>
             )}
@@ -357,7 +376,7 @@ function Checklist({ views, f, act, empty }: { views: readonly ClassView[]; f: E
 }
 
 /** A step: its tick, its name and count, how it comes, and its parts under it. */
-function StepRow({ v, act }: { v: StepView; act: Act }) {
+function StepRow({ v, act, drops }: { v: StepView; act: Act; drops: Drops }) {
   const st = v.step
   const key = tickKey(v.list, st)
   const where = [st.how, st.zone].filter(Boolean).join(' · ')
@@ -409,12 +428,18 @@ function StepRow({ v, act }: { v: StepView; act: Act }) {
           )}
           {where}
           {st.note && <span className="faint"> · {st.note}</span>}
+          {st.item && !v.done && drops?.[st.item] && (
+            <>
+              {where || st.note ? ' · ' : ''}
+              <DropsFrom sources={drops[st.item]} />
+            </>
+          )}
         </span>
       </div>
       {v.parts.length > 0 && (
         <ul className="epic-steps">
           {v.parts.map((p) => (
-            <StepRow key={p.name} v={p} act={act} />
+            <StepRow key={p.name} v={p} act={act} drops={drops} />
           ))}
         </ul>
       )}
@@ -423,8 +448,9 @@ function StepRow({ v, act }: { v: StepView; act: Act }) {
 }
 
 /** Where to hunt: each zone, and what it gives that the classes shown are missing. */
-function Targets({ views }: { views: readonly ClassView[] }) {
-  const list = useMemo(() => targets(views), [views])
+function Targets({ views, drops }: { views: readonly ClassView[]; drops: Drops }) {
+  // A piece the wiki gives no zone goes where other players saw it drop most surely, if not on few kills.
+  const list = useMemo(() => targets(views, (item) => surestZone(drops?.[item])), [views, drops])
   if (!list.length) return <div className="card empty">Nothing to hunt: every piece the classes shown take is in hand, ticked off or covered.</div>
   return (
     <div className="stack mb-16">
@@ -437,7 +463,11 @@ function Targets({ views }: { views: readonly ClassView[] }) {
               {t.rows.length} piece{t.rows.length === 1 ? '' : 's'}
             </span>
           </h2>
-          {t.zone === ANYWHERE && <div className="faint small mb-8">The wiki names no zone: bought, crafted, or from mobs found in many zones.</div>}
+          {t.zone === ANYWHERE && (
+            <div className="faint small mb-8">
+              The wiki names no zone: bought, crafted, or from mobs found in many zones.{drops ? ' 🌐 says where other players saw it drop.' : ''}
+            </div>
+          )}
           <table className="table epic-target-table">
             <tbody>
               {t.rows.map((r) => (
@@ -445,12 +475,25 @@ function Targets({ views }: { views: readonly ClassView[] }) {
                   <td>
                     <b>{r.name}</b>
                     {r.unverified && <span className="warn-text"> ⚠</span>}
+                    {r.byPlayers && (
+                      <Tip className="faint small" text="The wiki names no zone for it: placed where other players saw it drop">
+                        {' '}
+                        🌐
+                      </Tip>
+                    )}
                     {r.note && <span className="faint small"> · {r.note}</span>}
                   </td>
                   <td className="mono">
                     {num(r.have)}/{num(r.need)}
                   </td>
-                  <td className="small">{r.how}</td>
+                  <td className="small">
+                    {r.how}
+                    {drops?.[r.name] && (
+                      <div>
+                        <DropsFrom sources={drops[r.name]} />
+                      </div>
+                    )}
+                  </td>
                   <td className="small faint">{r.classes.join(', ')}</td>
                 </tr>
               ))}

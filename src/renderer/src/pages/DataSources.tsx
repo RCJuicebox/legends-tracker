@@ -21,14 +21,15 @@ const STATUS: Record<SourceView['status'], { chip: string; word: string }> = {
 /** A row's button, by what it does: the log is watched, a file is read again, the web refreshed (LT-570). */
 function verb(r: SourceView): [string, string] {
   if (r.id === 'log' && r.status === 'idle') return ['Start watching', 'Starting…']
-  return r.kind === 'wiki' ? ['Refresh', 'Refreshing…'] : ['Read again', 'Reading…']
+  return r.kind === 'wiki' || r.kind === 'players' ? ['Refresh', 'Refreshing…'] : ['Read again', 'Reading…']
 }
 
-const KINDS: SourceView['kind'][] = ['log', 'game file', 'wiki', 'screen', 'app']
+const KINDS: SourceView['kind'][] = ['log', 'game file', 'wiki', 'players', 'screen', 'app']
 const KIND_TITLE: Record<SourceView['kind'], string> = {
   log: 'Your logs',
   'game file': "The game's files",
   wiki: 'eqlwiki.com',
+  players: "Other players' logs",
   screen: 'The screen',
   app: 'The app'
 }

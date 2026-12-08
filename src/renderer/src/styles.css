@@ -5055,9 +5055,16 @@ input[aria-invalid='true'] {
 }
 .coll-piece {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   padding: 2px 0;
+}
+/* Where other players saw a piece still to find drop: a line of its own under the piece, past its tick box. */
+.coll-piece > .community-line {
+  flex-basis: 100%;
+  padding-left: 22px;
+  line-height: 1.3;
 }
 .coll-piece.collected > a,
 .coll-piece.collected > a:visited {

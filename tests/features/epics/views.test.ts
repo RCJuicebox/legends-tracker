@@ -136,6 +136,17 @@ describe('the Targets', () => {
     expect(list.flatMap((t) => t.rows.map((r) => r.name))).not.toContain('Darkforge Breastplate')
   })
 
+  it('put a piece the wiki gives no zone where other players saw it drop, one zone under either of its names', () => {
+    const views = classViews(classes('Paladin', 'Shadow Knight'), state({ logged: { 'decayed chainmail': 1 } }), 'log')
+    const loose = targets(views).find((t) => t.zone === ANYWHERE)!.rows[0]
+    // Placed by the game's name for the wiki's "Upper Guk": one card, under the wiki's name.
+    const list = targets(views, (item) => (item === loose.name ? 'The City of Guk' : undefined))
+    const guk = list.filter((t) => t.zone === 'Upper Guk' || t.zone === 'The City of Guk')
+    expect(guk.map((t) => t.zone)).toEqual(['Upper Guk'])
+    expect(guk[0].rows.find((r) => r.name === loose.name)).toMatchObject({ byPlayers: true })
+    expect(guk[0].rows.find((r) => r.name === 'Ghoulbane')?.byPlayers).toBeUndefined()
+  })
+
   it('are empty once everything is in hand', () => {
     expect(targets(classViews(classes('Bard'), state({ logged: { 'singing short sword': 1 } }), 'log'))).toEqual([])
   })

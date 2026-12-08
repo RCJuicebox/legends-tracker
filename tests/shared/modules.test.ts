@@ -96,7 +96,7 @@ describe('whether a module is at work', () => {
       expect(switchedOn(m.id, undefined)).toBe(m.defaultOn)
     }
     // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07); the other planners added as optional stay off.
-    expect(ids.filter((id) => moduleOn(id, {}))).toEqual(['lootalerts', 'tradeskills', 'crawl', 'factions', 'slayer', 'hunter', 'collections', 'screencues'])
+    expect(ids.filter((id) => moduleOn(id, {}))).toEqual(['lootalerts', 'community', 'tradeskills', 'crawl', 'factions', 'slayer', 'hunter', 'collections', 'screencues'])
     expect(moduleOn('sky', { sky: true })).toBe(true)
     expect(moduleOn('slayer', { slayer: false })).toBe(false)
   })
@@ -187,7 +187,9 @@ describe('who calls a module’s channels', () => {
     // Triggers › Health and mana: a tab only while the module is on.
     'renderer/src/components/GroupHealthCard.tsx': ['screencues'],
     // Achievements asks for the Slayer plan only while Slayer is on.
-    'renderer/src/pages/Achievements.tsx': ['slayer']
+    'renderer/src/pages/Achievements.tsx': ['slayer'],
+    // Other players' figures: asked for only while Community data is on (useModule), by the pages that show them.
+    'renderer/src/components/Community.tsx': ['community']
   }
   /** The feature folders each module's page lives in. */
   const FOLDER: Record<string, string[]> = { spellquests: ['epics'], hunter: ['hunter'], slayer: ['slayer', 'hunter'] }

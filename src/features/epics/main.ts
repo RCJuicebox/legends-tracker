@@ -6,6 +6,7 @@ import { parseLootLine } from '../../core/loot'
 import { SELF } from '../../core/combatLines'
 import { zoneEntered, type LogLine } from '../../core/logLine'
 import { zoneKey } from '../../core/zones'
+import { surestZone } from '../../core/community'
 import type { AchievementTrack } from '../../shared/tracking'
 import { handle } from '../../main/ipc/handle'
 import { JsonFile, readJsonFile } from '../../main/storeCore'
@@ -201,7 +202,9 @@ export class EpicTracker implements AppFeature {
   /** Works out what the character's lists still want from a zone, and keeps it for the overlay. */
   private async wantedIn(ctx: AppContext, character: string, zone: string, kinds: readonly EpicList['kind'][]): Promise<HereRows> {
     const key = this.hereKey(character, zone, kinds)
-    const rows = wantedHere(await this.state(ctx, character), zone, kinds)
+    // A piece the wiki gives no zone counts where other players saw it drop (Community data, when on).
+    const ix = modulesOn(ctx, 'community') ? await ctx.community.index() : null
+    const rows = wantedHere(await this.state(ctx, character), zone, kinds, ix ? (item) => surestZone(ix.drops(item, 1)) : undefined)
     this.here = { key, at: Date.now(), view: rows.length ? { zone, rows } : null }
     return rows
   }

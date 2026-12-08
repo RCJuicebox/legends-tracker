@@ -8,6 +8,8 @@ import { showToast } from '../../renderer/src/toast'
 import { day, num, who, wikiUrl } from '../../core/format'
 import { baseName } from '../../core/inventory'
 import { useCharacterChoice } from '../../renderer/src/character'
+import { DropsFrom, useCommunityDrops } from '../../renderer/src/components/Community'
+import type { DropSource } from '../../core/community'
 import { collectionViews, filterViews, type ChapterView, type CollectedBy, type CollectionShow, type CollectionState, type PieceView } from './core'
 
 // Goals › Collections (an optional module, Settings › Modules): the game's Collections, book by book,
@@ -31,6 +33,9 @@ const HOW = (
     </div>
   </>
 )
+
+/** Where other players saw each piece drop (the Community data module), or null. */
+type Drops = Record<string, DropSource[]> | null
 
 const BY: Record<CollectedBy, string> = {
   hand: 'ticked by you',
@@ -60,6 +65,15 @@ export function Collections() {
   const s = q.data
   const views = useMemo(() => (s ? collectionViews(s) : null), [s])
   const shown = useMemo(() => (views ? filterViews(views.books, show, text) : []), [views, show, text])
+  // Where other players saw each piece still to find drop.
+  const missing = useMemo(
+    () =>
+      (views?.books ?? []).flatMap((b) =>
+        b.chapters.flatMap((c) => c.pages.flatMap((p) => p.pieces.filter((x) => x.status === 'missing' && !x.held).map((x) => baseName(x.name))))
+      ),
+    [views]
+  )
+  const drops = useCommunityDrops(missing)
 
   const mark = async (key: string, on: boolean | null) => {
     try {
@@ -127,7 +141,7 @@ export function Collections() {
                 </h2>
                 <div className="stack">
                   {b.chapters.map((c) => (
-                    <Chapter key={c.id} c={c} total={views.books.find((x) => x.id === b.id)?.chapters.find((x) => x.id === c.id)} onMark={mark} />
+                    <Chapter key={c.id} c={c} total={views.books.find((x) => x.id === b.id)?.chapters.find((x) => x.id === c.id)} drops={drops} onMark={mark} />
                   ))}
                 </div>
               </section>
@@ -182,7 +196,7 @@ function Sources({ s }: { s: CollectionState }) {
 }
 
 /** A chapter: its achievement, how far along it is, and its pages. `total` is the chapter unfiltered, for its count. */
-function Chapter({ c, total, onMark }: { c: ChapterView; total?: ChapterView; onMark: (key: string, on: boolean | null) => void }) {
+function Chapter({ c, total, drops, onMark }: { c: ChapterView; total?: ChapterView; drops: Drops; onMark: (key: string, on: boolean | null) => void }) {
   const all = total ?? c
   const pct = all.total ? Math.round((all.collected / all.total) * 100) : 0
   return (
@@ -218,7 +232,7 @@ function Chapter({ c, total, onMark }: { c: ChapterView; total?: ChapterView; on
               </div>
               <ul className="coll-pieces">
                 {p.pieces.map((x) => (
-                  <Piece key={x.key} x={x} onMark={onMark} />
+                  <Piece key={x.key} x={x} drops={drops} onMark={onMark} />
                 ))}
               </ul>
             </div>
@@ -229,7 +243,7 @@ function Chapter({ c, total, onMark }: { c: ChapterView; total?: ChapterView; on
   )
 }
 
-function Piece({ x, onMark }: { x: PieceView; onMark: (key: string, on: boolean | null) => void }) {
+function Piece({ x, drops, onMark }: { x: PieceView; drops: Drops; onMark: (key: string, on: boolean | null) => void }) {
   const said = x.by ? `${BY[x.by]}${x.at ? `, ${day(x.at)}` : ''}` : ''
   return (
     <li className={`coll-piece ${x.status}`}>
@@ -260,6 +274,11 @@ function Piece({ x, onMark }: { x: PieceView; onMark: (key: string, on: boolean 
         <button className="btn ghost small" title="Go back to what your log and exports say" onClick={() => onMark(x.key, null)}>
           Undo tick
         </button>
+      )}
+      {x.status === 'missing' && !x.held && drops?.[baseName(x.name)] && (
+        <div className="community-line">
+          <DropsFrom sources={drops[baseName(x.name)]} />
+        </div>
       )}
     </li>
   )

@@ -29,6 +29,7 @@ import { ItemCatalog } from './items'
 import { GameTables } from './stats'
 import { WikiCatalog } from './wikiCatalog'
 import { ToolsCatalog } from './toolsCatalog'
+import { CommunityData } from './communityData'
 import { CastHistory, castCounter, dayConsumer, resistCounter, spellMergeCounter } from './castHistory'
 import { meleeCounter } from '../core/meleeTally'
 import { RecipeBook } from './recipes'
@@ -52,7 +53,7 @@ import { LiveAchievements } from './liveAchievements'
 import { NpcPages } from './sources/npcPages'
 import { GroupHealth } from './groupHealth'
 import { LootAlerts } from './lootAlerts'
-import type { AppFeature } from './appFeature'
+import { modulesOn, type AppFeature } from './appFeature'
 import { SkillHistory, skillConsumer } from './skillHistory'
 import { AaHistory, aaConsumer } from './aaHistory'
 import { ZoneHistory, zoneConsumer } from './zoneHistory'
@@ -95,6 +96,8 @@ export interface AppContext {
   wikiCatalog: WikiCatalog
   /** Gear eqlwiki has no page for yet, from eqlegendstools.com. */
   toolsCatalog: ToolsCatalog
+  /** What other players' logs saw, from SEQO's community file (the Community data module). */
+  community: CommunityData
   /** Every consumer's counts over each character's log history, in one cache file (log-history.json). */
   logHistory: LogHistory
   /** Other PCs' Logs folders (Settings › Game and logs), and whether each answers. */
@@ -269,6 +272,7 @@ export function createContext(): AppContext {
     ),
     // New pieces read: the Gear tools ask for the catalog again, as after a download.
     toolsCatalog: new ToolsCatalog(() => toMain('state:catalog', { ...ctx.wikiCatalog.progress, busy: false })),
+    community: new CommunityData(() => void ctx.community.status().then((s) => toMain('state:community', s))),
     logHistory,
     logFolders,
     castHistory: new CastHistory(logHistory, 'casts'),
@@ -639,6 +643,12 @@ function registerSources(ctx: AppContext): void {
     what: "Item pages from eqlegendstools.com for gear eqlwiki has no page for yet (a new zone's drops), added to the item catalog. Read again weekly when a Gear tool opens, and when you ask.",
     refresh: async () => ctx.toolsCatalog.refresh((await ctx.wikiCatalog.stored())?.items ?? [])
   })
+  sources.add('community', {
+    label: "Other players' drops (SEQO)",
+    kind: 'players',
+    what: "What other players' logs saw: drops, kills, the gap between kills, faction hits and hand-ins, added up hourly by SEQO from its players who share (github.com/RealMaeel/seqo). Downloaded daily while the Community data module is on; rough numbers, shown with how many kills and players they rest on.",
+    refresh: () => ctx.community.refresh()
+  })
   sources.add('recipes', {
     label: 'Recipes',
     kind: 'wiki',
@@ -673,6 +683,12 @@ function registerSources(ctx: AppContext): void {
   jobs.onChange((list) => ctx.windows.toMain('state:jobs', list))
   // What can be known without asking anyone: the downloads kept, and whether this copy updates at all.
   void ctx.wikiCatalog.stamp()
+  // Other players' drops: the copy kept is reported now; a new one is fetched a little after the start,
+  // once a day, while the module is on (its pages ask again when they open).
+  void ctx.community.status()
+  setTimeout(() => {
+    if (modulesOn(ctx, 'community')) void ctx.community.refreshIfDue()
+  }, 30_000).unref()
   // Screen pictures a crash or a shutdown mid-read left behind.
   void sweepScreenCaptures()
   void ctx.recipeBook.stored()

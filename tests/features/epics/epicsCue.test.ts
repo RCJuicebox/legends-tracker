@@ -39,7 +39,8 @@ const ctx = {
   },
   characterKey: () => 'Kelwyn_neriak',
   historyOf: (c: string) => ({ logPath: join(logs, `eqlog_${c}.txt`), archiveDir: join(logs, 'Archive'), stem: `eqlog_${c}` }),
-  inventoryFiles: { exported: async () => null }
+  inventoryFiles: { exported: async () => null },
+  community: { index: async () => null }
 } as unknown as AppContext
 
 const epics = EpicTracker.create({ logHistory: new LogHistory(join(h.dir, 'log-history.json'), EpicTracker.consumers), dir: h.dir })

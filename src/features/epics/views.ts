@@ -1,4 +1,5 @@
 import { itemKey } from '../../core/inventory'
+import { zoneKey } from '../../core/zones'
 import { heldFrom, heldOf, type CountFrom } from '../../core/itemTally'
 import { EPIC_LISTS, everyStep, stepName, tickKey, type EpicList, type EpicState, type EpicStep } from './core'
 
@@ -174,36 +175,45 @@ export function filterViews(views: readonly StepView[], f: EpicFilter): StepView
 export interface Target {
   /** The zone, or "Anywhere" for what the page gives no zone. */
   zone: string
-  rows: { name: string; how: string; have: number; need: number; classes: string[]; unverified: boolean; note?: string }[]
+  rows: { name: string; how: string; have: number; need: number; classes: string[]; unverified: boolean; note?: string; byPlayers?: boolean }[]
 }
 
 export const ANYWHERE = 'Anywhere'
 
-/** Where to hunt for what the lists shown are missing: each piece not done, under its zone, with every list that wants it. Zones with most to do first. */
-export function targets(views: readonly ClassView[]): Target[] {
+/**
+ * Where to hunt for what the lists shown are missing: each piece not done, under its zone, with every
+ * list that wants it. Zones with most to do first. A piece the page gives no zone goes under the zone
+ * `placed` names (where other players saw it drop), marked as placed so; one zone under two names (the
+ * wiki's "Lower Guk", the game's "The Ruins of Old Guk") is one card, under the name met first.
+ */
+export function targets(views: readonly ClassView[], placed: (item: string) => string | undefined = () => undefined): Target[] {
   const rows = new Map<string, Target['rows'][number] & { zone: string }>()
   for (const c of views)
     for (const v of everyView(c.steps)) {
       if (v.done || !v.step.item || v.parts.length) continue
-      const key = `${v.step.zone ?? ''}|${itemKey(v.step.item)}`
+      const byPlayers = v.step.zone ? undefined : placed(v.step.item)
+      const zone = v.step.zone ?? byPlayers ?? ANYWHERE
+      const key = `${zoneKey(zone)}|${itemKey(v.step.item)}`
       const r = rows.get(key) ?? {
-        zone: v.step.zone ?? ANYWHERE,
+        zone,
         name: v.name,
         how: v.step.how,
         have: v.have,
         need: v.need,
         classes: [],
         unverified: !!v.step.unverified,
-        ...(v.step.note ? { note: v.step.note } : {})
+        ...(v.step.note ? { note: v.step.note } : {}),
+        ...(byPlayers ? { byPlayers: true } : {})
       }
       if (!r.classes.includes(listName(c))) r.classes.push(listName(c))
       rows.set(key, r)
     }
   const by = new Map<string, Target>()
   for (const { zone, ...r } of rows.values()) {
-    const t = by.get(zone) ?? { zone, rows: [] }
+    const k = zone === ANYWHERE ? ANYWHERE : zoneKey(zone)
+    const t = by.get(k) ?? { zone, rows: [] }
     t.rows.push(r)
-    by.set(zone, t)
+    by.set(k, t)
   }
   for (const t of by.values()) t.rows.sort((a, b) => a.name.localeCompare(b.name))
   return [...by.values()].sort((a, b) => Number(a.zone === ANYWHERE) - Number(b.zone === ANYWHERE) || b.rows.length - a.rows.length || a.zone.localeCompare(b.zone))
