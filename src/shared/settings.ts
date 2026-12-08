@@ -277,6 +277,8 @@ export interface AppSettings {
   achievementCues: boolean
   /** A Windows notification when a named a Hunter achievement still wants dies (Live's Hunter card). */
   hunterToasts: boolean
+  /** A message to the player's phone, through a Discord webhook, when they loot an item named on the Loot page. */
+  lootAlerts: LootAlertSettings
   /**
    * The game-start commands UI skins offer (src/core/skinBuild.ts) that the player has switched on, each
    * kept exactly as it was shown (startKey): a skin whose file names another command runs nothing.
@@ -293,6 +295,15 @@ export interface AppSettings {
   groupHealth: GroupHealthSettings
   factionPlan: FactionPlanSettings
   setup: SetupFlags
+}
+
+/** The Loot page's phone alert: a Discord message when you loot an item named here. */
+export interface LootAlertSettings {
+  enabled: boolean
+  /** A Discord webhook's address ("https://discord.com/api/webhooks/…"), or empty. Never put in a bug report. */
+  discordWebhook: string
+  /** The items to be told about, by name ("Batfang Headband"); any +N of one matches. */
+  items: string[]
 }
 
 // ---------- the faction plan (Factions › Plan) ----------

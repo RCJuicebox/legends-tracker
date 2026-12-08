@@ -13,6 +13,7 @@ import {
 import { DEFAULT_ACHIEVEMENT_OPTIONS, DEFAULT_METER_OPTIONS, minOpacity } from '../../shared/overlays'
 import { parseColours } from '../groupHealth'
 import { isSkinName } from '../skinBuild'
+import { isDiscordWebhook } from '../discord'
 import { Obj, isCharacterKey, isFullPath, isObj, isRecordKey, stringsArg } from './args'
 
 // settings.json: every page's settings, the character records and the faction plan's choices, and the field checks the other files share.
@@ -73,6 +74,26 @@ export function sameKind(v: unknown, fb: unknown): boolean {
   if (Array.isArray(fb)) return Array.isArray(v)
   if (fb === null) return v === null
   return typeof v === typeof fb && Array.isArray(v) === Array.isArray(fb)
+}
+
+/** The Loot page's phone alert: only a Discord webhook's address is kept as one. */
+function lootAlerts(v: unknown, fb: AppSettings['lootAlerts'] | undefined): AppSettings['lootAlerts'] {
+  const base = fb ?? { enabled: false, discordWebhook: '', items: [] }
+  if (!isObj(v)) return base
+  const url = typeof v.discordWebhook === 'string' ? v.discordWebhook.trim() : base.discordWebhook
+  return {
+    enabled: bool(v.enabled, base.enabled),
+    discordWebhook: url === '' || isDiscordWebhook(url) ? url : base.discordWebhook,
+    items: Array.isArray(v.items)
+      ? [
+          ...new Set(
+            stringsArg(v.items, 100, 80)
+              .map((x) => x.trim())
+              .filter(Boolean)
+          )
+        ]
+      : (base.items ?? [])
+  }
 }
 
 /**
@@ -427,6 +448,7 @@ export function sanitizeSettings(v: unknown, fb: AppSettings): AppSettings | nul
     hotkeys: bool(v.hotkeys, fb.hotkeys),
     achievementCues: bool(v.achievementCues, fb.achievementCues),
     hunterToasts: bool(v.hunterToasts, fb.hunterToasts ?? true),
+    lootAlerts: lootAlerts(v.lootAlerts, fb.lootAlerts),
     skinStartCommands: Array.isArray(v.skinStartCommands) ? stringsArg(v.skinStartCommands, 20, 24000) : (fb.skinStartCommands ?? []),
     liveModels: bool(v.liveModels, fb.liveModels ?? false),
     modules: modules(v.modules, fb.modules),

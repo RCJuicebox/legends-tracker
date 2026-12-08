@@ -418,6 +418,8 @@ export interface Invokes {
   'loot:byMob': () => MobDrops[]
   /** What the starred recipes take, by ingredient's item key: each recipe and how many a batch takes (FEAT-036). */
   'trade:wanted': () => Record<string, { product: string; count: number }[]>
+  /** The Loot page's phone alert: a test message to the Discord webhook typed in. */
+  'lootAlerts:test': (url: string) => { ok: boolean; error?: string }
   /** Whether a wanted Hunter named that dies starts its respawn timer by itself (FEAT-038). */
   'hunter:autoTimers': (on: boolean) => boolean
   'buffs:get': () => BuffView
@@ -745,6 +747,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'loot:offers': true,
   'loot:byMob': true,
   'trade:wanted': true,
+  'lootAlerts:test': true,
   'hunter:autoTimers': true,
   'buffs:get': true,
   'buffs:setWanted': true,

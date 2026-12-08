@@ -47,7 +47,17 @@ describe('saveBugReport', () => {
     writeFileSync(join(h.dir, 'schema.json'), '{"settings.json":3}')
     writeFileSync(join(h.dir, 'crash', 'reports', 'a.dmp'), 'dump')
     const ctx = {
-      store: { dir: h.dir, settings: { get: () => ({ logFile, installDir: game }) }, buffs: { get: () => ({ people: { ostrevan: {} } }) } }
+      store: {
+        dir: h.dir,
+        settings: {
+          get: () => ({
+            logFile,
+            installDir: game,
+            lootAlerts: { enabled: true, discordWebhook: 'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz', items: [] }
+          })
+        },
+        buffs: { get: () => ({ people: { ostrevan: {} } }) }
+      }
     }
     const { saveBugReport } = await import('../../src/main/bugReport')
     const file = join(h.dir, 'report.zip')
@@ -55,7 +65,8 @@ describe('saveBugReport', () => {
     const files = await unzip(file)
     expect(Object.keys(files).sort()).toEqual(['README.txt', 'crash.dmp', 'diagnostics.txt', 'log-tail.txt', 'main.log', 'schema.json', 'settings.json'])
     const all = Object.values(files).join('\n')
-    for (const name of ['Quixly', 'Vandrel', 'my secret']) expect(all).not.toContain(name)
+    for (const name of ['Quixly', 'Vandrel', 'my secret', 'api/webhooks']) expect(all).not.toContain(name)
+    expect(files['settings.json']).toContain('"discordWebhook": "(set)"')
     expect(files['diagnostics.txt']).toMatch(/^Character [A-Z][a-z]+_neriak: level 50$/)
     expect(files['log-tail.txt']).toContain("tells you, '…'")
     expect(files['schema.json']).toBe('{"settings.json":3}')

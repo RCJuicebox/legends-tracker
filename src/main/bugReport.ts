@@ -9,6 +9,7 @@ import { diagnostics } from './diagnostics'
 import { listLogs } from './game'
 import { logDir } from './log'
 import type { AppContext } from './context'
+import type { AppSettings } from '../shared/types'
 
 // "Save bug report…" (FEAT-039): one zip with what a bug report needs, the player and guild names in it
 // swapped for the test characters' and the Windows user's folder taken out, ready to attach to an issue.
@@ -74,7 +75,10 @@ export async function saveBugReport(ctx: AppContext, file: string): Promise<{ na
   }
   const schema = await readText(join(ctx.store.dir, 'schema.json'))
   if (schema !== null) text('schema.json', schema)
-  text('settings.json', clean(JSON.stringify(settings, null, 2)))
+  // The Discord webhook is a key to the player's channel: a report says only whether one is set.
+  const alerts = settings.lootAlerts as AppSettings['lootAlerts'] | undefined
+  const shown = alerts ? { ...settings, lootAlerts: { ...alerts, discordWebhook: alerts.discordWebhook ? '(set)' : '' } } : settings
+  text('settings.json', clean(JSON.stringify(shown, null, 2)))
   if (logLines.length > 1) text('log-tail.txt', clean(logLines.join('\n')))
   const dump = await newestDump()
   if (dump) zip.addFile(dump, 'crash.dmp')

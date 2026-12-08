@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Loot: a phone alert when you loot an item you want.** Name the items on the Loot page (Batfang Headband, say; any +N of one counts) and give it a Discord webhook: when you loot one, by hand or by the game's auto-loot, a message reaches Discord on your phone, with where it came from and what auto-loot did with it. "Send a test" checks the webhook. Bug reports never include the webhook.
+
 ## 2.34.0 (2026-12-07)
 
 - **Gear › What can go: find the gear you can get rid of.** A new Gear tab works out the best use of everything you own for every trio of three classes (560 of them) under each of the Balanced, Tank, Melee and Caster roles, at level 50 with your race and stats, and lists what none of those sets wears. Each piece is judged twice, as merged now and as if merged to +10 (motes take any item there), and it stays if either way wears it, so an unmerged item that would be best at +10 is kept, and so is one you have already merged high. Each trio's weapons count as often as its classes swing them: the offhand only when they dual wield. The list is grouped by where each piece is: bag by bag and slot by slot, bank slot by bank slot, Storage A to Z as the game lists it, and on your pet. **Keep** takes an item off the list for good (Kept by you, with Undo, puts it back), and Gear's "Where everything is" marks what can go.

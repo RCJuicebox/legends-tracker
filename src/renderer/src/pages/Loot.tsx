@@ -4,11 +4,12 @@ import { useInvoke, useItemInfo, useLootView, useVisibleInterval } from '../hook
 import { useRemembered } from '../remember'
 import { actDone } from '../toast'
 import { wikiUrl } from '../../../core/format'
-import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, ToggleChip } from '../components/ui'
+import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, Tabs, ToggleChip } from '../components/ui'
 import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type LootEntry, type LootOutcome, type WorthFrom } from '../../../core/loot'
 import { itemKey } from '../../../core/inventory'
 import type { ItemInfo } from '../../../shared/types'
 import { NotWatching } from '../components/NotWatching'
+import { LootAlertCard } from '../components/LootAlertCard'
 
 // What has dropped, session by session, with a line on what each item is for and a link to its
 // page. The looking-up is the Gear page's: eqlwiki, cached a week.
@@ -38,7 +39,37 @@ const WORTH_FROM: Record<WorthFrom, string> = {
   wiki: "the wiki's merchant value, before charisma and faction"
 }
 
+type LootTab = 'loot' | 'alert'
+const TABS: readonly (readonly [LootTab, string])[] = [
+  ['loot', 'Loot'],
+  ['alert', 'Phone alert']
+]
+
 export function Loot() {
+  const [tab, setTab] = useRemembered<LootTab>('loot.tab', 'loot')
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Loot</h1>
+          <p>
+            {tab === 'alert'
+              ? 'A Discord message to your phone when you loot an item you name here.'
+              : 'Everything looted, newest first, by session: what each item is, from its page on eqlwiki, and a link there or to Allakhazam for the rest. The last hour of the log is read in when watching starts.'}
+          </p>
+        </div>
+      </div>
+      <NotWatching what={tab === 'alert' ? 'your loot' : 'new loot and sales'} />
+      <Tabs className="mb-16" label="Loot view" value={tab} onChange={setTab} tabs={TABS} />
+      {/* The panel's own heading, for heading navigation from "Loot". */}
+      <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
+      {tab === 'alert' ? <LootAlertCard /> : <LootRecord />}
+    </>
+  )
+}
+
+/** The Loot tab: everything looted, by session or by mob. */
+function LootRecord() {
   const q = useLoot()
   const view = q.data
   const [filter, setFilter] = useState('')
@@ -88,18 +119,6 @@ export function Loot() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Loot</h1>
-          <p>
-            Everything looted, newest first, by session: what each item is, from its page on eqlwiki, and a link there or to Allakhazam for the rest. The last hour of the log is
-            read in when watching starts.
-          </p>
-        </div>
-      </div>
-
-      <NotWatching what="new loot and sales" />
-
       <div className="card row mb-16">
         <Segmented
           label="Show loot"

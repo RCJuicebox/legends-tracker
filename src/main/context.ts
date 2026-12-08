@@ -49,6 +49,7 @@ import { TradeFavorites } from './tradeFavorites'
 import { LiveAchievements } from './liveAchievements'
 import { NpcPages } from './sources/npcPages'
 import { GroupHealth } from './groupHealth'
+import { LootAlerts } from './lootAlerts'
 import type { AppFeature } from './appFeature'
 import { SkillHistory, skillConsumer } from './skillHistory'
 import { AaHistory, aaConsumer } from './aaHistory'
@@ -416,7 +417,7 @@ export function createContext(): AppContext {
   ctx.epics = features.epics
   ctx.reincarnation = features.reincarnation
   ctx.crawl = features.crawl
-  ctx.features = [ctx.factions, ctx.slayer, ctx.hunter, ctx.sky, ctx.epics, ctx.reincarnation, ctx.crawl, ctx.liveAchievements, new GroupHealth()]
+  ctx.features = [ctx.factions, ctx.slayer, ctx.hunter, ctx.sky, ctx.epics, ctx.reincarnation, ctx.crawl, ctx.liveAchievements, new GroupHealth(), new LootAlerts()]
 
   ctx.refreshOverlayVisibility = () =>
     ctx.overlays.setShown(
