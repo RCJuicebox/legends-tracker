@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.37.0 (2026-12-08)
 
 - **Level 55.** The tracker's level cap is 55 for Rulers of Kunark: the level boxes on Stats, the spells your trio can cast, and Buffs' offers from every class go up to it. Reincarnation still plans at level 50, as it came; nothing has said yet whether it moves to 55.
 
