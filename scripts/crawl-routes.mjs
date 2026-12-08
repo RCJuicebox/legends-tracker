@@ -24,6 +24,7 @@ const TAKP = JSON.parse(readFileSync(new URL('../src/shared/game/takpSpawns.json
  * them, with why. `with`: a rare TAKP has no spot for, found where another is. `start`: the label on
  * the game's map the run starts by. `floors`: the zone's depths top first, each from the height it
  * starts at (the last has no bottom), cut where the game's map has no lines between two levels.
+ * `notAsked`: named a crawl does not ask for, so a run leaves them out even when a /con calls them rare.
  * `avoid`: mobs no place to sit may have in sight (a raid boss the nearest-mob key would pick).
  * `sitUnder`: places to sit whose mobs are under this level come first (the player's ask, 2026-11-19: 40 at
  * first, then 50 once mobs in their forties proved no trouble).
@@ -43,13 +44,12 @@ const ZONES = {
     sitUnder: 50,
     also: [
       { name: 'a golden haired mermaid', why: 'con' },
-      { name: 'Auraline', why: 'con' },
       { name: 'Cauldronbubble', why: 'con' },
       { name: 'Estrella of Gloomwater', why: 'guess' },
-      // The tainted and the corrupted seahorse were guessed rares at first: a crawl does not ask for them (the player, 2026-11-20).
-      { name: 'Nyrein the Beguiled', why: 'guess' },
-      { name: 'Priestess Auraia', why: 'guess' }
-    ]
+      { name: 'Nyrein the Beguiled', why: 'guess' }
+    ],
+    // The seahorses, guessed at first, by the player 2026-11-20; the other two 2026-12-03 (a /con calls Auraline rare all the same).
+    notAsked: ['tainted seahorse', 'corrupted seahorse', 'Priestess Auraia', 'Auraline']
   }
 }
 
@@ -689,6 +689,7 @@ for (const [short, conf] of Object.entries(ZONES)) {
     start: start.map(round),
     floors: conf.floors.map(([name, from]) => ({ name, from })),
     stops: outStops,
+    ...(conf.notAsked ? { notAsked: conf.notAsked } : {}),
     ...(conf.sitUnder ? { sitUnder: conf.sitUnder } : {}),
     camps: outCamps,
     dist: seq.map((i) => seq.map((j) => (i === j || j === 0 ? 0 : round(d[i][j]))))

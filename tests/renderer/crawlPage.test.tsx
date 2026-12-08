@@ -185,7 +185,7 @@ it('shows the places to sit on a view of their own: those under the level wanted
 it('ticks the stops of a run in hand and marks the next', async () => {
   answer = { ...answer, marked: false, here: true, run: { instance: 'Kedge Keep 1 (Awakened)', startedAt: 1, killed: { 'fierce impaler': 5 }, up: { cauldronbubble: 6 } } }
   const { host, done } = await draw()
-  expect(seen(host)).toContain('Run in hand: 1 of 11 stops')
+  expect(seen(host)).toContain('Run in hand: 1 of 10 stops')
   const steps = [...host.querySelectorAll('.fp-step')]
   expect(steps[0].querySelector('.fp-num')?.textContent).toBe('✓')
   expect(steps[0].querySelector('.cr-dead')).not.toBeNull()

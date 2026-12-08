@@ -97,6 +97,8 @@ export interface CrawlRoute {
   floors: CrawlFloor[]
   /** In the order to visit them. */
   stops: CrawlStop[]
+  /** Named a crawl does not ask for: a run leaves them out, even when a /con calls them rare. */
+  notAsked?: string[]
   /** How far each stop is from each other by the open ways (row and column 0 are the start), in the stops' order. */
   dist: number[][]
   /** The zone's places to sit: those with enough spots under `sitUnder` first, then the rest, each by the most spots in sight. */
@@ -326,6 +328,9 @@ export const newRun = (instance: string, at: number): CrawlRun => ({ instance, s
 /** A name as the route, the log's kills and a /con all have it. */
 export const rareKey = mobKey
 
+/** Whether a crawl of the route leaves a named out (notAsked), by its rareKey. */
+const notAsked = (route: CrawlRoute, k: string): boolean => !!route.notAsked?.some((n) => rareKey(n) === k)
+
 /** "Auraline - a rare creature - glares at you threateningly -- looks like quite a gamble. (Lvl: 50)": the rare a /con named. */
 const RARE_CON = /^\*?(.+?) - a rare creature - /
 export const rareCon = (text: string): string | null => RARE_CON.exec(text)?.[1] ?? null
@@ -346,10 +351,11 @@ export const CRAWL_DONE = /^You have completed the Dungeon Crawl/
 export function readRunLine(route: CrawlRoute, run: CrawlRun, text: string, at: number): CrawlRun {
   if (CRAWL_DONE.test(text)) return { ...run, doneAt: at }
   const rare = rareCon(text)
-  if (rare) return run.killed[rareKey(rare)] ? run : { ...run, up: { ...run.up, [rareKey(rare)]: at } }
+  if (rare) return run.killed[rareKey(rare)] || notAsked(route, rareKey(rare)) ? run : { ...run, up: { ...run.up, [rareKey(rare)]: at } }
   const mob = slainMob(text)
   if (!mob) return run
   const k = rareKey(mob)
+  if (notAsked(route, k)) return run
   if (!route.stops.some((s) => s.rares.some((r) => rareKey(r.name) === k)) && !run.up[k]) return run
   const { [k]: _was, ...up } = run.up
   return { ...run, killed: { ...run.killed, [k]: at }, up }
@@ -430,12 +436,13 @@ export function crawlView(route: CrawlRoute, run: CrawlRun | null, zone: string)
     stops: route.stops.length,
     visited: visitedAt.filter(Boolean).length,
     rares: names.size,
-    killed: Object.keys(killed).length,
+    // A run saved before a named was left out may still hold it.
+    killed: Object.keys(killed).filter((k) => !notAsked(route, k)).length,
     ...(next >= 0 ? { next: { ...row(next), length: away } } : {}),
     ahead: visitedAt.flatMap((at, i) => (next >= 0 && i > next && !at ? [row(i)] : [])).slice(0, AHEAD),
     passed: visitedAt.flatMap((at, i) => (i < last && !at ? [row(i)] : [])).filter((r) => r.rares.length),
     // A rare the route does not know, which a /con called rare this run and is not dead yet.
-    also: Object.keys(up).filter((k) => !names.has(k)),
+    also: Object.keys(up).filter((k) => !names.has(k) && !notAsked(route, k)),
     ...(run?.doneAt ? { done: true } : {})
   }
 }

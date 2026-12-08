@@ -119,7 +119,7 @@ describe('a crawl run followed from the log', () => {
     expect(spoken).toHaveBeenLastCalledWith(said('Move to Coralyn Kelpmaiden.'))
     // A rare seen up at a stop after its move was said, then killed: the same stop is not said twice.
     say('You have slain Estrella of Gloomwater!')
-    expect(spoken).toHaveBeenLastCalledWith(said('Move to Priestess Auraia.'))
+    expect(spoken).toHaveBeenLastCalledWith(said('Move to Cauldronboil.'))
     const times = spoken.mock.calls.length
     say('Nyrein the Beguiled - a rare creature - glares at you threateningly -- looks like quite a gamble. (Lvl: 52)')
     say('You have slain Nyrein the Beguiled!')

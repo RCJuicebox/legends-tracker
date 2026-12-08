@@ -226,6 +226,17 @@ describe('a crawl run', () => {
     expect(follow(after, 'A golden haired mermaid - a rare creature - scowls at you, ready to attack -- looks kind of dangerous. (Lvl: 40)')).toBe(after)
   })
 
+  it('leaves out a named the crawl does not ask for, whatever a /con calls it', () => {
+    const left = { ...route, notAsked: ['Auraline'] }
+    const start = newRun('Kedge Keep 1 (Awakened)', 500)
+    const con = 'Auraline - a rare creature - glares at you threateningly -- looks like quite a gamble. (Lvl: 50)'
+    expect(readRunLine(left, start, con, 1000)).toBe(start)
+    expect(readRunLine(left, start, 'You have slain Auraline!', 1000)).toBe(start)
+    // A run saved with it does not count it.
+    const saved = { ...start, killed: { auraline: 5, 'fierce impaler': 6 }, up: { auraline: 5 } }
+    expect(crawlView(left, saved, saved.instance)).toMatchObject({ killed: 1, also: [] })
+  })
+
   it('ends when the game says the crawl is completed, and with every stop visited has no next', () => {
     const run = follow(
       newRun('Kedge Keep 1 (Awakened)', 500),
