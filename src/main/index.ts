@@ -19,6 +19,7 @@ import { isOwnPage } from './push'
 import { log, logDir } from './log'
 import { defaultPlacement, overlayScale } from '../shared/overlays'
 import { filesSetAside } from './storeCore'
+import { overlaysAtWork } from '../shared/modules'
 
 if (primaryInstance) {
   // Building the context reads every settings file; a throw there must end this copy, not leave a
@@ -116,7 +117,8 @@ async function start(ctx: AppContext): Promise<void> {
     )
   }
   if (store.settingsFresh) placeOverlaysForNewInstall(ctx)
-  ctx.overlays.apply(store.settings.get().overlays)
+  // An overlay of a module that is off (the meter, Respawns) is not shown (FEAT-044).
+  ctx.overlays.apply(overlaysAtWork(store.settings.get().overlays, store.settings.get().modules))
   ctx.overlays.followDisplays()
   ctx.watcher.start()
   ctx.updater.start()

@@ -8,6 +8,8 @@ import { log } from '../../src/main/log'
 import type { BoardTimer } from '../../src/core/timers'
 import type { MoteSession, MoteState } from '../../src/core/motes'
 import type { FeedItem, MoteStock } from '../../src/shared/types'
+import { respawnTrigger } from '../../src/core/respawns'
+import type { Trigger } from '../../src/shared/triggers'
 import { tempDir } from '../tempDir'
 import { sleep, waitFor } from '../helpers'
 
@@ -452,5 +454,65 @@ describe('Engine', () => {
     await engine.rebuildMoteHistory()
     await first
     expect(feed.some((f) => f.text === 'Already reading your logs.')).toBe(true)
+  })
+
+  // FEAT-044: the Damage Meter, Loot and Respawns as modules, sharing one reading of the fights.
+  describe('with the Damage Meter, Loot or Respawns switched off', () => {
+    const stamp = (offset: number) => {
+      const t = new Date(Date.now() + offset * 1000)
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      const p = (n: number) => String(n).padStart(2, '0')
+      return `[${days[t.getDay()]} ${months[t.getMonth()]} ${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())} ${t.getFullYear()}]`
+    }
+    const RATMAN = respawnTrigger({ name: 'a ratman', seconds: 600, overlay: 'respawns', warnSec: 0, announce: false })
+
+    async function play(modules: Record<string, boolean>, lines: string[]) {
+      const logFile = join(logs, 'eqlog_Kelwyn_neriak.txt')
+      await fs.writeFile(logFile, '')
+      const made = makeEngine({ logFile, stock: { counts: {}, item: { name: 'Indicolite Bracer +4', lvl: 4, xp: 0, to: 5 }, autoAdd: true } })
+      made.store.settings.set({ ...made.store.settings.get(), modules })
+      ;(made.store.triggers as { set(v: Trigger[]): void }).set([RATMAN])
+      made.engine.reconfigure()
+      await made.engine.startWatching()
+      await tailing(made.engine)
+      await fs.appendFile(logFile, lines.map((l, i) => `${stamp(i)} ${l}`).join('\r\n') + '\r\n')
+      await waitFor(() => made.engine.meter.fights.length > 0 && !made.engine.meter.fights[0].open, 10_000)
+      return made
+    }
+    const FIGHT = ['You punch a ratman for 48 points of damage.', 'You have slain a ratman!']
+    const LOOT = ["--You have looted a Rat Ear from a ratman's corpse.--", 'You looted an Indicolite Bracer +4 from Reward Chest to create an Indicolite Bracer +6']
+
+    it('still reads the fights, and the meter says nothing on the feed', async () => {
+      const { engine, feed } = await play({ meter: false }, [...FIGHT, 'You have been slain by a ratman!'])
+      expect(engine.meter.fights.map((f) => f.name.toLowerCase())).toContain('a ratman')
+      await sleep(300)
+      expect(feed.filter((f) => f.kind === 'fight')).toEqual([])
+    })
+
+    it('keeps no loot list with Loot off, but a merge looted into an item still reaches the planner', async () => {
+      const { engine, feed } = await play({ loot: false }, [...FIGHT, ...LOOT])
+      await waitFor(() => engine.stock.view().item.lvl === 6, 10_000)
+      expect(engine.loot.snapshot().entries).toEqual([])
+      // The merge planner's own line stays (Motes is always on); the loot list's "Looted …" lines do not.
+      expect(feed.filter((f) => f.kind === 'loot').map((f) => f.text)).toEqual(['Merge planner: Indicolite Bracer +6 is +6 by your log.'])
+    })
+
+    it('keeps the loot list with Loot on', async () => {
+      const { engine } = await play({}, [...FIGHT, ...LOOT])
+      await waitFor(() => engine.loot.snapshot().entries.length === 2, 10_000)
+    })
+
+    it('learns no respawn and starts no respawn timer with Respawns off, and ends those running when it goes off', async () => {
+      const off = await play({ respawns: false }, FIGHT)
+      expect(Object.keys(off.store.respawns.get())).toEqual([])
+      expect(off.engine.board.get('trigger:respawn-a-ratman|a ratman')).toBeUndefined()
+
+      const on = await play({}, FIGHT)
+      await waitFor(() => !!on.engine.board.get('trigger:respawn-a-ratman|a ratman'), 10_000)
+      on.store.settings.set({ ...on.store.settings.get(), modules: { respawns: false } })
+      on.engine.reconfigure()
+      expect(on.engine.board.get('trigger:respawn-a-ratman|a ratman')).toBeUndefined()
+    })
   })
 })

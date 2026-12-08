@@ -1,7 +1,7 @@
 import { clock, duration, num } from '../../../core/format'
 import { ago } from '../api'
 import { useActions, useLive, useSettled } from '../state'
-import { useAchievementTrack, useLootView } from '../hooks'
+import { useAchievementTrack, useLootView, useModule } from '../hooks'
 import { remember } from '../remember'
 import { useCombat } from '../combat'
 import { useNow } from './TimerBars'
@@ -140,7 +140,9 @@ export function QuietLogNotice({ go }: { go: Go }) {
 /** The fight in hand (or the last one) and the session so far, with the meter a click away. */
 export function FightSummary({ go }: { go: Go }) {
   const snap = useCombat()
-  const lootQ = useLootView()
+  // The coin is the loot list's: with Loot off there is none to show (FEAT-044).
+  const lootOn = useModule('loot')
+  const lootQ = useLootView(lootOn)
   useNow(1000)
   const fight = snap?.liveFight ?? null
   const last = snap?.fights[0]
@@ -168,7 +170,7 @@ export function FightSummary({ go }: { go: Go }) {
         </span>
         <span className="sub">
           {session
-            ? [`${clock(durationSec(session))}`, `coin ${fmtCoin((coin?.corpse ?? 0) + (coin?.sales ?? 0))}`, ...sessionPace(session, Date.now())].join(' · ')
+            ? [`${clock(durationSec(session))}`, ...(lootOn ? [`coin ${fmtCoin((coin?.corpse ?? 0) + (coin?.sales ?? 0))}`] : []), ...sessionPace(session, Date.now())].join(' · ')
             : 'no session yet'}
         </span>
       </button>

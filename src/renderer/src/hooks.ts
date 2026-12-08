@@ -64,9 +64,12 @@ export function useVisibleInterval(fn: () => void, ms: number, active = true): v
   }, [visible])
 }
 
-/** The loot list, as the main process pushes it: whole, or the entries added since (mergeLoot). */
-export function useLootView(): Invoked<LootView> {
-  const q = useInvoke('loot:get')
+/**
+ * The loot list, as the main process pushes it: whole, or the entries added since (mergeLoot). Asked
+ * for only while `on`: a page that is always there passes whether Loot is at work (FEAT-044).
+ */
+export function useLootView(on = true): Invoked<LootView> {
+  const q = useInvoke(on ? 'loot:get' : null)
   const setData = q.setData
   useEffect(() => api.on('state:loot', (v: LootView) => setData((had) => mergeLoot(had, v))), [setData])
   return q

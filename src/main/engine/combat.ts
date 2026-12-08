@@ -2,7 +2,7 @@ import { clock, num } from '../../core/format'
 import { createReadStream } from 'node:fs'
 import { zoneEntered, type LogLine } from '../../core/logLine'
 import { CombatMeter, durationMs, SAME_NAME_MS, summarize as summarizeFight } from '../../core/combatMeter'
-import { LootLedger } from '../../core/loot'
+import { LootLedger, parseLootLine } from '../../core/loot'
 import { RespawnLog, respawnView, type RespawnFallback, type RespawnView } from '../../core/respawns'
 import { deathText, durationSec } from '../../core/combatView'
 import { PROOF_MS, TrioProof } from '../../core/trioProof'
@@ -17,6 +17,7 @@ import { Backlog, Throttled } from '../../core/throttle'
 import type { SpellBook } from '../../core/spells'
 import { LandingIndex } from '../../core/spellLandings'
 import type { CombatSnapshot, Segment } from '../../shared/types'
+import { moduleOn, type ModuleId } from '../../shared/modules'
 import type { EngineOutputs, EngineStore, LootView } from './contracts'
 import type { EngineFeature } from './feature'
 import type { Notifier } from './notifier'
@@ -53,6 +54,11 @@ export interface TrioVerdicts {
  * The damage meter, the loot ledger and the respawn log, which all read the same lines and file what
  * they find under the meter's fights and sessions. Recent fights are read back from the log when
  * watching starts, with live lines held until that is done so everything is seen in order.
+ *
+ * Each of the three is an optional module (FEAT-044). The fights are read whatever the switches say:
+ * Live's session card, Motes › Next and Gear's worn-effect values go by them, and the loot ledger and
+ * the respawn log go by the meter's sessions and its idea of who is a mob. Off, the Damage Meter says
+ * no fight or death on the feed and keeps no Best DPS; Loot keeps no list; Respawns learns nothing.
  */
 export class CombatFeed implements EngineFeature {
   readonly id = 'combat'
@@ -105,6 +111,8 @@ export class CombatFeed implements EngineFeature {
     this.meter = new CombatMeter(this.meterConfig(), {
       onChange: () => this.combatOut.mark(),
       onFightEnd: (f) => {
+        // Best DPS and the feed's fight lines are the Damage Meter's: with it off, neither.
+        if (!this.on('meter')) return
         // Long enough to be one of your best: judged once the log has gone PROOF_MS past it, history too.
         if (f.mine && durationMs(f) >= MIN_FIGHT_SEC * 1000 && !this.pending.includes(f)) this.pending.push(f)
         // Fights read from history are not news. Said once it is over for good: another of the same
@@ -118,7 +126,7 @@ export class CombatFeed implements EngineFeature {
         }, SAME_NAME_MS + 250).unref?.()
       },
       onDeath: (fight, killer, at) => {
-        if (!this.backlog.active) this.notifier.pushFeed('fight', deathText(fight, killer, at))
+        if (!this.backlog.active && this.on('meter')) this.notifier.pushFeed('fight', deathText(fight, killer, at))
       }
     })
     this.respawns = new RespawnLog(store.respawns.get(), {
@@ -134,6 +142,11 @@ export class CombatFeed implements EngineFeature {
     })
   }
 
+  /** Whether one of the three modules is at work (src/shared/modules.ts). */
+  private on(id: ModuleId): boolean {
+    return moduleOn(id, this.store.settings.get().modules)
+  }
+
   /** Fights said in the feed, so one taken up again is said once. */
   private said = new WeakSet<Segment>()
   private measuredAt = 0
@@ -145,7 +158,7 @@ export class CombatFeed implements EngineFeature {
    */
   private measure(snap: CombatSnapshot): void {
     const now = Date.now()
-    if (!this.meter.fighting || this.backlog.active || now - this.measuredAt < MEASURE_MS) return
+    if (!this.meter.fighting || this.backlog.active || now - this.measuredAt < MEASURE_MS || !this.on('meter')) return
     this.measuredAt = now
     const started = performance.now()
     const kb = JSON.stringify(snap).length / 1024
@@ -225,10 +238,24 @@ export class CombatFeed implements EngineFeature {
     }
     const ev = this.meter.handle(line)
     const buff = this.buffs.handle(line.text, line.time)
-    this.respawns.handle(line, this.meter.currentZone || this.hooks.zone(), ev)
+    if (this.on('respawns')) this.respawns.handle(line, this.meter.currentZone || this.hooks.zone(), ev)
     const c = line.text.charCodeAt(0)
-    const loot = (c === 89 || c === 45) && this.loot.handle(line, this.meter.currentZone, this.meter.sessionAt(line.time).id)
+    const lootLine = c === 89 || c === 45
+    if (lootLine && !this.on('loot')) return !!ev || buff || this.mergedOnly(line)
+    const loot = lootLine && this.loot.handle(line, this.meter.currentZone, this.meter.sessionAt(line.time).id)
     return !!ev || buff || loot
+  }
+
+  /**
+   * With Loot off, the one loot line still wanted: an item looted straight into a merge, which the merge
+   * planner follows (LT-740) and Motes is always on.
+   */
+  private mergedOnly(line: LogLine): boolean {
+    if (!line.text.startsWith('You looted ')) return false
+    const ev = parseLootLine(line.text)
+    if (ev?.kind !== 'loot' || ev.outcome !== 'merged' || !ev.into) return false
+    if (!this.backlog.active) this.hooks.merged?.(ev.into, line.time)
+    return true
   }
 
   /**
@@ -322,8 +349,8 @@ export class CombatFeed implements EngineFeature {
       if (this.pending.length) this.settle(now)
     }
     this.combatOut.tick(now)
-    this.lootOut.tick(now)
-    this.respawnsOut.tick(now)
+    if (this.on('loot')) this.lootOut.tick(now)
+    if (this.on('respawns')) this.respawnsOut.tick(now)
   }
 
   /** The page shows which mobs have timers, so it hears when the triggers change. */

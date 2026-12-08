@@ -21,7 +21,7 @@ const GROUP_LEAD: Record<NavGroup, string> = {
 
 /** What is always part of the app, by group: said so the list of switches is not taken for the whole app. */
 const CORE: Record<NavGroup, string> = {
-  Play: 'Live, Damage Meter, Loot and Respawns',
+  Play: 'Live',
   Character: 'Stats, Gear and Motes',
   Goals: 'Achievements',
   Cues: 'Spell Timers, Buffs and Triggers'

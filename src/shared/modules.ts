@@ -1,4 +1,4 @@
-import type { AppSettings } from './settings'
+import type { AppSettings, OverlayConfig } from './settings'
 
 // The app's optional modules, in one list both processes read. The sidebar and Settings › Modules are
 // drawn from it, and the main process asks it before a module is given a log line, a lap of the clock,
@@ -49,11 +49,46 @@ export interface ModuleDef {
 
 export const MODULES = [
   {
+    id: 'meter',
+    label: 'Damage Meter',
+    group: 'Play',
+    page: 'meter',
+    defaultOn: true,
+    channels: ['bestDps:'],
+    summary: 'Every fight’s damage, healing and DPS by who did it, your sessions, Best DPS for each trio, and the meter overlay.',
+    stops:
+      'Its page and overlay, Best DPS, and the fight and death lines on the Live feed. The fights are still read, because Live’s session card, Motes › Next and Gear’s worn-effect values go by them.'
+  },
+  {
+    id: 'loot',
+    label: 'Loot',
+    group: 'Play',
+    page: 'loot',
+    defaultOn: true,
+    channels: ['loot:'],
+    summary: 'What dropped and who took it, session by session, with coin, drop rates by mob and the prices chat asks.',
+    stops:
+      'Its page, the loot lines on the Live feed and the coin on Live’s session card: the loot list is no longer kept. An item looted straight into a merge still reaches the merge planner.'
+  },
+  {
+    id: 'respawns',
+    label: 'Respawns',
+    group: 'Play',
+    page: 'respawns',
+    defaultOn: true,
+    channels: ['respawns:'],
+    summary: 'How long each mob takes to come back, from your kills, with a timer on the Respawns overlay when one you chose dies.',
+    stops:
+      'Its page, learning respawn times from your kills, and the respawn timers you set: those running end at once. The times learned so far stay, and Slayer and Hunter still read them; the overlay stays while Hunter is on.'
+  },
+  {
     id: 'lootalerts',
     label: 'Loot phone alert',
     group: 'Play',
     where: 'Loot › Phone alert',
     defaultOn: true,
+    // Its settings are a tab of the Loot page.
+    requires: ['loot'],
     channels: ['lootAlerts:'],
     summary:
       'A message to your phone, through a Discord webhook, when you loot an item you named. For drops you wait hours for and do not want to miss while away from the keyboard.',
@@ -330,3 +365,21 @@ export function channelRefusal(channel: string, switches: ModuleSwitches): strin
 
 /** The switches with one module set. Its dependants keep their own switches: they wait, and come back with it. */
 export const withModule = (switches: ModuleSwitches, id: ModuleId, on: boolean): Record<string, boolean> => ({ ...switches, [id]: on })
+
+/**
+ * The module an overlay belongs to, while every one of them is off it is not shown: a meter overlay is
+ * the Damage Meter's, and the Respawns overlay its own module's and Hunter's, whose respawn timers it draws.
+ */
+export function overlayModules(c: Pick<OverlayConfig, 'id' | 'kind'>): readonly ModuleId[] {
+  if (c.kind === 'meter') return ['meter']
+  if (c.id === 'respawns') return ['respawns', 'hunter']
+  return []
+}
+
+/** The overlays as they are shown: one whose modules are all off is not, whatever its own switch says. */
+export function overlaysAtWork<T extends Pick<OverlayConfig, 'id' | 'kind' | 'visible'>>(configs: readonly T[], switches: ModuleSwitches): T[] {
+  return configs.map((c) => {
+    const mods = overlayModules(c)
+    return c.visible && mods.length && !anyModuleOn(mods, switches) ? { ...c, visible: false } : c
+  })
+}

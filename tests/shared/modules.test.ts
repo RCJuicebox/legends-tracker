@@ -13,6 +13,7 @@ import {
   pagesOff,
   switchedOn,
   withModule,
+  overlaysAtWork,
   type ModuleDef
 } from '../../src/shared/modules'
 import { defaultSettings } from '../../src/main/storeCore'
@@ -39,7 +40,8 @@ describe('the module list', () => {
   })
 
   it('gives a page of its own only to a page the sidebar has, and a channel family only where channels are', () => {
-    const pages = FEATURE_PAGES.map((p) => p.id as string).concat('tradeskills')
+    // The app's own pages a module has: Tradeskills, and the three that share one fight reading (FEAT-044).
+    const pages = FEATURE_PAGES.map((p) => p.id as string).concat('tradeskills', 'meter', 'loot', 'respawns')
     for (const m of defs) {
       if (m.page) expect(pages, `${m.id}'s page`).toContain(m.page)
       for (const family of m.channels ?? []) {
@@ -96,7 +98,20 @@ describe('whether a module is at work', () => {
       expect(switchedOn(m.id, undefined)).toBe(m.defaultOn)
     }
     // What the app did before modules could be switched stays on, and Collections (Dan, 2026-12-07); the other planners added as optional stay off.
-    expect(ids.filter((id) => moduleOn(id, {}))).toEqual(['lootalerts', 'community', 'tradeskills', 'crawl', 'factions', 'slayer', 'hunter', 'collections', 'screencues'])
+    expect(ids.filter((id) => moduleOn(id, {}))).toEqual([
+      'meter',
+      'loot',
+      'respawns',
+      'lootalerts',
+      'community',
+      'tradeskills',
+      'crawl',
+      'factions',
+      'slayer',
+      'hunter',
+      'collections',
+      'screencues'
+    ])
     expect(moduleOn('sky', { sky: true })).toBe(true)
     expect(moduleOn('slayer', { slayer: false })).toBe(false)
   })
@@ -170,6 +185,41 @@ describe('what goes with a module', () => {
   })
 })
 
+describe('the Damage Meter, Loot and Respawns (FEAT-044)', () => {
+  it('refuse their own channels while off, but never the fight reading other pages share', () => {
+    const allThree = { meter: false, loot: false, respawns: false }
+    expect(channelOff('bestDps:get', allThree)?.id).toBe('meter')
+    expect(channelOff('loot:byMob', allThree)?.id).toBe('loot')
+    expect(channelOff('respawns:get', allThree)?.id).toBe('respawns')
+    for (const c of ['combat:get', 'combat:segment', 'combat:newSession']) expect(channelOff(c, allThree)).toBeNull()
+  })
+
+  it('take their pages out of the sidebar, and the phone alert waits for Loot', () => {
+    expect(pagesOff({ meter: false, loot: false }).map((m) => m.id)).toEqual(expect.arrayContaining(['meter', 'loot']))
+    expect(moduleState('lootalerts', { loot: false })).toMatchObject({ kind: 'waiting' })
+  })
+
+  it('hide their overlays, the Respawns one only once Hunter is off too, and leave the switch as the player set it', () => {
+    const configs = [
+      { id: 'meter', kind: 'meter' as const, visible: true },
+      { id: 'meter-2', kind: 'meter' as const, visible: true },
+      { id: 'respawns', kind: 'timers' as const, visible: true },
+      { id: 'targets', kind: 'timers' as const, visible: true }
+    ]
+    const shown = (switches: Record<string, boolean>) =>
+      overlaysAtWork(configs, switches)
+        .filter((c) => c.visible)
+        .map((c) => c.id)
+    expect(shown({})).toEqual(['meter', 'meter-2', 'respawns', 'targets'])
+    expect(shown({ meter: false })).toEqual(['respawns', 'targets'])
+    expect(shown({ respawns: false })).toEqual(['meter', 'meter-2', 'respawns', 'targets'])
+    expect(shown({ respawns: false, hunter: false })).toEqual(['meter', 'meter-2', 'targets'])
+    // Hunter waits while Slayer is off, and so leaves the overlay to Respawns alone.
+    expect(shown({ respawns: false, slayer: false })).toEqual(['meter', 'meter-2', 'targets'])
+    expect(configs.every((c) => c.visible)).toBe(true)
+  })
+})
+
 // A page that is always there must not call a channel that can be refused, or it would show an error
 // with a module off: every call to a module's channel is in that module's own files, or in one of the
 // few places that ask the module first (listed here with why).
@@ -186,6 +236,13 @@ describe('who calls a module’s channels', () => {
     'renderer/src/components/LootAlertCard.tsx': ['lootalerts'],
     // Triggers › Health and mana: a tab only while the module is on.
     'renderer/src/components/GroupHealthCard.tsx': ['screencues'],
+    // The three pages that share the fight reading are the app's own, not a feature folder (FEAT-044).
+    'renderer/src/pages/Loot.tsx': ['loot'],
+    'renderer/src/pages/Respawns.tsx': ['respawns'],
+    // Damage Meter › Best DPS: a tab of the meter's own page.
+    'renderer/src/components/MeterBest.tsx': ['meter'],
+    // useLootView asks for the loot list only when told Loot is on (Live's session card asks useModule first).
+    'renderer/src/hooks.ts': ['loot'],
     // Achievements asks for the Slayer plan only while Slayer is on.
     'renderer/src/pages/Achievements.tsx': ['slayer'],
     // Other players' figures: asked for only while Community data is on (useModule), by the pages that show them.

@@ -47,7 +47,7 @@ import type { CrawlGuide } from '../features/crawl/main'
 import { BestDpsStore } from './bestDps'
 import { MemorizedSpells, memorizedConsumer } from './memorizedSpells'
 import { CONSUMER_MODULES, createFeatures, FEATURE_CONSUMERS } from '../features/main'
-import { anyModuleOn, channelRefusal } from '../shared/modules'
+import { anyModuleOn, channelRefusal, overlaysAtWork } from '../shared/modules'
 import { LogHistory, type HistoryWhere } from './sources/logHistory'
 import { TradeFavorites } from './tradeFavorites'
 import { LiveAchievements } from './liveAchievements'
@@ -496,8 +496,10 @@ export function createContext(): AppContext {
       windows.applyTheme()
     }
     if (next.hotkeys !== prev.hotkeys) ctx.applyHotkeys()
-    // A mute, a meter header click or a theme change leaves the overlays as they were: no regrouping.
-    if (JSON.stringify(next.overlays) !== JSON.stringify(prev.overlays)) ctx.overlays.apply(next.overlays)
+    // A mute, a meter header click or a theme change leaves the overlays as they were: no regrouping. An
+    // overlay of a module that is off (the meter, Respawns) is not shown, and comes back with it (FEAT-044).
+    const shownNow = overlaysAtWork(next.overlays, next.modules)
+    if (JSON.stringify(shownNow) !== JSON.stringify(overlaysAtWork(prev.overlays, prev.modules))) ctx.overlays.apply(shownNow)
     ctx.refreshOverlayVisibility()
     windows.audioConfig()
     ctx.engine.reconfigure()
@@ -546,7 +548,8 @@ export function createContext(): AppContext {
     if (!store.settings.get().hotkeys) return
     for (const [accel, run] of [
       [HOTKEYS.mute, () => ctx.toggleMute()],
-      [HOTKEYS.newSession, () => void ctx.engine.combat.newSession()],
+      // A new session is the meter's and the loot list's: it does nothing while both are off (FEAT-044).
+      [HOTKEYS.newSession, () => void (anyModuleOn(['meter', 'loot'], store.settings.get().modules) && ctx.engine.combat.newSession())],
       [HOTKEYS.arrange, () => ctx.setArranging(!ctx.overlays.isArranging)]
     ] as const) {
       if (!globalShortcut.register(accel, run)) ctx.hotkeysTaken.push(accel)

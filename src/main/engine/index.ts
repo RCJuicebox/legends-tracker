@@ -8,6 +8,7 @@ import { SpellTracker } from '../../core/spellTracker'
 import type { QuickBuffLanding } from '../castHistory'
 import { TriggerEngine } from '../../core/triggers'
 import { respawnTriggerId } from '../../core/respawns'
+import { moduleOn } from '../../shared/modules'
 import { MoteTracker, fragmentChecked, fragmentName, moteName, type MoteKey } from '../../core/motes'
 import { PetGearReader, petSummonName } from '../../core/pets'
 import { IllusionWatch } from '../../core/selfWho'
@@ -37,6 +38,9 @@ import { perf } from '../perf'
 import type { TailerStats } from '../../core/tailer'
 
 export type { EngineEnv, EngineOutputs, EngineStore, MoteView, Speaker } from './contracts'
+
+/** What every respawn timer's trigger id begins with (core/respawns.ts, respawnTriggerId). */
+const RESPAWN_TRIGGER = respawnTriggerId('')
 
 /** This PC's log quiet this long, its game closed, before another PC's is followed. */
 const MAIN_QUIET_MS = 60_000
@@ -443,9 +447,24 @@ export class Engine {
     this.tracker?.configure(this.trackerConfig())
     // Charm pets on or off changes whose every past blow was: the fights on record are read again.
     if (this.combat.applySettings() && this.status.watching) void this.rebuildCombat(this.settings.combat.historyMinutes)
-    this.triggers.load(this.store.triggers.get(), characterName(this.playedLog))
+    this.loadTriggers(characterName(this.playedLog))
     for (const f of this.features) f.reconfigure?.()
     this.emitStatus()
+  }
+
+  /** Whether Respawns was at work when the triggers were last loaded: going off ends its timers. */
+  private respawnsWere = true
+
+  /**
+   * The triggers the engine runs: with Respawns off (FEAT-044), not the respawn timers made on its page,
+   * and those running end at once, as Hunter's do when it goes off.
+   */
+  private loadTriggers(character: string): void {
+    const respawns = moduleOn('respawns', this.settings.modules)
+    const all = this.store.triggers.get()
+    this.triggers.load(respawns ? all : all.filter((t) => !t.id.startsWith(RESPAWN_TRIGGER)), character)
+    if (this.respawnsWere && !respawns) this.endTimers(`trigger:${RESPAWN_TRIGGER}`)
+    this.respawnsWere = respawns
   }
 
   // ---- watching ----
@@ -478,7 +497,7 @@ export class Engine {
     this.combat.trio.setSelf(this.status.character)
     // The spells memorized in this character's logs, read now: until they are, a cast proves nothing of the trio.
     this.env.memorized?.(this.characterKey(), '')
-    this.triggers.load(this.store.triggers.get(), this.status.character)
+    this.loadTriggers(this.status.character)
     this.status.zone = zone
     this.tracker?.setZone(zone)
     this.follower.follow(logFile, this.env.pollMs ?? (this.archive.gameRunning ? LIVE_POLL_MS : IDLE_POLL_MS))

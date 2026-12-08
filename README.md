@@ -1181,11 +1181,21 @@ sessions under the meter, and what Spell Timers tracks and says by default on Sp
 ### Modules
 
 The parts of the app you can do without, each with a switch, listed under the sidebar group it belongs
-to: **Loot phone alert** (Play); **Tradeskills** and **Dungeon crawls** (Character); **Factions**,
-**Slayer**, **Hunter**, [Plane of Sky](#plane-of-sky), [Epics](#epics), **Spell Quests** and
-[Reincarnation](#reincarnation) and [Collections](#collections) (Goals); **Health and mana cues** (Cues). Live, Damage Meter, Loot,
-Respawns, Stats, Gear, Motes, Achievements, Spell Timers, Buffs and Triggers are the app itself and
-are always on. Everything the app did before it had switches is on until you turn it off; Plane of
+to: **Damage Meter**, **Loot**, **Respawns**, **Loot phone alert** and **Community data** (Play);
+**Tradeskills** and **Dungeon crawls** (Character); **Factions**, **Slayer**, **Hunter**, [Plane of
+Sky](#plane-of-sky), [Epics](#epics), **Spell Quests**, [Reincarnation](#reincarnation) and
+[Collections](#collections) (Goals); **Health and mana cues** (Cues). Live, Stats, Gear, Motes,
+Achievements, Spell Timers, Buffs and Triggers are the app itself and are always on.
+
+The Damage Meter, Loot and Respawns share one reading of the fights, which goes on whatever their
+switches say: Live's session card, Motes › Next and Gear's worn-effect values go by the fights. With
+the Damage Meter off, its page and overlays, Best DPS and the fight and death lines on the Live feed
+stop. With Loot off, no loot list is kept and Live's session card shows no coin; an item looted
+straight into a merge still reaches the merge planner, and Loot phone alert waits for it. With
+Respawns off, it learns no respawn times from your kills and the respawn timers made on its page do
+not start (those running end); the times learned so far stay for Slayer and Hunter, and the Respawns
+overlay stays while Hunter is on, since Hunter's timers draw there. An overlay whose module is off says
+so on Settings › Overlays. Everything the app did before it had switches is on until you turn it off; Plane of
 Sky, Epics, Spell Quests and Reincarnation are off until you turn them on.
 
 A module that is off does no work, and is not merely hidden: its page leaves the sidebar (or its tab

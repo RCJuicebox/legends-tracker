@@ -165,7 +165,8 @@ export class HunterPlanner implements AppFeature {
     if (!m || !w || !this.brokenFile.get().autoTimers || w.zone !== ctx.engine.status.zone) return false
     const named = w.names.get(bareName(m[1]))
     if (!named) return false
-    if (ctx.store.triggers.get().some((t) => t.id === respawnTriggerId(named.name) && t.enabled)) return true
+    // A respawn timer of the player's own runs only while Respawns is on (FEAT-044): off, Hunter times it.
+    if (modulesOn(ctx, 'respawns') && ctx.store.triggers.get().some((t) => t.id === respawnTriggerId(named.name) && t.enabled)) return true
     const overlays = ctx.store.settings.get().overlays
     const overlay = overlays.some((o) => o.id === 'respawns') ? 'respawns' : 'targets'
     const say = named.name.replace(/`/g, '')

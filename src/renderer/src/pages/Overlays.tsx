@@ -6,6 +6,7 @@ import { useModule } from '../hooks'
 import { BUILTIN_OVERLAYS } from '../constants'
 import { ConfirmButton, Field, Icon, NumberInput, Switch } from '../components/ui'
 import type { MeterOverlayOptions, OverlayConfig } from '../../../shared/types'
+import { MODULES, anyModuleOn, overlayModules } from '../../../shared/modules'
 import { DEFAULT_ACHIEVEMENT_OPTIONS, DEFAULT_METER_OPTIONS, defaultPlacement, minOpacity, newOverlaySpot, type WorkArea } from '../../../shared/overlays'
 
 /** Where overlays can go on the screen this window is on. */
@@ -104,6 +105,12 @@ export function Overlays() {
     crawl: useModule('crawl')
   }
   const overlays = useSettled((s) => s.settings.overlays)
+  const switches = useSettled((s) => s.settings.modules)
+  /** The modules an overlay waits for, by name, when every one of them is off (FEAT-044); '' when it may show. */
+  const waitsFor = (o: OverlayConfig): string => {
+    const mods = overlayModules(o)
+    return mods.length && !anyModuleOn(mods, switches) ? andList(mods.map((id) => MODULES.find((m) => m.id === id)?.label ?? id)) : ''
+  }
   const overlaysOnlyWithGame = useSettled((s) => s.settings.overlaysOnlyWithGame)
   const update = (id: string, patch: Partial<OverlayConfig>, debounceMs?: number) =>
     patchSettings((s) => ({ ...s, overlays: s.overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)) }), { debounceMs })
@@ -167,6 +174,12 @@ export function Overlays() {
               <span className="spacer" />
               <Switch on={o.visible} onChange={(v) => update(o.id, { visible: v })} title="Show this overlay" label={`Show ${o.name}`} />
             </div>
+            {waitsFor(o) && (
+              <p className="notice small mb-12">
+                Not shown while {waitsFor(o)} {overlayModules(o).length > 1 ? 'are' : 'is'} switched off; it comes back when you turn {overlayModules(o).length > 1 ? 'one' : 'it'}{' '}
+                on under Settings › Modules.
+              </p>
+            )}
             <div className="stack gap-12">
               <Field label="Name">
                 <input value={o.name} onChange={(e) => update(o.id, { name: e.target.value }, TYPING_SAVE_MS)} />
