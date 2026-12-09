@@ -181,7 +181,9 @@ function StatCards({ go }: { go: Go }) {
       <button className="card stat card-button" onClick={() => go('motes', 'runs')}>
         <span className="label">{crawl ? (crawl.kind === 'manual' ? 'Run motes' : 'Instance run motes') : 'Motes today'}</span>
         <span className="value">
-          {crawl ? `${totalMotes(crawl.motes)} · ${perHour(totalMotes(crawl.motes), sessionHours(crawl, now))}/h` : totalMotes(motes?.daily[localDay(now)] ?? {})}
+          {crawl
+            ? `${totalMotes(crawl.motes) + totalMotes(crawl.fragments ?? {})} · ${perHour(totalMotes(crawl.motes) + totalMotes(crawl.fragments ?? {}), sessionHours(crawl, now))}/h`
+            : totalMotes(motes?.daily[localDay(now)] ?? {}) + totalMotes(motes?.dailyFragments?.[localDay(now)] ?? {})}
         </span>
         <span className="sub">{crawl ? `${crawl.pausedSince ? 'Paused · ' : ''}${crawl.name}` : 'no run in progress'}</span>
       </button>

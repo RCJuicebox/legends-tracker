@@ -52,10 +52,14 @@ const VALUE_HINT =
   'Counted in Infinitesimal motes. Two of a rank combine into one of the next, so each rank is worth double the one below: Minor 2, Lesser 4, Potential 8, Major 16, Greater 32, Superior 64, Grand 128. ' +
   'A Fragment of Potential counts for what it gives a spell, twice its rank’s mote: Infinitesimal 2, Potential 16, Superior 128.'
 
-/** "and 3 fragments" after a mote count, or nothing. */
-function andFragments(c: MoteCounts | undefined): string {
-  const n = totalMotes(c ?? {})
-  return n ? ` and ${n} fragment${n === 1 ? '' : 's'}` : ''
+/** Motes and fragments together: the count a run shows, as its rank chips do. */
+function looted(motes: MoteCounts, fragments: MoteCounts | undefined): number {
+  return totalMotes(motes) + totalMotes(fragments ?? {})
+}
+
+/** "2 motes and 1 fragment, " when the count holds fragments, or nothing. */
+function split(motes: string | number, fragments: string | number): string {
+  return Number(fragments) ? `${motes} motes and ${fragments} fragment${Number(fragments) === 1 ? '' : 's'}, ` : ''
 }
 
 export function perHour(n: number, hours: number): string {
@@ -215,9 +219,9 @@ export function MoteRuns() {
           <div className="grid three mb-12">
             <div className="stat">
               <span className="label">Today</span>
-              <span className="value">{totalMotes(today)}</span>
+              <span className="value">{looted(today, todayFragments)}</span>
               <span className="sub" title={VALUE_HINT}>
-                {andFragments(todayFragments) ? `motes${andFragments(todayFragments)}, ` : ''}worth {haulValue(today, todayFragments)} Infinitesimal motes
+                {split(totalMotes(today), totalMotes(todayFragments))}worth {haulValue(today, todayFragments)} Infinitesimal motes
               </span>
             </div>
             <div className="stat">
@@ -227,9 +231,10 @@ export function MoteRuns() {
             </div>
             <div className="stat">
               <span className="label">Crawl average</span>
-              <span className="value">{perHour(crawlMotes, crawlHours)}/h</span>
+              <span className="value">{perHour(crawlMotes + crawlFragments, crawlHours)}/h</span>
               <span className="sub" title={VALUE_HINT}>
-                {crawlFragments ? `motes and ${perHour(crawlFragments, crawlHours)} fragments, ` : ''}worth {perHour(crawlValue, crawlHours)} Infinitesimal motes an hour
+                {crawlFragments ? `${perHour(crawlMotes, crawlHours)} motes and ${perHour(crawlFragments, crawlHours)} fragments, ` : ''}worth {perHour(crawlValue, crawlHours)}{' '}
+                Infinitesimal motes an hour
               </span>
             </div>
           </div>
@@ -280,7 +285,7 @@ function ByPlace({ sessions, now }: { sessions: MoteSession[]; now: number }) {
                   <td>{p.name}</td>
                   <td className="mono">{p.runs}</td>
                   <td className="mono nowrap">{duration(p.hours * 3600)}</td>
-                  <td className="mono">{perHour(totalMotes(p.motes), p.hours)}</td>
+                  <td className="mono">{perHour(looted(p.motes, p.fragments), p.hours)}</td>
                   <td className="mono">{perHour(haulValue(p.motes, p.fragments), p.hours)}</td>
                   <td className="nowrap">{top && top.n > 0 ? `${top.r.name || 'Potential'} ${perHour(top.n, p.hours)}/h` : '—'}</td>
                 </tr>
@@ -317,14 +322,14 @@ function ActiveSession({ a }: { a: MoteSession | null | undefined }) {
             </div>
             <div className="stat">
               <span className="label">Motes</span>
-              <span className="value">{totalMotes(a.motes)}</span>
+              <span className="value">{looted(a.motes, a.fragments)}</span>
               <span className="sub" title={VALUE_HINT}>
-                {andFragments(a.fragments) ? `motes${andFragments(a.fragments)}, ` : ''}worth {haulValue(a.motes, a.fragments)} Infinitesimal motes
+                {split(totalMotes(a.motes), totalMotes(a.fragments ?? {}))}worth {haulValue(a.motes, a.fragments)} Infinitesimal motes
               </span>
             </div>
             <div className="stat">
               <span className="label">Per hour</span>
-              <span className="value">{perHour(totalMotes(a.motes), sessionHours(a, now))}</span>
+              <span className="value">{perHour(looted(a.motes, a.fragments), sessionHours(a, now))}</span>
               <span className="sub" title={VALUE_HINT}>
                 worth {perHour(haulValue(a.motes, a.fragments), sessionHours(a, now))} Infinitesimal motes an hour
               </span>
@@ -357,8 +362,8 @@ function SessionTable({ sessions, now }: { sessions: MoteSession[]; now: number 
     where: (s) => s.name,
     type: (s) => s.kind,
     time: hours,
-    motes: (s) => totalMotes(s.motes),
-    perHour: (s) => totalMotes(s.motes) / Math.max(hours(s), 1 / 60),
+    motes: (s) => looted(s.motes, s.fragments),
+    perHour: (s) => looted(s.motes, s.fragments) / Math.max(hours(s), 1 / 60),
     value: (s) => haulValue(s.motes, s.fragments) / Math.max(hours(s), 1 / 60)
   })
   return (
@@ -438,8 +443,8 @@ function SessionTable({ sessions, now }: { sessions: MoteSession[]; now: number 
                     >
                       {clock(h * 3600)}
                     </td>
-                    <td className="mono">{totalMotes(s.motes)}</td>
-                    <td className="mono">{perHour(totalMotes(s.motes), h)}</td>
+                    <td className="mono">{looted(s.motes, s.fragments)}</td>
+                    <td className="mono">{perHour(looted(s.motes, s.fragments), h)}</td>
                     <td className="mono">{perHour(haulValue(s.motes, s.fragments), h)}</td>
                     <td>
                       <ConfirmButton
