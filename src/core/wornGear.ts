@@ -1,10 +1,13 @@
 import { itemKey, mergeLevel, parseStatsBlock, scaledStats, wornTotals, SHIELD_NAME, type ItemStats } from './inventory'
+import { shownStats } from './shownItems'
 import type { CharacterSheet, InventoryView, ItemInfo } from '../shared/types'
 
 // What the worn gear adds up to, for the Gear and Stats pages and the Gear tools.
 
-/** An item's stats at its merge level, if the wiki has it. */
+/** An item's stats at its merge level, if the wiki has it; as the game showed them for an item no source has (shownItems.ts). */
 export function statsFor(items: Record<string, ItemInfo>, name: string): ItemStats | null {
+  const shown = shownStats(name)
+  if (shown) return shown
   const info = items[itemKey(name)]
   return info?.found ? scaledStats(parseStatsBlock(info.statsblock), mergeLevel(name)) : null
 }

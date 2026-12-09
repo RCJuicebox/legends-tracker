@@ -6,6 +6,7 @@ import { ERA_ORDER, eraOf, zoneEras } from '../../../core/gearFinder'
 import { procOf, procRateOf, wornEffectOf } from '../../../core/itemEffects'
 import { withRaceFix, withWeaponFix, type CatalogItem } from '../../../core/wikiItem'
 import { withTakpFocus } from '../../../core/takpFoci'
+import { withShownItems } from '../../../core/shownItems'
 import type { CatalogState } from '../../../shared/ipc'
 
 // The catalog's items as the gear tools read them: eras (crafted ones from their ingredients), the
@@ -44,16 +45,18 @@ export function useCatalogItems(state: CatalogState | null, shownEras: string[])
   useEffect(() => api.on('state:recipes', (p: { busy: boolean }) => !p.busy && reloadCraft()), [reloadCraft])
   const rawItems = state?.file?.items
   // And race lines the wiki has wrong are put right (RACE_FIXES), weapon lines it lacks put in
-  // (WEAPON_FIXES), and a focus its page does not name is filled in from TAKP's item data (takpFoci.ts).
+  // (WEAPON_FIXES), items no source has added as the game shows them (shownItems.ts), and a focus its page does not name is filled in from TAKP's item data (takpFoci.ts).
   const items = useMemo(() => {
     if (!rawItems) return undefined
     const had = fixedItems.get(rawItems)
     if (had && had.made === craftQ.data) return had.items
     const made = craftQ.data ?? {}
-    const fixedAll = rawItems.map((it) => {
-      const fixed = withTakpFocus(withWeaponFix(withRaceFix(it)))
-      return !fixed.era && made[fixed.title] ? { ...fixed, craftEras: made[fixed.title] } : fixed
-    })
+    const fixedAll = withShownItems(
+      rawItems.map((it) => {
+        const fixed = withTakpFocus(withWeaponFix(withRaceFix(it)))
+        return !fixed.era && made[fixed.title] ? { ...fixed, craftEras: made[fixed.title] } : fixed
+      })
+    )
     fixedItems.set(rawItems, { made: craftQ.data, items: fixedAll })
     return fixedAll
   }, [rawItems, craftQ.data])

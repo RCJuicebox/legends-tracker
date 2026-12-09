@@ -5,6 +5,7 @@ import { remember, useRemembered } from '../remember'
 import { CLASS_TABLE } from '../../../shared/game/classes'
 import { num } from '../../../core/format'
 import { itemKey, parseStatsBlock } from '../../../core/inventory'
+import { isShownItem } from '../../../core/shownItems'
 import { isMergeSpare, storageMarksOf } from '../../../core/storageMarks'
 import {
   allTrios,
@@ -85,7 +86,8 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   const fullPieces = useMemo(
     () =>
       atSweepMerge(m.pieces, (name) => {
-        const c = byKey.get(itemKey(name))
+        // An item known only as the game showed it has no base to merge from: it keeps its own.
+        const c = isShownItem(name) ? undefined : byKey.get(itemKey(name))
         return c ? parseStatsBlock(c.statsblock) : null
       }),
     [m.pieces, byKey]
