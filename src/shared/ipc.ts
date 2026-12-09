@@ -31,6 +31,7 @@ import type { LootSnapshot, MobDrops } from '../core/loot'
 import type { ServerStatusView } from '../core/serverStatus'
 import type { MeleeProfile } from '../core/meleeTally'
 import type { MoteState } from '../core/motes'
+import type { VoidWeek } from '../core/voidWeekly'
 import type { PetGearReading, PetProfile, PetSpellOption } from '../core/pets'
 import type { RespawnTimerSpec, RespawnView, SpawnLink } from '../core/respawns'
 import type { MyClass, SpellCastRow } from '../core/spellMotes'
@@ -465,6 +466,8 @@ export interface Invokes {
   'pet:profile': (spell: string, force?: boolean) => { spell: string; profile: PetProfile | null }
 
   'motes:get': () => MoteView
+  /** This week's Void rewards for the character being played, or null with none. */
+  'motes:void': () => VoidWeek | null
   'motes:start': () => void
   'motes:stop': () => void
   'motes:pause': (at?: number) => void
@@ -813,6 +816,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'pet:state': true,
   'pet:profile': true,
   'motes:get': true,
+  'motes:void': true,
   'motes:start': true,
   'motes:stop': true,
   'motes:pause': true,

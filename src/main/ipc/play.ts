@@ -106,6 +106,11 @@ export function registerPlayIpc(ctx: AppContext): void {
   handle('buffs:setWanted', (list) => engine.setWantedBuffs(Array.isArray(list) ? stringsArg(list, 2000, 120) : null))
 
   handle('motes:get', () => engine.moteView())
+  // The Void's weekly rewards the played character has had this week, from its logs.
+  handle('motes:void', async () => {
+    const key = ctx.characterKey()
+    return isCharacterKey(key) ? ctx.voidGifts.week(ctx.historyOf(key)) : null
+  })
   handle('motes:start', () => engine.motes.startManual(Date.now()))
   handle('motes:stop', () => engine.motes.stop(Date.now()))
   handle('motes:pause', (at) => engine.motes.pause(typeof at === 'number' && Number.isFinite(at) ? at : Date.now(), Date.now()))

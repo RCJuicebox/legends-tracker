@@ -4463,6 +4463,20 @@ input[aria-invalid='true'] {
   color: var(--green-text);
 }
 
+/* Motes › Runs, This week's Void rewards: a row an item, its boxes as a raid lockout's. */
+.void-week {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content max-content max-content 1fr;
+  gap: 8px 14px;
+  align-items: center;
+}
+.void-week li {
+  display: contents;
+}
+
 /* Plan › Slayer: an achievement's count on its step, as a thin bar beside the numbers (LT-653). */
 .sl-count-bar {
   display: inline-block;

@@ -60,6 +60,7 @@ import { modulesOn, type AppFeature } from './appFeature'
 import { SkillHistory, skillConsumer } from './skillHistory'
 import { AaHistory, aaConsumer } from './aaHistory'
 import { ZoneHistory, zoneConsumer } from './zoneHistory'
+import { VoidHistory, voidConsumer } from './voidHistory'
 import { PetStore, PetWiki } from './pets'
 import { isGameRunning, listLogs, logIsIn } from './game'
 import { LogFolders, otherArchiveDir } from './logFolders'
@@ -147,6 +148,8 @@ export interface AppContext {
   aaHistory: AaHistory
   /** The zones each character's log has entered, for the Exploration achievements (LT-732). */
   zoneVisits: ZoneHistory
+  /** The Void's weekly rewards each character's log has seen handed over, for Motes › Runs. */
+  voidGifts: VoidHistory
   /** Achievements over time: the log's completions and a snapshot of each export (FEAT-032). */
   achievementHistory: AchievementHistory
   tradeFavorites: TradeFavorites
@@ -244,6 +247,7 @@ export function createContext(): AppContext {
       skills: skillConsumer,
       aas: aaConsumer,
       zones: zoneConsumer,
+      voids: voidConsumer,
       completions: completionsConsumer,
       memorized: memorizedConsumer,
       ...FEATURE_CONSUMERS
@@ -295,6 +299,7 @@ export function createContext(): AppContext {
     skills: new SkillHistory(logHistory, 'skills'),
     aaHistory: new AaHistory(logHistory, 'aas'),
     zoneVisits: new ZoneHistory(logHistory, 'zones'),
+    voidGifts: new VoidHistory(logHistory, 'voids'),
     achievementHistory: new AchievementHistory(store.dir, logHistory, 'completions'),
     tradeFavorites: new TradeFavorites(join(dataDir, 'tradeskills.json')),
     inventoryFiles: new InventoryFiles(

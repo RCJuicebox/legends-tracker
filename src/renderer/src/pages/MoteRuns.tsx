@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { duration, num1, round, timeOfDay, when } from '../../../core/format'
 import { api, clock } from '../api'
-import { useInvoke } from '../hooks'
+import { useInvoke, useVisibleInterval } from '../hooks'
 import { act } from '../toast'
 import { useNow } from '../components/TimerBars'
-import { ConfirmButton, FilterBox, Icon, Info, Pending, ShowingSome, type Sort, sortRows, SortTh } from '../components/ui'
+import { ConfirmButton, FilterBox, Icon, Info, Pending, ShowingSome, type Sort, sortRows, SortTh, Tip } from '../components/ui'
 import { useRemembered } from '../remember'
 import {
   FRAGMENT_RANKS,
@@ -247,10 +247,73 @@ export function MoteRuns() {
         </div>
       </div>
 
+      <VoidWeekCard now={now} />
+
       <ByPlace sessions={view.sessions} now={now} />
 
       <SessionTable sessions={view.sessions} now={now} />
     </>
+  )
+}
+
+/** How often the Void card asks again: the log is read from where it left off, so this costs little. */
+const VOID_POLL_MS = 20_000
+
+/**
+ * This week's Void rewards (src/core/voidWeekly.ts): a box for each the weekly tasks give, ticked as the
+ * log sees one handed over, cleared at the weekly reset, as Plan › Slayer does a raid lockout's kills.
+ */
+function VoidWeekCard({ now }: { now: number }) {
+  const q = useInvoke('motes:void')
+  useVisibleInterval(q.reload, VOID_POLL_MS)
+  const week = q.data
+  // Past the reset with the last answer still shown: ask again rather than show last week's ticks.
+  const stale = !!week && now >= week.end
+  const reload = q.reload
+  useEffect(() => {
+    if (stale) reload()
+  }, [stale, reload])
+  if (!week || stale) return null
+  return (
+    <div className="card mb-16">
+      <h2>
+        This week’s Void rewards{' '}
+        <Info
+          label="About the Void rewards"
+          text="A voidling’s weekly tasks, one a raid boss: each Potential of the Void task gives a Void-Touched Potential (three a week; three buy a Token of Reincarnation from a voidling), each Fragment of the Void task a Void Fragment of the Beyond (two a week). Ticked from your log as each is handed over; the boxes clear at the weekly reset, Tuesday 11:00 Eastern."
+        />
+      </h2>
+      <ul className="void-week">
+        {week.items.map((it) => {
+          const done = it.got.length
+          const boxes = Math.max(it.perWeek, done)
+          return (
+            <li key={it.name}>
+              <span className="void-name">{it.name}</span>
+              <span className={`sl-pips${done >= it.perWeek ? ' full' : ''}`}>
+                {Array.from({ length: boxes }, (_, i) => {
+                  const g = it.got[i]
+                  return g ? (
+                    <Tip key={i} className="sl-pip on" text={`${g.from ? `${g.from}: ` : ''}${when(g.at, now)}`}>
+                      ✓
+                    </Tip>
+                  ) : (
+                    <span key={i} className="sl-pip" />
+                  )
+                })}
+              </span>
+              <span className="mono small">
+                {done} of {it.perWeek}
+              </span>
+              <span className="small faint">{it.got.flatMap((g) => (g.from ? [g.from] : [])).join(', ')}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="small muted">
+        Resets {when(week.end, now)} (in {duration((week.end - now) / 1000)})
+      </div>
+    </div>
   )
 }
 

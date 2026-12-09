@@ -22,7 +22,7 @@ function BagPreview({ cells, columns }: { cells: number; columns: number }) {
     <div className="bag-preview" style={{ gridTemplateColumns: `repeat(${across}, 7px)` }} aria-hidden>
       {Array.from({ length: lines }, (_, line) => [
         <i key={`b${line}`} className={line === 0 ? 'bag' : 'gap'} />,
-        ...Array.from({ length: Math.min(perLine, contents - line * perLine) }, (_, i) => <i key={`${line}.${i}`} />),
+        ...Array.from({ length: Math.min(perLine, contents - line * perLine) }, (_, i) => <i key={`${line}.${i}`} />)
       ])}
     </div>
   )

@@ -126,6 +126,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'pet:state': args(str, strs, num),
   'pet:profile': args(str, opt(bool)),
   'motes:get': none,
+  'motes:void': none,
   'motes:start': none,
   'motes:stop': none,
   'motes:pause': args(opt(num)),
