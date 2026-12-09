@@ -2,6 +2,22 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.38.0 (2026-12-09)
+
+- **This week's Void rewards on Motes › Runs.** A new card shows a box for each Void-Touched Potential (three a week) and Void Fragment of the Beyond (two a week) a voidling's weekly tasks give, ticked from your log as each is handed over, with the boss whose task gave it, and cleared at the weekly reset, as the Slayer plan's boxes do for a raid lockout's kills. The reset is taken as Tuesday 11:00 Eastern, read from when the voidling has given tasks before.
+
+- **Motes counts include fragments.** A run's count and per hour, Today, Crawl average, the Sessions and By place tables and the Dashboard card counted motes alone, while the rank chips and value counted fragments too. They now count both, and the line under the count splits motes from fragments.
+
+- **Celestial Fists as a weapon.** Legends made Celestial Fists a Hands piece that strikes like a weapon while both hands are empty. The optimiser, the upgrade finder and all-gear mode now count it in both hands, against the weapons it would take out of them, and the Optimize page says why the hands stay empty.
+
+- **Gear knows Blood's Unity.** It is on neither eqlwiki nor eqlegendstools, so the gear tools saw nothing where it is worn; it now counts as its +11 item window reads, Amplification Exaltation included.
+
+- **AAs read right since Rulers of Kunark.** `/alternateadv list` now names an ability twice when a rank is left to buy, and names abilities you have not bought. The held rank is the weaker line, so Natural Durability's HP counts again in Gear, Stats › AAs shows each next rank and the abilities not bought yet, and Reincarnation knows Class Completionist by its new name and the new Race Completionist.
+
+- **Triggers: Not just after.** A trigger can skip its first match within so many seconds after one of its lines, for a buff whose fade prints the line it lands with (Selo's ends with "You slow down." just after "Your feet move faster.").
+
+- **Bags line up.** In a UI skin that draws each bag as a block (JuiceboxUI does), every later line of a bag now starts under its first content slot, with the cell under the bag's own slot left empty, so the lines line up. Tradeskills › Bag layout draws it the same way; rebuild the skin and `/loadskin` to see it.
+
 ## 2.37.1 (2026-12-08)
 
 - **Reincarnation plans at level 55.** Reincarnation now follows the level cap: a reincarnation takes classes and a race at 55, and the XP penalty is on levels 1 to 55. What you said about a class or race being at the cap before Rulers of Kunark went live meant level 50, so every class and the race you play now count as below 55 until you press Levelled on the plan or click them on Setup; until then the plan levels trios to 55 before each reincarnation. Races you don't play are still taken as at the cap.
