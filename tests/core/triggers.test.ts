@@ -257,6 +257,38 @@ describe('trigger conditions and counters (FEAT-030)', () => {
     line('12')
     expect(notes).toHaveLength(1)
   })
+
+  it("skips the first match just after a 'not after' line: Selo's fade reads like a slow landing", () => {
+    const notes: Notification[] = []
+    const board = new TimerBoard({ onChange: () => {}, onNotify: () => {} })
+    const engine = new TriggerEngine(board, { notify: (n) => notes.push(...n), feed: () => {} })
+    const slowed = trig({
+      id: 'slowed',
+      phrases: [{ text: '^You slow down\\.$', regex: true }],
+      when: { notAfter: { phrases: [{ text: 'Your feet move faster.', regex: false }], withinSec: 600 } },
+      actions: [{ type: 'speak', text: 'Slowed', interrupt: true }]
+    })
+    engine.load([slowed], 'Kelwyn')
+    const at = (time: string, text: string) => engine.handle(parseLogLine(`[Tue Dec 08 ${time} 2026] ${text}`)!)
+    // A slow with no Selo's before it.
+    at('15:03:15', 'You slow down.')
+    expect(notes).toHaveLength(1)
+    // Selo's lands twice, then fades: one skip, used up by the fade.
+    at('22:30:06', 'Your feet move faster.')
+    at('22:30:11', 'Your feet move faster.')
+    expect(at('22:36:57', 'You slow down.')).toBe(true)
+    expect(notes).toHaveLength(1)
+    at('22:40:00', 'You slow down.')
+    expect(notes).toHaveLength(2)
+    // A landing long past the window skips nothing, and a reload keeps a skip that is waiting.
+    at('23:00:00', 'Your feet move faster.')
+    at('23:20:00', 'You slow down.')
+    expect(notes).toHaveLength(3)
+    at('23:30:00', 'Your feet move faster.')
+    engine.load([slowed], 'Kelwyn')
+    at('23:36:00', 'You slow down.')
+    expect(notes).toHaveLength(3)
+  })
 })
 
 describe('the shipped Dispelled trigger', () => {

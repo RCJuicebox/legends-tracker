@@ -59,6 +59,12 @@ export interface TriggerWhen {
   /** Only on the n-th match within so many seconds ("the third resist in 20 s"); the count starts again after it fires. */
   count?: { n: number; withinSec: number }
   compare?: TriggerCompare
+  /**
+   * Not its first match within so many seconds after one of these lines: a buff whose fade prints the
+   * trigger's own line ("You slow down." both when a slow lands and when Selo's ends, after "Your feet
+   * move faster."). The match it skips uses it up, whichever of the trigger's phrases it is.
+   */
+  notAfter?: { phrases: Phrase[]; withinSec: number }
 }
 
 export interface TriggerTestResult {

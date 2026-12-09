@@ -64,6 +64,10 @@ interface Compiled {
   lastFired: number
   /** The matches counted toward `when.count`, oldest first. */
   hits: number[]
+  /** `when.notAfter`'s lines, with their guards. */
+  after: { pattern: RegExp; guard: string }[]
+  /** When one of them was last seen, while its skip is not used up; 0 for none. */
+  afterAt: number
 }
 
 /** A guard shorter than this would let nearly every line through: not worth the look. */
@@ -141,14 +145,16 @@ export class TriggerEngine {
     this.character = character
     this.errors = []
     this.enabled = new Map(triggers.filter((t) => t.enabled).map((t) => [t.id, t]))
-    const previous = new Map(this.compiled.map((c) => [c.trigger.id, c.lastFired]))
+    const previous = new Map(this.compiled.map((c) => [c.trigger.id, c]))
     this.compiled = []
     for (const trigger of triggers) {
       if (!trigger.enabled) continue
       try {
         const kept = trigger.phrases.filter((p) => p.text.trim())
         const patterns = kept.map((p) => compilePhrase(p, character))
-        if (patterns.length) this.compiled.push({ trigger, patterns, guards: kept.map(phraseGuard), lastFired: previous.get(trigger.id) ?? 0, hits: [] })
+        const after = (trigger.when?.notAfter?.phrases ?? []).filter((p) => p.text.trim()).map((p) => ({ pattern: compilePhrase(p, character), guard: phraseGuard(p) }))
+        const was = previous.get(trigger.id)
+        if (patterns.length) this.compiled.push({ trigger, patterns, guards: kept.map(phraseGuard), lastFired: was?.lastFired ?? 0, hits: [], after, afterAt: was?.afterAt ?? 0 })
       } catch (e) {
         this.errors.push({ trigger: trigger.name, error: (e as Error).message })
       }
@@ -169,14 +175,31 @@ export class TriggerEngine {
         matched = true
         const captures = { ...(m.groups ?? {}) }
         if (!conditionsHold(c.trigger.when, captures, this.character, this.hooks.state?.() ?? null)) break
+        if (this.skippedAfter(c, line.time)) break
         if (!this.counted(c, line.time)) break
         if (c.trigger.cooldownSec > 0 && line.time - c.lastFired < c.trigger.cooldownSec * 1000) break
         c.lastFired = line.time
         this.fire(c.trigger, captures, line)
         break
       }
+      // Read after the match, so a line that is both arms the skip for the next one.
+      for (const a of c.after) {
+        if (a.guard && !(lower ??= line.text.toLowerCase()).includes(a.guard)) continue
+        if (!a.pattern.test(line.text)) continue
+        c.afterAt = line.time
+        break
+      }
     }
     return matched
+  }
+
+  /** Whether `when.notAfter` skips this match, using the skip up (a stale one goes too). */
+  private skippedAfter(c: Compiled, at: number): boolean {
+    const notAfter = c.trigger.when?.notAfter
+    if (!notAfter || !c.afterAt) return false
+    const skip = at - c.afterAt <= notAfter.withinSec * 1000
+    c.afterAt = 0
+    return skip
   }
 
   /**

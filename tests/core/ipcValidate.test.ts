@@ -262,4 +262,21 @@ describe("a trigger's conditions and its timer's target as kept (FEAT-030, LT-74
     expect(t.actions[0]).toMatchObject({ type: 'timer', target: '{S1}' })
     expect(sanitizeTriggers([{ id: 'b', name: 'B', phrases: ['y'], when: { zone: '', count: { n: 1 } } }])![0].when).toBeUndefined()
   })
+
+  it("keeps a 'not after' condition's phrases, without blank lines, and drops one with none", () => {
+    const [t, u] = sanitizeTriggers([
+      { id: 'a', name: 'A', phrases: ['x'], when: { notAfter: { phrases: ['Your feet move faster.', ' ', { text: '^Haste$', regex: true }], withinSec: 0 } } },
+      { id: 'b', name: 'B', phrases: ['y'], when: { notAfter: { phrases: [''] } } }
+    ])!
+    expect(t.when).toEqual({
+      notAfter: {
+        phrases: [
+          { text: 'Your feet move faster.', regex: false },
+          { text: '^Haste$', regex: true }
+        ],
+        withinSec: 1
+      }
+    })
+    expect(u.when).toBeUndefined()
+  })
 })

@@ -89,6 +89,13 @@ function when(v: unknown): { when?: TriggerWhen } {
     const op = oneOf(v.compare.op, ['>', '>=', '<', '<=', '='] as const, '>')
     out.compare = { snippet: v.compare.snippet.toUpperCase(), op, value: num(v.compare.value, 0, -1e12, 1e12) }
   }
+  if (isObj(v.notAfter)) {
+    const kept = phrases(v.notAfter.phrases)
+      .filter((p) => p.text.trim())
+      .slice(0, 20)
+      .map((p) => ({ text: p.text.slice(0, 500), regex: p.regex }))
+    if (kept.length) out.notAfter = { phrases: kept, withinSec: num(v.notAfter.withinSec, 600, 1, DAY) }
+  }
   return Object.keys(out).length ? { when: out } : {}
 }
 

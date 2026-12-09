@@ -495,7 +495,8 @@ const OPS: TriggerCompare['op'][] = ['>', '>=', '<', '<=', '=']
 
 /**
  * When it may fire beyond its phrases (FEAT-030): a zone, in or out of a fight, which characters, the
- * n-th match in so many seconds, and a number snippet against a value. Each left empty holds always.
+ * n-th match in so many seconds, a number snippet against a value, and lines whose next match it
+ * skips. Each left empty holds always.
  */
 function Conditions({ t, set }: { t: Trigger; set: (patch: Partial<Trigger>) => void }) {
   const w = t.when ?? {}
@@ -580,6 +581,35 @@ function Conditions({ t, set }: { t: Trigger; set: (patch: Partial<Trigger>) => 
               ))}
             </select>
             <NumberInput value={w.compare?.value ?? 0} width={80} label="Value" onChange={(v) => w.compare && setWhen({ compare: { ...w.compare, value: v ?? 0 } })} />
+          </div>
+        </Field>
+        <Field
+          label="Not just after"
+          hint="One phrase per line. The first match within the seconds after one of these lines is skipped: for a buff whose fade reads like the trigger, as Selo's ends with “You slow down.” after “Your feet move faster.” A match of any of the trigger's phrases is skipped, so give the line that fade reads like a trigger of its own."
+        >
+          <div className="row tight">
+            <textarea
+              className="mono"
+              rows={2}
+              value={(w.notAfter?.phrases ?? []).map((p) => p.text).join('\n')}
+              onChange={(e) => {
+                const lines = e.target.value.split('\n')
+                setWhen({
+                  notAfter: lines.some((x) => x.trim())
+                    ? { phrases: lines.map((text, i) => ({ text, regex: w.notAfter?.phrases[i]?.regex ?? false })), withinSec: w.notAfter?.withinSec ?? 600 }
+                    : undefined
+                })
+              }}
+            />
+            <span className="small muted">within</span>
+            <NumberInput
+              value={w.notAfter?.withinSec ?? 600}
+              min={1}
+              width={72}
+              label="Seconds"
+              onChange={(v) => w.notAfter && setWhen({ notAfter: { ...w.notAfter, withinSec: v ?? 600 } })}
+            />
+            <span className="small muted">s</span>
           </div>
         </Field>
       </div>
