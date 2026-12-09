@@ -95,12 +95,17 @@ describe('bag layout', () => {
     expect(parseSkinBuild('S', file({ command: [PY], bagLayout: { defaults: spec.defaults } }))?.bagLayout?.slots).toEqual({ General: 12, Bank: 24, SharedBank: 6 })
   })
 
-  it('lays a bag out: its own slot and its contents, at least the minimum, in lines', () => {
-    // A 24-slot bag, 13 to a line: two lines of 13.
+  it('lays a bag out: its own slot, then its contents beside it, every line starting under the first', () => {
+    // A 24-slot bag, 13 to a line: the bag's slot and two lines of 12.
     expect(bagGrid(bagCells(24, spec), 13)).toEqual({ lines: 2, across: 13 })
+    // A 40-slot crate, 14 to a line: 13 + 13 + 13 + 1.
+    expect(bagGrid(bagCells(40, spec), 14)).toEqual({ lines: 4, across: 14 })
+    expect(bagGrid(bagCells(40, spec), 11)).toEqual({ lines: 4, across: 11 })
     // An 8-slot bag keeps room for 10: one line of 11.
     expect(bagGrid(bagCells(8, spec), 11)).toEqual({ lines: 1, across: 11 })
     expect(bagGrid(bagCells(0, spec), 6)).toEqual({ lines: 2, across: 6 })
+    // Fewer than two to a line leaves no room for contents: two it is.
+    expect(bagGrid(bagCells(10, spec), 1)).toEqual({ lines: 10, across: 2 })
   })
 
   it('keeps only bag slots the export names and numbers the skin can draw', () => {

@@ -127,7 +127,7 @@ function parseBagLayoutSpec(v: unknown): BagLayoutSpec | undefined {
   if (!defaults || typeof defaults !== 'object') return undefined
   const d = defaults as Record<string, unknown>
   const s = (slots && typeof slots === 'object' ? slots : {}) as Record<string, unknown>
-  if (!BAG_KINDS.every((k) => wholeIn(d[k], 1, max))) return undefined
+  if (!BAG_KINDS.every((k) => wholeIn(d[k], MIN_COLUMNS, max))) return undefined
   return {
     defaults: { General: d.General as number, Bank: d.Bank as number, SharedBank: d.SharedBank as number },
     slots: Object.fromEntries(BAG_KINDS.map((k) => [k, wholeIn(s[k], 0, 99) ? s[k] : DEFAULT_SLOTS[k]])) as Record<BagKind, number>,
@@ -140,17 +140,25 @@ function parseBagLayoutSpec(v: unknown): BagLayoutSpec | undefined {
 export function sanitizeColumns(v: unknown, spec: BagLayoutSpec): Record<string, number> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
   const out: Record<string, number> = {}
-  for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (bagKindOf(k) && wholeIn(n, 1, spec.maxColumns)) out[k] = n
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (bagKindOf(k) && wholeIn(n, MIN_COLUMNS, spec.maxColumns)) out[k] = n
   return out
 }
 
 /** The cells a bag takes: its own slot and its contents, with room for at least the skin's minimum. */
 export const bagCells = (slots: number, spec: Pick<BagLayoutSpec, 'minSlots'>): number => 1 + Math.max(slots, spec.minSlots)
 
-/** How a bag's cells fall into lines of `columns`: so many lines, so many cells across the widest. */
+/** The fewest cells on a line: the bag's own slot and one of its contents. */
+export const MIN_COLUMNS = 2
+
+/**
+ * How a bag's cells fall into lines of `columns`: the bag's own slot first, its contents `columns - 1`
+ * to a line beside it, every line starting under the first content slot so the lines line up (the
+ * column under the bag's slot stays empty; Dan, 2026-12-09). So many lines, so many cells across.
+ */
 export function bagGrid(cells: number, columns: number): { lines: number; across: number } {
-  const c = Math.max(1, Math.floor(columns))
-  return { lines: Math.max(1, Math.ceil(cells / c)), across: Math.min(cells, c) }
+  const perLine = Math.max(MIN_COLUMNS, Math.floor(columns)) - 1
+  const contents = Math.max(0, cells - 1)
+  return { lines: Math.max(1, Math.ceil(contents / perLine)), across: 1 + Math.min(contents, perLine) }
 }
 
 /** The bag slots a skin draws, as the inventory export has them (an empty slot has no name and no slots). */

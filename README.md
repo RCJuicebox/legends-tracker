@@ -365,7 +365,8 @@ says which tradeskill makes it. Each ingredient links to eqlwiki and to EQ Trade
 
 **Bag layout.** For a UI skin that draws each bag as a block of cells (JuiceboxUI does), the Bag
 layout tab sets how many cells go on a line, bag by bag, for your bags, bank and shared bank, from
-your inventory export's bag sizes. **Save and rebuild** writes the layout to `uifiles\<skin>\bag-layout.json`
+your inventory export's bag sizes. The bag's own slot is the first cell; its contents fill the rest of
+the line, and every later line starts under the first of them, so the lines line up. **Save and rebuild** writes the layout to `uifiles\<skin>\bag-layout.json`
 and runs the skin's rebuild, so the game draws the bags that way at its next `/loadskin`.
 
 A skin that is built by a script can ask for a **Rebuild** button; it is on Settings › Game UI (see

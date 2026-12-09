@@ -4,7 +4,7 @@ import { useInvoke } from '../hooks'
 import { act } from '../toast'
 import { Ago, ErrorText, GameCommand, Pending } from '../components/ui'
 import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
-import { BAG_KINDS, bagCells, bagGrid, type BagKind, type BagLayoutView, type BagSlot, type SkinBuild } from '../../../core/skinBuild'
+import { BAG_KINDS, MIN_COLUMNS, bagCells, bagGrid, type BagKind, type BagLayoutView, type BagSlot, type SkinBuild } from '../../../core/skinBuild'
 
 // Tradeskills › Bag layout: for a UI skin that draws each bag as a block of cells (src/core/skinBuild.ts),
 // how many cells go on a line, bag by bag, saved in the skin's folder and put in game by its rebuild
@@ -13,14 +13,17 @@ import { BAG_KINDS, bagCells, bagGrid, type BagKind, type BagLayoutView, type Ba
 const KIND_TITLES: Record<BagKind, string> = { General: 'Bags', Bank: 'Bank', SharedBank: 'Shared bank' }
 const KIND_SHORT: Record<BagKind, string> = { General: 'Bag', Bank: 'Bank', SharedBank: 'Shared' }
 
-/** A bag's cells in their lines: the bag's own slot first, then its contents. */
+/** A bag's cells in their lines: the bag's own slot, its contents beside it, an empty cell under the bag's slot on every later line. */
 function BagPreview({ cells, columns }: { cells: number; columns: number }) {
-  const { across } = bagGrid(cells, columns)
+  const { lines, across } = bagGrid(cells, columns)
+  const perLine = across - 1
+  const contents = cells - 1
   return (
     <div className="bag-preview" style={{ gridTemplateColumns: `repeat(${across}, 7px)` }} aria-hidden>
-      {Array.from({ length: cells }, (_, i) => (
-        <i key={i} className={i === 0 ? 'bag' : undefined} />
-      ))}
+      {Array.from({ length: lines }, (_, line) => [
+        <i key={`b${line}`} className={line === 0 ? 'bag' : 'gap'} />,
+        ...Array.from({ length: Math.min(perLine, contents - line * perLine) }, (_, i) => <i key={`${line}.${i}`} />),
+      ])}
     </div>
   )
 }
@@ -55,7 +58,7 @@ export function BagLayout({ build, character }: { build: SkinBuild; character: s
   const changed = Object.keys(edits).length > 0
   const set = (b: BagSlot, n: number | null) => {
     const next = { ...edits }
-    const target = n === null || n === view.spec.defaults[b.kind] ? null : Math.max(1, Math.min(view.spec.maxColumns, n))
+    const target = n === null || n === view.spec.defaults[b.kind] ? null : Math.max(MIN_COLUMNS, Math.min(view.spec.maxColumns, n))
     if (target === saved(b)) delete next[b.location]
     else next[b.location] = target
     setEdits(next)
@@ -129,17 +132,17 @@ export function BagLayout({ build, character }: { build: SkinBuild; character: s
                       <td className="num">{b.slots || '—'}</td>
                       <td>
                         <span className="row tight">
-                          <button className="btn small ghost" aria-label={`Fewer per line in ${b.location}`} disabled={cols <= 1} onClick={() => set(b, cols - 1)}>
+                          <button className="btn small ghost" aria-label={`Fewer per line in ${b.location}`} disabled={cols <= MIN_COLUMNS} onClick={() => set(b, cols - 1)}>
                             −
                           </button>
                           <input
                             className="bag-cols"
                             type="number"
-                            min={1}
+                            min={MIN_COLUMNS}
                             max={view.spec.maxColumns}
                             value={cols}
                             aria-label={`Cells per line in ${b.location}`}
-                            onChange={(e) => set(b, Math.floor(Number(e.target.value)) || 1)}
+                            onChange={(e) => set(b, Math.floor(Number(e.target.value)) || MIN_COLUMNS)}
                           />
                           <button
                             className="btn small ghost"

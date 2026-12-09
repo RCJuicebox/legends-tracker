@@ -4683,6 +4683,9 @@ input[aria-invalid='true'] {
 .bag-preview i.bag {
   background: var(--accent);
 }
+.bag-preview i.gap {
+  background: none;
+}
 .bag-layout input.bag-cols {
   width: 3.5em;
   text-align: center;
