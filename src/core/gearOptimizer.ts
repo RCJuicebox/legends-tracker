@@ -20,7 +20,7 @@
 // no other slot takes it, and the rest of the set is worn around it.
 
 import { itemKey, storedEquipment, type Inventory, type InvItem, type ItemStats } from './inventory'
-import { ANY_SLOT, canWear, isArchery, isTwoHanded, score, weightsForSlot, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { ANY_SLOT, canWear, handsWeaponRatio, isArchery, isTwoHanded, score, weightsForSlot, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { offHandProcShare, procRateFactor } from './itemEffects'
 
 /** Every slot gear is worn in, one entry per slot: two ears, two wrists, two rings, two Any slots. */
@@ -243,8 +243,7 @@ export interface Plan {
  * Primary or Secondary, both hands strike with its damage and delay, as hand to hand.
  */
 export function isHandsWeapon(p: Piece | null | undefined): boolean {
-  if (!p?.r || !p.stats || !(p.stats.damage > 0 && p.stats.delay > 0)) return false
-  return p.r.slots.includes('HANDS') && !p.r.slots.includes('PRIMARY') && !p.r.slots.includes('SECONDARY')
+  return handsWeaponRatio(p?.r, p?.stats) > 0
 }
 
 export function optimizeGear(o: OptimizeOptions): Plan {
@@ -377,7 +376,7 @@ export function optimizeGear(o: OptimizeOptions): Plan {
   const handsSlot = slots.indexOf('Hands')
   const fistsWeight = slotWeights[primary].ratio + slotWeights[secondary].ratio
   let fistsOn = false
-  const fistsRatio = (p: Piece | null) => (isHandsWeapon(p) ? Math.round((p!.stats!.damage / p!.stats!.delay) * 100) / 100 : 0)
+  const fistsRatio = (p: Piece | null) => handsWeaponRatio(p?.r, p?.stats)
   const fistsOf = (a: (Piece | null)[], on = fistsOn): number => (on && !a[primary] && !a[secondary] ? fistsRatio(a[handsSlot]) * fistsWeight : 0)
   const statsOf = (a: (Piece | null)[]): number => {
     let t = focusOf(a) + effectsOf(a) + fistsOf(a)

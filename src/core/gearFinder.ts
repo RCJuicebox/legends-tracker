@@ -245,6 +245,21 @@ export function weightsForSlot(w: Weights, slot: string, hands?: HandWeights | n
 }
 
 /**
+ * The ratio of a weapon worn on the hands (Celestial Fists): a Hands item, never held, with damage
+ * and delay. 0 for anything else.
+ */
+export function handsWeaponRatio(r: Restrictions | null | undefined, s: ItemStats | null | undefined): number {
+  if (!r || !s || !(s.damage > 0 && s.delay > 0)) return 0
+  if (!r.slots.includes('HANDS') || r.slots.includes('PRIMARY') || r.slots.includes('SECONDARY')) return 0
+  return Math.round((s.damage / s.delay) * 100) / 100
+}
+
+/** What a hands weapon's ratio is worth: it strikes in both hands while they hold nothing. */
+export function fistsValue(ratio: number, w: Weights, hands?: HandWeights | null): number {
+  return ratio * (weightsForSlot(w, 'Primary', hands).ratio + weightsForSlot(w, 'Secondary', hands).ratio)
+}
+
+/**
  * How much each hand's weapon counts, from how often it swings: the main hand every round (with its
  * double and triple attacks), the offhand only when dual wield comes up. Scaled so the two average
  * 1, as when both count alike: a hand that swings more is worth more ratio, and procs more.
@@ -512,6 +527,20 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     return t + (names.size ? fx.value.worn([...names].sort()) : 0)
   }
   const effectsNow = effectsWith(undefined, null, '')
+  // A weapon worn on the hands (Celestial Fists) strikes in both hands while they hold nothing. In
+  // Hands it is worth that, less the ratio of the weapons it would empty the hands of; worn there
+  // with the hands empty, it is worth that to keep.
+  const held = archer ? [] : o.worn.filter((w) => HANDS.includes(w.location))
+  const heldRatio = held.reduce((t, w) => {
+    const s = o.statsOf(w)
+    return t + (s ? statValues(s).ratio : 0) * weightsForSlot(o.weights, w.location, o.hands).ratio
+  }, 0)
+  const fistsOf = (r: Restrictions | undefined, stats: ItemStats | null) => (archer ? 0 : fistsValue(handsWeaponRatio(r, stats), o.weights, o.hands))
+  const fistsWorn = (item: InvItem): number => {
+    if (held.length || item.location !== 'Hands') return 0
+    const key = itemKey(item.name)
+    return fistsOf(parsed.find((p) => itemKey(p.item.title) === key)?.r, o.statsOf(item))
+  }
   return slots.map((slot) => {
     const forSlot = weightsForSlot(o.weights, slot, archer && slot === 'Secondary' ? { main: o.hands?.main ?? 1, off: 0 } : o.hands)
     // The bow is an archer's weapon: its ratio counts in Range as a main hand's does.
@@ -522,7 +551,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       const stats = o.statsOf(item)
       const hasteLoss = (hasteNow - hasteWithout(item)) * o.weights.haste
       const effectLoss = effectsNow - effectsWith(item, null, slot)
-      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss, focusLoss: focusNow - focusWithout(item), effectLoss }
+      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + fistsWorn(item), focusLoss: focusNow - focusWithout(item), effectLoss }
     })
     // The one to replace is the one worth least, its focus effects, worn effects and procs counted.
     const current = scored.sort((a, b) => a.score + a.focusLoss + a.effectLoss - (b.score + b.focusLoss + b.effectLoss))[0] ?? null
@@ -545,7 +574,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       if (archer && slot === 'Secondary' && stats.damage > 0) continue
       if (archer && slot === 'Range' && !(isArchery(p.r) && archer.ratioOf(stats) >= archer.ratio - 1e-9)) continue
       const hasteChange = Math.max(hasteLeft, stats.haste) - hasteNow
-      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste
+      const fists = slot === 'Hands' ? fistsOf(p.r, stats) : 0
+      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + (fists > 0 ? fists - heldRatio : 0)
       const focusGain = !o.focus ? 0 : (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow
       const worn = o.effects ? p.worn : ''
       const proc = o.effects ? p.proc : ''

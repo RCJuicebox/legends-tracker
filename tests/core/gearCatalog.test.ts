@@ -76,3 +76,14 @@ describe("the optimizer's catalog pieces", () => {
     expect(pieces.find((p) => p.item.name === 'Focus Ring')?.foci).toEqual(['Extended Enhancement II'])
   })
 })
+
+describe('a weapon worn on the hands, among the catalog pieces', () => {
+  it('keeps fists among the best Hands pieces for what they strike, not as mere gloves', () => {
+    const glove = (title: string, ac: number) => item(title, `Slot: HANDS<br>\nAC: ${ac}<br>\nClass: ALL<br>\nRace: ALL<br>`)
+    const gloves = Array.from({ length: CATALOG_PER_SLOT + 2 }, (_, i) => glove(`Glove ${i}`, 20 + i))
+    const fists = item('Sky Fists', 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 30<br>\nAC: 1<br>\nClass: ALL<br>\nRace: ALL<br>')
+    const names = catalogPieces(input([...gloves, fists], { weights: { ...PRESETS.Melee, ratio: 40 } })).map((p) => p.item.name)
+    expect(names).toContain('Sky Fists')
+    expect(names.filter((n) => n.startsWith('Glove'))).toHaveLength(CATALOG_PER_SLOT - 1)
+  })
+})

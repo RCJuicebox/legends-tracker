@@ -1,5 +1,5 @@
 import { itemKey, mergeLevel, parseStatsBlock, scaledStats, type InvItem } from './inventory'
-import { canWear, eraOf, isLore, isTwoHanded, restrictions, score, weightsForSlot, type HandWeights, type Wearer, type Weights } from './gearFinder'
+import { canWear, eraOf, fistsValue, handsWeaponRatio, isLore, isTwoHanded, restrictions, score, weightsForSlot, type HandWeights, type Wearer, type Weights } from './gearFinder'
 import { SLOT_LAYOUT, type EffectValue, type Piece } from './gearOptimizer'
 import type { CatalogItem } from './wikiItem'
 
@@ -81,7 +81,9 @@ export function catalogPieces(o: CatalogPiecesInput): Piece[] {
     for (const s of slots) {
       const p = pieceAt(slotLevel.get(s) ?? 0)
       const proc = o.effects && fx?.proc && HANDS.includes(s) ? o.effects.proc(fx.proc) : 0
-      const v = score(p.stats!, weightsForSlot(weights, s, o.hands)) + extra + proc
+      // A weapon worn on the hands strikes in both hands too: counted so it is not cut as mere gloves.
+      const fists = s === 'Hands' ? fistsValue(handsWeaponRatio(r, p.stats), weights, o.hands) : 0
+      const v = score(p.stats!, weightsForSlot(weights, s, o.hands)) + extra + proc + fists
       const list = best.get(s) ?? []
       list.push({ p, v })
       best.set(s, list)

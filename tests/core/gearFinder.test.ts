@@ -234,3 +234,45 @@ describe('a Ranger who fights with the bow, in the finder', () => {
     }
   })
 })
+
+describe('a weapon worn on the hands, in the finder', () => {
+  // Celestial Fists: a Hands item with damage strikes in both hands while they hold nothing, so in
+  // Hands it is worth its ratio in both hands, less that of the weapons it would take out of them.
+  const item = (title: string, block: string) => parseItemPage(title, page(title, 'Classic', block))!
+  const blocks: Record<string, string> = {
+    'Plain Gloves': 'Slot: HANDS<br>\nAC: 10<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Stout Gloves': 'Slot: HANDS<br>\nAC: 12<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Sky Fists': 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 30<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Dull Fists': 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 10<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Fine Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 20<br>\nClass: ALL<br>\nRace: ALL<br>'
+  }
+  const catalog: CatalogItem[] = Object.entries(blocks).map(([t, b]) => item(t, b))
+  const weights = { ...PRESETS.Melee, ac: 1, hp: 0, str: 0, sta: 0, agi: 0, dex: 0, haste: 0, attack: 0, ratio: 40, rangedRatio: 0 }
+  const run = (rows: string[]) =>
+    findUpgrades({
+      worn: parseInventory(['Location\tName\tID\tCount\tSlots', ...rows].join('\n')).worn,
+      statsOf: (it) => parseStatsBlock(blocks[it.name]),
+      catalog,
+      wearer: { classes: ['mnk'], race: '', level: 50 },
+      weights,
+      compare: 'drop',
+      hiddenEras: [],
+      owned: new Set()
+    }).find((s) => s.slot === 'Hands')!.candidates
+  const blades = ['Primary\tFine Blade\t1\t1\t10', 'Secondary\tFine Blade\t1\t1\t10']
+
+  it('suggests fists that out-strike the weapons held, by what the set gains', () => {
+    // Sky Fists 1.5 in both hands (40 × 100 × 2 = 12000) over Fine Blades 1.0 in both (8000), less the 5 AC.
+    const c = run(['Hands\tPlain Gloves\t2\t1\t10', ...blades])
+    expect(c.map((x) => x.item.title)).toEqual(['Sky Fists', 'Stout Gloves'])
+    expect(c[0].delta).toBeCloseTo(12000 - 8000 - 5, 6)
+  })
+
+  it('leaves out fists weaker than the weapons held', () => {
+    expect(run(['Hands\tPlain Gloves\t2\t1\t10', ...blades]).map((x) => x.item.title)).not.toContain('Dull Fists')
+  })
+
+  it('keeps fists worn with empty hands: gloves are no upgrade on them', () => {
+    expect(run(['Hands\tSky Fists\t3\t1\t10']).map((x) => x.item.title)).toEqual([])
+  })
+})
