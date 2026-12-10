@@ -10,7 +10,7 @@ import { itemPageUrl, type CatalogItem } from '../../../core/wikiItem'
 import type { GearModel } from '../gear/useGearModel'
 import { CATALOG_PER_SLOT } from '../../../core/gearCatalog'
 import { Disclosure, Info, LoadError, Pending, Segmented } from '../components/ui'
-import { num, wikiUrl } from '../../../core/format'
+import { num, numExact, round, wikiUrl } from '../../../core/format'
 import { source, whereText } from './gearBits'
 import { pct } from './GearFocus'
 
@@ -168,14 +168,14 @@ export function OptimizeTab({ m }: { m: GearModel }) {
         </p>
         {plan.archer && (
           <p className="small m-0">
-            Ranger: your best bow, {plan.archer.bow} (ratio {num(plan.archer.ratio)} with your best arrow), beats your best melee weapon ({num(plan.archer.melee)}), so the bow
-            stays in Range and the offhand takes a shield, not a weapon: bow and shield out-damage dual wielding.
+            Ranger: your best bow, {plan.archer.bow} (ratio {numExact(round(plan.archer.ratio, 2))} with your best arrow), beats your best melee weapon (
+            {numExact(round(plan.archer.melee, 2))}), so the bow stays in Range and the offhand takes a shield, not a weapon: bow and shield out-damage dual wielding.
           </p>
         )}
         {plan.fists && (
           <p className="small m-0">
-            Fists: {plan.fists.item} on your hands (ratio {num(plan.fists.ratio)}) is what you swing, in both hands, and beats any weapons you could hold. Whatever is in Primary or
-            Secondary never swings or procs with it on, so they hold what is best for its stats.
+            Fists: {plan.fists.item} on your hands (ratio {numExact(plan.fists.ratio)}) is what you swing, in both hands, and beats any weapons you could hold. Whatever is in
+            Primary or Secondary never swings or procs with it on, so they hold what is best for its stats.
           </p>
         )}
         {changes.length ? (
@@ -268,7 +268,7 @@ export function OptimizeTab({ m }: { m: GearModel }) {
                     <div className="small">
                       {c.after.exalt.fromItem ? (
                         <>
-                          make an exaltation of <b>{c.after.exalt.item.name}</b>&rsquo;s focus ({c.after.exalt.focus}) and put it in its focus slot; {c.after.exalt.item.name} stays
+                          make an exaltation of <b>{c.after.exalt.item.name}</b>&rsquo;s focus ({c.after.exalt.focus}) and put it in its focus slot; the item stays
                         </>
                       ) : (
                         <>

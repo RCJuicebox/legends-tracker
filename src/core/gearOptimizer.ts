@@ -176,9 +176,9 @@ export function exaltedCopy(h: Piece, e: Exaltation, slot: ExaltSlot): Piece {
   return (bySlot[slot] ??= { ...h, ...put, exalt: e, exaltSlot: slot, host: h })
 }
 
-/** A piece by name, with the exaltation to put in it when it is an exalted copy. */
+/** A piece by name, with the exaltation to put in it when it is an exalted copy (one to make from an item: its focus). */
 export const pieceName = (p: Piece): string =>
-  p.exalt ? `${p.item.name} with ${p.exalt.item.name}${p.exaltSlot && p.exaltSlot !== 'focus' ? ` (${p.exaltSlot} slot)` : ''}` : p.item.name
+  p.exalt ? `${p.item.name} with ${p.exalt.item.name}${p.exalt.fromItem ? '’s focus' : p.exaltSlot && p.exaltSlot !== 'focus' ? ` (${p.exaltSlot} slot)` : ''}` : p.item.name
 
 /**
  * Whether a piece and an exaltation are both for one of the character's classes: an exalted piece

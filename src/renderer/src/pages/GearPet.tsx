@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useInvoke } from '../hooks'
 import { useRemembered } from '../remember'
 import { Ago, Info, LoadError, Pending, Segmented, SettingsLink, Switch } from '../components/ui'
-import { num, signed, wikiUrl } from '../../../core/format'
+import { num, numExact, signed, wikiUrl } from '../../../core/format'
 import { className } from '../../../shared/game/classes'
 import { itemKey, mergeLevel, parseStatsBlock, scaledStats, slotLabel, type InvItem } from '../../../core/inventory'
 import { restrictions, isLore, score, type Weights } from '../../../core/gearFinder'
@@ -272,8 +272,8 @@ export function PetTab({ m }: { m: GearModel }) {
           </div>
           {plan.fists && (
             <p className="small m-0">
-              Fists: {plan.fists.item} on the pet&rsquo;s hands (ratio {num(plan.fists.ratio)}) is a weapon for both hands. A pet swings the higher ratio, hand by hand: what it
-              holds or the fists, so a weaker weapon in Primary or Secondary changes nothing there.
+              Fists: {plan.fists.item} on the pet&rsquo;s hands (ratio {numExact(plan.fists.ratio)}) is a weapon for both hands. A pet swings the higher ratio, hand by hand: what
+              it holds or the fists, so a weaker weapon in Primary or Secondary changes nothing there.
             </p>
           )}
           <div className="lt-opt">
