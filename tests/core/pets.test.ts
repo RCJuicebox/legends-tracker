@@ -322,33 +322,44 @@ describe('pet gear optimizer', () => {
   })
 
   describe('a weapon worn on the hands (Celestial Fists)', () => {
-    // It strikes in both hands only while Primary and Secondary hold nothing: with a weapon or shield in
-    // either it does not stack (Dan, 2026-12-10, tested on a pet).
+    // A pet swings the higher ratio, hand by hand: what it holds or the fists (Dan, 2026-12-10).
     const fists = piece('Sky Fists', ['Slot: HANDS', 'Skill: Hand to Hand Atk Delay: 20', 'DMG: 30', 'AC: 5', 'Class: WAR'])
     const blade = piece('Fine Blade', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 20', 'DMG: 16', 'Class: WAR'])
     const blade2 = piece('Fine Blade II', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 20', 'DMG: 16', 'Class: WAR'])
     const fw = { damage: 30, delay: 20, twoHanded: false }
-    const bw = { damage: 16, delay: 20, twoHanded: false }
     const bare = petMelee(wolf, 36, null, null)
     const meleeOf = (p: number) => weights.ratio * 100 * (p / bare - 1)
 
-    it('fights with the fists in both hands and leaves Primary and Secondary empty', () => {
+    it('fights with the fists in both hands when nothing it could hold swings better', () => {
       const plan = optimizePetGear({ pieces: [fists, blade, blade2], current: [], capacity: 3, wearer, weights, melee: wolf, level: 36 })
       expect(plan.chosen.map((c) => `${c.slot}:${c.piece.item.name}`)).toEqual(['Hands:Sky Fists'])
       expect(plan.parts.melee).toBeCloseTo(meleeOf(petMelee(wolf, 36, fw, fw)), 9)
       expect(plan.fists).toEqual({ item: 'Sky Fists', ratio: 1.5 })
     })
 
-    it('counts no fists while the pet holds a weapon', () => {
+    it('swings the fists over weaker weapons held, hand by hand', () => {
       const current = [
         { piece: fists, slot: 'Hands' },
         { piece: blade, slot: 'Primary' },
         { piece: blade2, slot: 'Secondary' }
       ]
       const plan = optimizePetGear({ pieces: [fists, blade, blade2], current, capacity: 3, wearer, weights, melee: wolf, level: 36 })
-      expect(plan.currentParts.melee).toBeCloseTo(meleeOf(petMelee(wolf, 36, bw, bw)), 9)
-      // Starting from the pet holding both blades, it still finds the fists: both blades come off at once.
-      expect(plan.chosen.map((c) => c.slot)).toEqual(['Hands'])
+      expect(plan.currentParts.melee).toBeCloseTo(meleeOf(petMelee(wolf, 36, fw, fw)), 9)
+      // One better weapon held: that hand swings it, the other the fists.
+      const big = piece('Great Blade', ['Slot: PRIMARY SECONDARY', 'Skill: 1H Slashing Atk Delay: 20', 'DMG: 40', 'Class: WAR'])
+      const one = optimizePetGear({
+        pieces: [],
+        current: [
+          { piece: fists, slot: 'Hands' },
+          { piece: big, slot: 'Primary' }
+        ],
+        capacity: 3,
+        wearer,
+        weights,
+        melee: wolf,
+        level: 36
+      })
+      expect(one.currentParts.melee).toBeCloseTo(meleeOf(petMelee(wolf, 36, { damage: 40, delay: 20, twoHanded: false }, fw)), 9)
     })
 
     it('keeps held weapons that out-strike the fists, the fists then worn as gloves', () => {

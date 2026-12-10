@@ -272,8 +272,8 @@ export function PetTab({ m }: { m: GearModel }) {
           </div>
           {plan.fists && (
             <p className="small m-0">
-              Fists: {plan.fists.item} on the pet&rsquo;s hands (ratio {num(plan.fists.ratio)}) strikes in both hands only while they are empty, and beats any weapons you own for
-              it, so give it nothing for Primary or Secondary: a weapon or shield there and the fists stop counting.
+              Fists: {plan.fists.item} on the pet&rsquo;s hands (ratio {num(plan.fists.ratio)}) is a weapon for both hands. A pet swings the higher ratio, hand by hand: what it
+              holds or the fists, so a weaker weapon in Primary or Secondary changes nothing there.
             </p>
           )}
           <div className="lt-opt">

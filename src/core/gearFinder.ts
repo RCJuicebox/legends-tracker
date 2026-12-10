@@ -510,6 +510,19 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
   const offShare = archer ? 0 : offHandProcShare(primary ? o.statsOf(primary)?.delay : undefined)
   const procShare = (slot: string) => (slot === 'Secondary' ? offShare : 1)
   const wornFx = o.worn.map((w) => o.effects?.of(w) ?? { worn: [], procs: [] })
+  // A weapon worn on the hands (Celestial Fists) is what a player swings, in both hands, whatever is
+  // held: on Test Sixty (2026-12-10) the weapons held with it never swung or procced once. Worn, it is
+  // worth its ratio in both hands, and what Primary and Secondary hold counts for its stats alone.
+  const fistsOf = (r: Restrictions | undefined, stats: ItemStats | null) => (archer ? 0 : fistsValue(handsWeaponRatio(r, stats), o.weights, o.hands))
+  const fistsWorn = (item: InvItem): number => {
+    if (item.location !== 'Hands') return 0
+    const key = itemKey(item.name)
+    return fistsOf(parsed.find((p) => itemKey(p.item.title) === key)?.r, o.statsOf(item))
+  }
+  const wornHands = o.worn.find((w) => w.location === 'Hands')
+  const fistsActive = wornHands ? fistsWorn(wornHands) : 0
+  const procsOf = (procs: string[], slot: string, rate: number | undefined) =>
+    o.effects ? procs.reduce((t, n) => t + o.effects!.value.proc(n) * procShare(slot) * procRateFactor(rate), 0) : 0
   const effectsWith = (item: InvItem | undefined, add: FinderItemEffects | null, slot: string): number => {
     const fx = o.effects
     if (!fx) return 0
@@ -518,36 +531,29 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     o.worn.forEach((w, i) => {
       if (w === item) return
       for (const n of wornFx[i].worn) names.add(n)
-      if (HANDS.includes(w.location)) for (const n of wornFx[i].procs) t += fx.value.proc(n) * procShare(w.location) * procRateFactor(wornFx[i].procRate)
+      if (HANDS.includes(w.location) && !fistsActive) t += procsOf(wornFx[i].procs, w.location, wornFx[i].procRate)
     })
     if (add) {
       for (const n of add.worn) names.add(n)
-      if (HANDS.includes(slot)) for (const n of add.procs) t += fx.value.proc(n) * procShare(slot) * procRateFactor(add.procRate)
+      if (HANDS.includes(slot) && !fistsActive) t += procsOf(add.procs, slot, add.procRate)
     }
     return t + (names.size ? fx.value.worn([...names].sort()) : 0)
   }
   const effectsNow = effectsWith(undefined, null, '')
-  // A weapon worn on the hands (Celestial Fists) strikes in both hands while they hold nothing, and
-  // never alongside a weapon or shield (Dan, 2026-12-10: "you have to leave primary and secondary
-  // open"). In Hands it is worth that, less all the held pieces it would empty the hands of; worn there
-  // with the hands empty, it is worth that to keep, and what Primary or Secondary would take loses it.
-  const held = archer ? [] : o.worn.filter((w) => HANDS.includes(w.location))
-  const heldValue = held.reduce((t, w) => {
+  // What the held weapons give by swinging (ratio and procs): lost to fists put on, back when they come off.
+  const heldSwing = (archer ? [] : o.worn.map((w, i) => ({ w, i })).filter(({ w }) => HANDS.includes(w.location))).reduce((t, { w, i }) => {
     const s = o.statsOf(w)
-    return t + (s ? score(s, { ...weightsForSlot(o.weights, w.location, o.hands), haste: 0 }) : 0)
+    return t + (s ? statValues(s).ratio * weightsForSlot(o.weights, w.location, o.hands).ratio : 0) + procsOf(wornFx[i].procs, w.location, wornFx[i].procRate)
   }, 0)
-  const fistsOf = (r: Restrictions | undefined, stats: ItemStats | null) => (archer ? 0 : fistsValue(handsWeaponRatio(r, stats), o.weights, o.hands))
-  const fistsWorn = (item: InvItem): number => {
-    if (held.length || item.location !== 'Hands') return 0
-    const key = itemKey(item.name)
-    return fistsOf(parsed.find((p) => itemKey(p.item.title) === key)?.r, o.statsOf(item))
-  }
-  const wornHands = o.worn.find((w) => w.location === 'Hands')
-  const fistsActive = wornHands ? fistsWorn(wornHands) : 0
   return slots.map((slot) => {
     const forSlot = weightsForSlot(o.weights, slot, archer && slot === 'Secondary' ? { main: o.hands?.main ?? 1, off: 0 } : o.hands)
     // The bow is an archer's weapon: its ratio counts in Range as a main hand's does.
-    const shown = archer && slot === 'Range' ? { ...forSlot, rangedRatio: Math.max(forSlot.rangedRatio, weightsForSlot(o.weights, 'Primary', o.hands).ratio) } : forSlot
+    const shown =
+      archer && slot === 'Range'
+        ? { ...forSlot, rangedRatio: Math.max(forSlot.rangedRatio, weightsForSlot(o.weights, 'Primary', o.hands).ratio) }
+        : fistsActive && HANDS.includes(slot)
+          ? { ...forSlot, ratio: 0 }
+          : forSlot
     const weights: Weights = { ...shown, haste: 0 }
     const worn = o.worn.filter((w) => w.location === slot)
     const scored = worn.map((item) => {
@@ -578,8 +584,9 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       if (archer && slot === 'Range' && !(isArchery(p.r) && archer.ratioOf(stats) >= archer.ratio - 1e-9)) continue
       const hasteChange = Math.max(hasteLeft, stats.haste) - hasteNow
       const fists = slot === 'Hands' ? fistsOf(p.r, stats) : 0
-      const fistsLost = HANDS.includes(slot) ? fistsActive : 0
-      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + (fists > 0 ? fists - heldValue : 0) - fistsLost
+      // In Hands: fists put on silence the held weapons; fists taken off give them back their swing.
+      const handsSwing = slot !== 'Hands' ? 0 : fistsActive ? (fists > 0 ? fists : heldSwing) : fists > 0 ? fists - heldSwing : 0
+      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + handsSwing
       const focusGain = !o.focus ? 0 : (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow
       const worn = o.effects ? p.worn : ''
       const proc = o.effects ? p.proc : ''

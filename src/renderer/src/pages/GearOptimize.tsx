@@ -173,8 +173,8 @@ export function OptimizeTab({ m }: { m: GearModel }) {
         )}
         {plan.fists && (
           <p className="small m-0">
-            Fists: {plan.fists.item} on your hands (ratio {num(plan.fists.ratio)}) strikes in both hands while they are empty, and beats any weapons you could hold, so Primary and
-            Secondary stay empty.
+            Fists: {plan.fists.item} on your hands (ratio {num(plan.fists.ratio)}) is what you swing, in both hands, and beats any weapons you could hold. Whatever is in Primary or
+            Secondary never swings or procs with it on, so they hold what is best for its stats.
           </p>
         )}
         {changes.length ? (

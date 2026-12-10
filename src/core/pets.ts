@@ -11,9 +11,10 @@
 //     damage, and the 10-22 patch made pets choose by it too. One with a better ratio than the pet's
 //     own is used outright (damage, delay and bonus damage); one with a worse ratio changes nothing.
 //     The game's new damage maths is unpublished: the swing and bonus here are still EQEmu's.
-//   - A weapon worn on the hands (Celestial Fists) strikes in both hands, but only while Primary and
-//     Secondary hold nothing: a weapon or shield in either and it does not stack (Dan, 2026-12-10,
-//     tested on a pet: epic alone and Wu's Fist x2 alone both about double bare hands).
+//   - A weapon worn on the hands (Celestial Fists) is a weapon for both hands, and a pet swings the
+//     higher ratio (Dan, 2026-12-10: "pets always use the highest ratio"): a pet given the epic and Wu's
+//     Fist x2 hit to Wu's cap (177, the epic's 167) and procced Wu's Lifedraw. Taken here hand by hand:
+//     each hand swings the better of what it holds and the fists.
 //   - Since the 10-22 patch a summoned pet's HP depends on its STA, and its mana on WIS and INT both.
 //     How much is unpublished: a point is taken to buy what it would for a player of the pet's classes.
 // The game shows what a pet wears with `/pet inventory check`; the inventory export does not list it.
@@ -405,7 +406,7 @@ export interface PetPlan {
   /** Each part of the totals, to show where the gain comes from. */
   parts: { stats: number; haste: number; melee: number }
   currentParts: { stats: number; haste: number; melee: number }
-  /** Set when the set fights with a weapon worn on the hands, Primary and Secondary left empty. */
+  /** Set when a weapon worn on the hands is what the pet swings, in either hand. */
   fists?: { item: string; ratio: number }
 }
 
@@ -415,11 +416,22 @@ const weaponOf = (p: PetPiece | undefined): PetWeapon | null =>
 /** A weapon worn on the hands (Celestial Fists), as what each empty hand swings with. */
 const fistsOf = (p: PetPiece | undefined): PetWeapon | null => (p && handsWeaponRatio(p.r, p.stats) > 0 ? { damage: p.stats.damage, delay: p.stats.delay, twoHanded: false } : null)
 
-/** The hands weapon the set fights with: worn on the hands, with nothing in Primary or Secondary. */
-function fistsIn(chosen: PetChoice[]): PetPiece | undefined {
-  if (chosen.some((c) => c.slot === 'Primary' || c.slot === 'Secondary')) return undefined
+const ratioOf = (w: PetWeapon | null) => (w ? w.damage / w.delay : 0)
+
+/**
+ * What each hand swings: the weapon it holds or a weapon worn on the hands, whichever has the higher
+ * ratio (a two-hander against the fists in both). `fists` is the hands piece when it wins either hand.
+ */
+function handWeapons(chosen: PetChoice[]): { main: PetWeapon | null; off: PetWeapon | null; fists?: PetPiece } {
+  const main = weaponOf(chosen.find((c) => c.slot === 'Primary')?.piece)
+  const off = weaponOf(chosen.find((c) => c.slot === 'Secondary')?.piece)
   const hands = chosen.find((c) => c.slot === 'Hands')?.piece
-  return fistsOf(hands) ? hands : undefined
+  const f = fistsOf(hands)
+  if (!f) return { main, off }
+  if (main?.twoHanded) return ratioOf(f) > ratioOf(main) ? { main: f, off: f, fists: hands } : { main, off: null }
+  const useMain = ratioOf(f) > ratioOf(main)
+  const useOff = ratioOf(f) > ratioOf(off)
+  return { main: useMain ? f : main, off: useOff ? f : off, ...(useMain || useOff ? { fists: hands } : {}) }
 }
 
 /** Where a piece could go on this pet. */
@@ -438,12 +450,9 @@ function petPlanValue(
   const haste = o.weights.haste * Math.max(0, ...chosen.map((c) => c.piece.stats.haste))
   let melee = 0
   if (o.melee) {
-    const pri = chosen.find((c) => c.slot === 'Primary')?.piece
-    const sec = chosen.find((c) => c.slot === 'Secondary')?.piece
     const bare = petMelee(o.melee, o.level, null, null)
-    // Fists strike in both hands only while they hold nothing (fistsIn), never alongside a weapon.
-    const fists = fistsOf(fistsIn(chosen))
-    melee = o.weights.ratio * 100 * (petMelee(o.melee, o.level, fists ?? weaponOf(pri), fists ?? weaponOf(sec)) / bare - 1)
+    const { main, off } = handWeapons(chosen)
+    melee = o.weights.ratio * 100 * (petMelee(o.melee, o.level, main, off) / bare - 1)
   }
   return { stats, haste, melee }
 }
@@ -535,8 +544,7 @@ export function optimizePetGear(o: PetPlanOptions): PetPlan {
   // What the pet wears now, as far as the rules allow (the export may be stale, a slot doubled).
   const start: PetChoice[] = []
   for (const c of o.current) if (fits(start, c, o.capacity)) start.push(c)
-  // Also from each hands weapon alone: one move at a time never empties both hands held with weapons
-  // to make way for fists, each weapon taken off alone being a loss.
+  // Also from each hands weapon alone, whose worth shows only once the hands hold nothing better.
   const starts = [start, [], ...options.filter((c) => c.slot === 'Hands' && fistsOf(c.piece)).map((c) => [c])]
   let chosen: PetChoice[] = []
   let bestValue = -Infinity
@@ -547,7 +555,7 @@ export function optimizePetGear(o: PetPlanOptions): PetPlan {
   }
   const parts = petPlanValue(chosen, o, scorer)
   const currentParts = petPlanValue(o.current, o, scorer)
-  const fists = fistsIn(chosen)
+  const fists = handWeapons(chosen).fists
   return {
     chosen: sortChoices(chosen),
     total: total(parts),

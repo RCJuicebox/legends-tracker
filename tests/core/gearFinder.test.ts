@@ -236,8 +236,9 @@ describe('a Ranger who fights with the bow, in the finder', () => {
 })
 
 describe('a weapon worn on the hands, in the finder', () => {
-  // Celestial Fists: a Hands item with damage strikes in both hands while they hold nothing, so in
-  // Hands it is worth its ratio in both hands, less that of the weapons it would take out of them.
+  // Celestial Fists: a Hands item with damage is what a player swings, in both hands, whatever is held
+  // (parsed 2026-12-10), so in Hands it is worth its ratio in both hands, less the swing of the weapons
+  // held, which keep their stats.
   const item = (title: string, block: string) => parseItemPage(title, page(title, 'Classic', block))!
   const blocks: Record<string, string> = {
     'Plain Gloves': 'Slot: HANDS<br>\nAC: 10<br>\nClass: ALL<br>\nRace: ALL<br>',
@@ -279,15 +280,23 @@ describe('a weapon worn on the hands, in the finder', () => {
     expect(run(['Hands\tSky Fists\t3\t1\t10']).map((x) => x.item.title)).toEqual([])
   })
 
-  it('counts all a held weapon gives, not only its ratio, against the fists that would empty the hands', () => {
-    // Guard Blades: ratio 1.0 in both hands (8000) and 30 AC each (60), all lost to the fists.
+  it('takes only the held weapons\u2019 swing off the fists, not their stats', () => {
+    // Guard Blades: ratio 1.0 in both hands (8000) lost to the fists; their 30 AC each stays.
     const c = run(['Hands\tPlain Gloves\t2\t1\t10', 'Primary\tGuard Blade\t4\t1\t10', 'Secondary\tGuard Blade\t4\t1\t10'])
-    expect(c.find((x) => x.item.title === 'Sky Fists')!.delta).toBeCloseTo(12000 - 8000 - 60 - 5, 6)
+    expect(c.find((x) => x.item.title === 'Sky Fists')!.delta).toBeCloseTo(12000 - 8000 - 5, 6)
   })
 
-  it('suggests nothing for Primary or Secondary that would stop worn fists: they do not stack', () => {
-    // Sky Fists worn with empty hands strike for 12000; a blade (4000 in one hand) or a shield (40 AC) ends that.
+  it('counts fists worn with weapons held, and gloves in their place give the weapons back their swing', () => {
+    // Sky Fists (12000) over Fine Blades held (8000, silenced): Stout Gloves would trade 12000 for 8000 + 7 AC.
+    expect(run(['Hands\tSky Fists\t3\t1\t10', ...blades]).map((x) => x.item.title)).toEqual([])
+  })
+
+  it('weighs what Primary or Secondary would hold under worn fists by its stats alone', () => {
+    // The fists swing whatever is held: a blade's ratio counts nothing there, a shield's AC counts.
     const slots = runAll(['Hands\tSky Fists\t3\t1\t10'])
-    for (const slot of ['Primary', 'Secondary']) expect(slots.find((s) => s.slot === slot)?.candidates ?? []).toEqual([])
+    const titles = (slot: string) => (slots.find((s) => s.slot === slot)?.candidates ?? []).map((c) => c.item.title)
+    expect(titles('Primary')).not.toContain('Fine Blade')
+    expect(titles('Secondary')).toContain('Tower Shield')
+    expect(slots.find((s) => s.slot === 'Secondary')!.candidates.find((c) => c.item.title === 'Tower Shield')!.delta).toBeCloseTo(40, 6)
   })
 })
