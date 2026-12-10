@@ -174,11 +174,11 @@ it('ticks the stops of a run in hand and marks the next', async () => {
   done()
 })
 
-it('has only the runs’ experience when no zone has a route', async () => {
+it('has only the runs’ experience and Zone XP when no zone has a route', async () => {
   answer = { zones: [], route: null, lines: [], marked: false, run: null, here: false, cues: true }
   const { host, done } = await draw()
   for (let i = 0; i < 10 && !host.querySelector('[role=tab]'); i++) await act(async () => new Promise((r) => setTimeout(r, 20)))
-  expect([...host.querySelectorAll('[role=tab]')].map((t) => t.textContent)).toEqual(['Runs and XP'])
+  expect([...host.querySelectorAll('[role=tab]')].map((t) => t.textContent)).toEqual(['Runs and XP', 'Zone XP'])
   expect(seen(host)).toContain('The experience each run in an instance brought')
   done()
 })

@@ -13,6 +13,7 @@ import { mapSet } from '../../main/mapSet'
 import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/sources/logHistory'
 import { isCharacterKey } from '../../core/validate'
 import { aaGained, emptyXpTally, joinXp, readXpLine, type AaReading, type CrawlXpData, type XpRun, type XpTally } from './xp'
+import { estimateZoneXp, placeKills, type ZoneXpAnchor, type ZoneXpData } from './zoneXp'
 import { crawlCue, crawlView, createdInstance, isInstance, newRun, parseMapLines, readRunLine, routeMarks, routeOf, type CrawlData, type CrawlRoutes, type CrawlRun } from './core'
 
 // Crawls' side of the app: the routes (crawlRoutes.json, as scripts/crawl-routes.mjs
@@ -45,8 +46,8 @@ const readText = (path: string) => readFile(path, 'latin1').catch(() => null)
 
 /** Each stretch of log's runs in instances and the experience each brought (Crawls › Runs and XP), as a LogHistory consumer. */
 const xpConsumer: HistoryConsumer<XpTally> = {
-  // 2: AA points gained.
-  version: 2,
+  // 2: AA points gained. 3: kills for Zone XP.
+  version: 3,
   empty: emptyXpTally,
   reader: () => readXpLine
 }
@@ -245,6 +246,10 @@ export class CrawlGuide implements AppFeature {
       if (!isCharacterKey(character)) throw new Error('No such character.')
       return this.xp(ctx, character)
     })
+    handle('crawl:zoneXp', async (character, anchor) => {
+      if (!isCharacterKey(character)) throw new Error('No such character.')
+      return this.zoneXp(ctx, character, anchor === 'open' ? 'open' : 'classic')
+    })
     handle('crawl:cues', async (on) => {
       if (typeof on !== 'boolean') throw new Error('On or off.')
       this.file.set({ ...this.file.get(), cues: on })
@@ -275,6 +280,13 @@ export class CrawlGuide implements AppFeature {
     const shown = runs.slice(0, XP_RUNS_SHOWN).map(withAa)
     const current = live.inside && live.open ? (shown.find(isLive) ?? withAa(live.open)) : null
     return { runs: shown, current, level, values, aaBar }
+  }
+
+  /** Crawls › Zone XP: each zone's modifier, worked out from the character's /con'd kills over all its logs. */
+  private async zoneXp(ctx: AppContext, character: string, anchor: ZoneXpAnchor): Promise<ZoneXpData> {
+    const tallies = this.history ? everyStretch(await this.history.get<XpTally>(XP_KEY, ctx.historyOf(character))) : []
+    // "Juicebox_neriak": the name its /who lines carry.
+    return estimateZoneXp(placeKills(tallies, character.split('_')[0]), anchor)
   }
 
   /** What the page shows: the zone asked for (else the one being played in, else the first with a route), its route, its map and the run in hand. */

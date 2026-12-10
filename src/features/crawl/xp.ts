@@ -32,7 +32,7 @@ const NEW_INSTANCE = /^(?:Player .+ creating instance .+ \d+\.|.+ has been (?:ad
 /** "Player Kelwyn creating instance Kedge Keep 453.": only the player makes one, so this names them. */
 const CREATOR = /^Player (\S+) creating instance /
 /** The player's own /who line, "[44 PAL/SHM/WIZ] Kelwyn (Dark Elf) <Guild> ZONE: Kedge Keep (kedge)": level, name. */
-const WHO_LEVEL = /^\[(\d+) [A-Z]{3}(?:\/[A-Z]{3})*\] (\S+) \(/
+const WHO_LEVEL = /^\[(\d+) ([A-Z]{3}(?:\/[A-Z]{3})*)\] (\S+) \(/
 /** A reincarnation's race rank (one a reincarnation): every class and the race start again at level 1. */
 const REINCARNATED = /^You have (?:gained the ability "|improved )Race Reincarnation: /
 /** "You have gained an ability point!  You now have 46 ability points.", "You have gained 2 ability point(s)!": how many. */
@@ -94,15 +94,24 @@ export interface XpTally {
   levels: XpLevel[]
   /** The player's name, from an instance they made: what tells their own /who line from another's. */
   self: string
-  /** The last experience gained, waiting for the kill line after it: percent, the difficulty, when. */
-  pending: [number, number, number] | null
+  /** The last experience gained, waiting for the kill line after it: percent, the difficulty, when, and for Zone XP whether it was a party's share, the zone and whether in an instance. */
+  pending: [number, number, number, party?: boolean, zone?: string, inside?: boolean] | null
   /** /cons not yet matched to a kill, by mob: level, when. */
   cons: Record<string, [number, number]>
   /** The kills /con'd just before, in order: what each level of mob is worth (joinXp puts the player's level to them). */
   kills: XpKill[]
   /** AA points gained, as the log said them: when, and how many. */
   points: [at: number, points: number][]
+  /** Zone XP: the player's own kills /con'd just before, where (as the log names the zone, and whether in an instance), the mob's level and the percent shown. */
+  zk: ZoneKill[]
+  /** Zone XP: /who lines that may be the player's (all of them until an instance names the player): when, name, level, trio ("SHD/MNK/SHM"). */
+  who: [at: number, name: string, level: number, trio: string][]
+  /** Zone XP: when the player reincarnated. */
+  reinc: number[]
 }
+
+/** A kill for Zone XP: when, the zone as the log names it, 1 in an instance (a base instance has the zone's own name), the mob's level, the percent shown. */
+export type ZoneKill = [at: number, zone: string, inside: 0 | 1, mobLevel: number, pct: number]
 
 export const emptyXpTally = (): XpTally => ({
   runs: [],
@@ -116,7 +125,10 @@ export const emptyXpTally = (): XpTally => ({
   pending: null,
   cons: {},
   kills: [],
-  points: []
+  points: [],
+  zk: [],
+  who: [],
+  reinc: []
 })
 
 const newRun = (zone: string, at: number): XpRun => ({ zone, tier: tierOf(zone), startedAt: at, lastAt: at, kills: 0, xp: 0 })
@@ -138,11 +150,15 @@ export function readXpLine(line: LogLine, t: XpTally): void {
   }
   if (text.startsWith('[')) {
     const m = WHO_LEVEL.exec(text)
-    if (m && m[2] === t.self) t.levels.push([at, Number(m[1]), 0])
+    if (!m) return
+    if (m[3] === t.self) t.levels.push([at, Number(m[1]), 0])
+    // Zone XP needs the trio too, and the player may not be named yet in this stretch: kept by name, the character's picked out later.
+    if (!t.self || m[3] === t.self) (t.who ??= []).push([at, m[3], Number(m[1]), m[2]])
     return
   }
   if (REINCARNATED.test(text)) {
     t.levels.push([at, 1, 0])
+    ;(t.reinc ??= []).push(at)
     return
   }
   const entered = zoneEntered(text)
@@ -166,7 +182,7 @@ export function readXpLine(line: LogLine, t: XpTally): void {
     const m = EXPERIENCE.exec(text)
     if (!m?.[1]) return
     const pct = Number(m[1])
-    t.pending = [pct, run ? run.tier : tierOf(t.zone), at]
+    t.pending = [pct, run ? run.tier : tierOf(t.zone), at, text.startsWith('You gain party'), run ? run.zone : t.zone, !!run]
     if (run) {
       run.kills++
       run.xp = round3(run.xp + pct)
@@ -205,8 +221,10 @@ export function readXpLine(line: LogLine, t: XpTally): void {
     const k = mobKey(m[1])
     const con = t.cons[k]
     delete t.cons[k]
-    const [pct, tier, gainedAt] = pending
+    const [pct, tier, gainedAt, party, zone, inside] = pending
     if (!con || at - con[1] > CON_FRESH_MS) return
+    // A party's share is split by who was in it: only the player's own kills say what the zone pays.
+    if (!party && zone) (t.zk ??= []).push([gainedAt, zone, inside ? 1 : 0, con[0], pct])
     t.kills.push([gainedAt, con[0], Math.round((pct / (1 + TIER_STEP * tier)) * 10_000) / 10_000])
   }
 }
@@ -227,7 +245,7 @@ export function runPerHour(run: XpRun): number | null {
 export type XpValues = Record<number, Record<number, number>>
 
 /** The player's level at a time, from every log's level lines in time order: the last said at or before it. */
-function levelAt(levels: XpLevel[], at: number): number | undefined {
+export function levelAt(levels: XpLevel[], at: number): number | undefined {
   let lo = 0
   let hi = levels.length
   while (lo < hi) {

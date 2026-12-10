@@ -188,6 +188,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'epics:state': args(str),
   'epics:tick': args(str, str, bool),
   'epics:have': args(str, str, num),
+  'crawl:zoneXp': args(str, oneOf('classic', 'open')),
   'epics:zoneAlert': args(opt(bool)),
   'worldmap:map': args(opt(str)),
   'collections:state': args(str),

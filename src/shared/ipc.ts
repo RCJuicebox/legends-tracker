@@ -24,6 +24,7 @@ import type { CollectionState } from '../features/collections/core'
 import type { WorldMapData } from '../features/worldmap/core'
 import type { CrawlData } from '../features/crawl/core'
 import type { CrawlXpData } from '../features/crawl/xp'
+import type { ZoneXpData } from '../features/crawl/zoneXp'
 import type { PriorityEntry, ReincState } from '../features/reincarnation/core'
 import type { AchievementTrack, PlayerLocation } from './tracking'
 import type { FocusReport } from '../core/itemFocus'
@@ -573,6 +574,8 @@ export interface Invokes {
   /** Whether the epic pieces wanted in a zone are said on zoning in; turns it on or off when given. */
   'epics:zoneAlert': (on?: boolean) => boolean
   /** What Goals › Collections shows for a character: the books, the Collections lines its logs hold, what is in hand from its inventory export and loot since, the chapters' achievements done, and the slots ticked by hand. */
+  /** Crawls › Zone XP: each zone's experience modifier, worked out from a character's /con'd kills, on the scale of the anchor zones taken as 1.00. */
+  'crawl:zoneXp': (character: string, anchor: 'classic' | 'open') => ZoneXpData
   /** Play › World Map: every zone in play as a block, the zone lines, translocator routes and ports, read from the game folder; with a character, the ports their logs show them casting are marked. */
   'worldmap:map': (character?: string) => WorldMapData
   'collections:state': (character: string) => CollectionState
@@ -887,6 +890,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'community:mobs': true,
   'community:faction': true,
   'reincarnation:state': true,
+  'crawl:zoneXp': true,
   'reincarnation:rank': true,
   'reincarnation:priority': true,
   'reincarnation:capped': true,

@@ -11,6 +11,7 @@ import { DEFAULT_ACHIEVEMENT_OPTIONS } from '../../shared/overlays'
 import type { PlayerLocation } from '../../shared/tracking'
 import { useMapView, type View } from '../../renderer/src/components/mapView'
 import { floorColor, floorOf, legFloors, legPieces, rareKey, stopStates, type CrawlData, type CrawlRare, type CrawlRoute, type CrawlRun, type Point } from './core'
+import { ZoneXpPage } from './zoneXpPage'
 import { CrawlXpPage } from './xpPage'
 
 // Crawls: a tab for each zone that has a Dungeon Crawl route, and one for the experience every run
@@ -248,6 +249,8 @@ function Rares({ rares, run }: { rares: CrawlRare[]; run: CrawlRun | null }) {
 
 /** The tab of the experience every run brought, beside a tab for each zone's route. */
 const XP_TAB = 'xp'
+/** The tab of each zone's experience modifier (zoneXpPage.tsx). */
+const ZONE_XP_TAB = 'zonexp'
 const TAB_KEY = 'crawl.tab'
 
 /**
@@ -257,15 +260,15 @@ const TAB_KEY = 'crawl.tab'
  */
 export function Crawls() {
   const [saved, setTab] = useRemembered<string>(TAB_KEY, '')
-  const onXp = saved === XP_TAB
+  const onXp = saved === XP_TAB || saved === ZONE_XP_TAB
   // With no zone picked yet, the one being played in, else the first that has a route.
   const zone = onXp || !saved ? undefined : saved
   const q = useInvoke('crawl:route', [zone], [zone])
   // A run in hand moves with the log: asked again every few seconds while a route shows.
   useVisibleInterval(q.reload, 5000, !onXp)
   const data = q.data
-  const tabs: [string, string][] = [...(data?.zones ?? []).map((z): [string, string] => [z, z]), [XP_TAB, 'Runs and XP']]
-  const tab = onXp || !data?.route ? XP_TAB : data.route.name
+  const tabs: [string, string][] = [...(data?.zones ?? []).map((z): [string, string] => [z, z]), [XP_TAB, 'Runs and XP'], [ZONE_XP_TAB, 'Zone XP']]
+  const tab = onXp ? saved : !data?.route ? XP_TAB : data.route.name
   return (
     <>
       <div className="page-head">
@@ -276,6 +279,8 @@ export function Crawls() {
       <h2 className="sr-only">{tabs.find(([id]) => id === tab)?.[1]}</h2>
       {!data ? (
         <Pending error={q.error} retry={q.reload} what="the routes" />
+      ) : tab === ZONE_XP_TAB ? (
+        <ZoneXpPage />
       ) : tab === XP_TAB || !data.route ? (
         <CrawlXpPage />
       ) : (
