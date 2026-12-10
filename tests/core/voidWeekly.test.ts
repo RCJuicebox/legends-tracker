@@ -21,10 +21,44 @@ describe('the Void weekly rewards', () => {
       ['2026-12-09T16:06:00Z', 'You have been given: Dungeon Crawlers Reincarnation Token'],
       ['2026-12-09T16:07:00Z', "Someone tells the guild, 'Void Fragment of the Beyond'"]
     ])
-    expect(log.gifts).toEqual([
+    expect(log.gifts.filter((g) => !g.inferred)).toEqual([
       { item: 'Void-Touched Potential', at: at('2026-12-09T16:00:26Z'), from: 'Faydedar' },
       { item: 'Void Fragment of the Beyond', at: at('2026-12-09T16:05:00Z'), from: 'Guardians of the Peak' }
     ])
+    // Had a fragment's gift line ever come, its task's update is not counted again.
+    const week = voidWeek(log.gifts, at('2026-12-09T17:00:00Z'))
+    expect(week.items[1].got).toEqual([{ at: at('2026-12-09T16:05:00Z'), from: 'Guardians of the Peak' }])
+  })
+
+  it("counts a Fragment task's last update as its fragment: the log never says it was given", () => {
+    // Juicebox, 2026-12-10 (EST): Karnor's in one step, Veeshan's Peak in three; a +11 merge at 11:14.
+    const log = read([
+      ['2026-12-10T13:37:37Z', "You have been assigned the task 'Fragment of the Void - Drusella Sathir - Weekly'."],
+      ['2026-12-10T13:47:26Z', "Your task 'Fragment of the Void - Drusella Sathir - Weekly' has been updated."],
+      ['2026-12-10T15:29:09Z', "You have been assigned the task 'Fragment of the Void - Veeshans Guardians - Weekly'."],
+      ['2026-12-10T15:54:30Z', "Your task 'Fragment of the Void - Veeshans Guardians - Weekly' has been updated."],
+      ['2026-12-10T16:06:20Z', "Your task 'Fragment of the Void - Veeshans Guardians - Weekly' has been updated."],
+      ['2026-12-10T16:13:22Z', "Your task 'Fragment of the Void - Veeshans Guardians - Weekly' has been updated."],
+      ['2026-12-10T16:14:13Z', 'You have successfully merged two items together to create a new item: Celestial Fists +11']
+    ])
+    const week = voidWeek(log.gifts, at('2026-12-10T22:00:00Z'))
+    expect(week.items[1].got).toEqual([
+      { at: at('2026-12-10T13:47:26Z'), from: 'Drusella Sathir' },
+      { at: at('2026-12-10T16:13:22Z'), from: 'Veeshans Guardians' }
+    ])
+    // Halfway through Veeshan's Peak the count shows its step so far, then moves to the last.
+    expect(voidWeek(log.gifts, at('2026-12-10T16:00:00Z')).items[1].got).toHaveLength(2)
+    // A Potential task's update alone gives nothing: its gift line does.
+    expect(week.items[0].got).toEqual([])
+  })
+
+  it("starts a Fragment task's count afresh each week", () => {
+    const log = read([
+      ['2026-12-08T00:54:24Z', "Your task 'Fragment of the Void - Guardians of the Peak - Weekly' has been updated."],
+      ['2026-12-09T00:54:24Z', "Your task 'Fragment of the Void - Guardians of the Peak - Weekly' has been updated."]
+    ])
+    expect(voidWeek(log.gifts, at('2026-12-08T12:00:00Z')).items[1].got).toHaveLength(1)
+    expect(voidWeek(log.gifts, at('2026-12-09T12:00:00Z')).items[1].got).toEqual([{ at: at('2026-12-09T00:54:24Z'), from: 'Guardians of the Peak' }])
   })
 
   it('names no boss when the task update is not just before, or is another kind', () => {

@@ -6,6 +6,11 @@
 //
 //   [Wed Dec 09 11:00:26 2026] Your task 'Potential of the Void - Faydedar - Weekly' has been updated.
 //   [Wed Dec 09 11:00:26 2026] You have been given: Void-Touched Potential
+//
+// A Fragment of the Void task says nothing when it hands its fragment over: its last update is all the
+// log has. Seen 2026-12-08 (Guardians of the Peak, one update, the fragment merged into an item two
+// minutes later) and 2026-12-10 (Drusella Sathir, one update; Veeshans Guardians, three, the last a
+// minute before a +11 merge). So each such task's last update this week counts as its fragment.
 
 export interface VoidItem {
   name: string
@@ -13,11 +18,13 @@ export interface VoidItem {
   perWeek: number
   /** The tasks' names start with this. */
   task: string
+  /** No gift line: the task's last update in a week is the gift. */
+  silent?: boolean
 }
 
 export const VOID_ITEMS: readonly VoidItem[] = [
   { name: 'Void-Touched Potential', perWeek: 3, task: 'Potential of the Void' },
-  { name: 'Void Fragment of the Beyond', perWeek: 2, task: 'Fragment of the Void' }
+  { name: 'Void Fragment of the Beyond', perWeek: 2, task: 'Fragment of the Void', silent: true }
 ]
 
 /** One handed to the character: which, when, and the boss whose task gave it, when the log said. */
@@ -25,6 +32,8 @@ export interface VoidGift {
   item: string
   at: number
   from?: string
+  /** Read from a silent task's update, not a gift line: only the boss's last one in a week counts. */
+  inferred?: true
 }
 
 /** A stretch of log's gifts, and the last weekly task it saw updated (the gift line follows it). */
@@ -41,12 +50,15 @@ const LOOTED_RE = /^(?:--)?You (?:have )?looted (?:an? |\d+ )?(.+?) from /
 const TASK_SLACK_MS = 5_000
 
 const byName = new Map(VOID_ITEMS.map((v) => [v.name.toLowerCase(), v]))
+const silentByTask = new Map(VOID_ITEMS.filter((v) => v.silent).map((v) => [v.task, v]))
 
 export function readVoidLine(into: VoidLog, text: string, time: number): void {
   if (!text.startsWith('You') && !text.startsWith('--You')) return
   const t = TASK_RE.exec(text)
   if (t) {
     into.task = { name: t[1], boss: t[2], at: time }
+    const silent = silentByTask.get(t[1])
+    if (silent) into.gifts.push({ item: silent.name, at: time, from: t[2], inferred: true })
     return
   }
   const g = GIVEN_RE.exec(text) ?? LOOTED_RE.exec(text)
@@ -108,14 +120,29 @@ export interface VoidWeek {
   items: { name: string; perWeek: number; got: { at: number; from?: string }[] }[]
 }
 
+/**
+ * A week's gifts of one item: the logged ones, and for each boss with none logged, its task's last
+ * update (a silent task's updates are its steps, the last one the gift).
+ */
+function weekGifts(gifts: readonly VoidGift[]): VoidGift[] {
+  const logged = gifts.filter((g) => !g.inferred)
+  const loggedFrom = new Set(logged.flatMap((g) => (g.from ? [g.from] : [])))
+  const last = new Map<string, VoidGift>()
+  for (const g of gifts) {
+    if (!g.inferred || !g.from || loggedFrom.has(g.from)) continue
+    const seen = last.get(g.from)
+    if (!seen || g.at > seen.at) last.set(g.from, g)
+  }
+  return [...logged, ...last.values()]
+}
+
 /** This week's gifts of each Void item, oldest first. */
 export function voidWeek(gifts: readonly VoidGift[], now: number = Date.now()): VoidWeek {
   const start = voidWeekStart(now)
   const items = VOID_ITEMS.map((v) => ({
     name: v.name,
     perWeek: v.perWeek,
-    got: gifts
-      .filter((g) => g.item === v.name && g.at >= start && g.at <= now)
+    got: weekGifts(gifts.filter((g) => g.item === v.name && g.at >= start && g.at <= now))
       .sort((a, b) => a.at - b.at)
       .map((g) => (g.from ? { at: g.at, from: g.from } : { at: g.at }))
   }))

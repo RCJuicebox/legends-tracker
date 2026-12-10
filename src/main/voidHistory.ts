@@ -5,7 +5,7 @@ import { everyStretch, type HistoryConsumer, type HistoryWhere, type LogHistory 
 // log and archives, read with everything else LogHistory counts: Motes › Runs' This week card.
 
 export const voidConsumer: HistoryConsumer<VoidLog> = {
-  version: 1,
+  version: 2,
   empty: () => ({ gifts: [] }),
   reader: () => (line, into) => readVoidLine(into, line.text, line.time)
 }
