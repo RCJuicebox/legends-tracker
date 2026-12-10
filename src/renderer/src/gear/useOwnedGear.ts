@@ -84,7 +84,19 @@ export function useOwnedGear({
       }),
     [inv, byKey, effectsOfItem]
   )
-  const exaltations = useMemo(() => storedExaltations.filter((e) => canWear(e.r, wearer, ANY_SLOT)), [storedExaltations, wearer])
+  // Any owned item's focus can be made into an exaltation, the item kept (Dan, 2026-12-10): each one's own
+  // focus, as an exaltation of its slot kind and classes, after those already in Storage (the same focus
+  // for the same kind is tried once, the first found).
+  const itemExaltations = useMemo<Exaltation[]>(() => {
+    const seen = new Set<string>()
+    return pieces.flatMap((p): Exaltation[] => {
+      const c = byKey.get(itemKey(p.item.name))
+      if (!c?.focus || !p.r || seen.has(p.key)) return []
+      seen.add(p.key)
+      return [{ item: p.item, from: p.from, focus: c.focus, r: p.r, fromItem: true }]
+    })
+  }, [pieces, byKey])
+  const exaltations = useMemo(() => [...storedExaltations, ...itemExaltations].filter((e) => canWear(e.r, wearer, ANY_SLOT)), [storedExaltations, itemExaltations, wearer])
 
   return { owned, pieces, storedExaltations, exaltations }
 }

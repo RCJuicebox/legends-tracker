@@ -13,8 +13,9 @@
 // proc slot: each is tried as an exalted copy of every piece of its own slot kind that one of the
 // character's classes may wear with it (the piece and the exaltation share the class), bringing its focus,
 // worn effect or proc in place of the piece's own, and a set wears a piece once (as it is or exalted)
-// and uses each exaltation once. Worn effects count once however many carry them, wherever worn; a
-// proc counts on a weapon in Primary or Secondary.
+// and uses each exaltation once. The focus of any item owned can be made into an exaltation too, the
+// item kept, and goes the same way (Exaltation.fromItem). Worn effects count once however many carry
+// them, wherever worn; a proc counts on a weapon in Primary or Secondary.
 //
 // A piece may be locked into a slot: it stays there (exalted, if an exaltation is worth putting in it),
 // no other slot takes it, and the rest of the set is worn around it.
@@ -92,7 +93,11 @@ export interface Piece {
 /** An exaltation slot: 7 focus, 9 worn, 10 proc. */
 export type ExaltSlot = 'focus' | 'worn' | 'proc'
 
-/** An exaltation the character keeps, free to put in a piece's focus, worn or proc slot. */
+/**
+ * An exaltation the character keeps, free to put in a piece's focus, worn or proc slot; or one they
+ * could make from an item they own (`fromItem`): any item's focus can be made into an exaltation and
+ * the item stays (Dan, 2026-12-10), so an owned focus goes on whichever piece of its kind is best.
+ */
 export interface Exaltation {
   item: InvItem
   from: PieceSource
@@ -106,6 +111,8 @@ export interface Exaltation {
    * pieces it goes in (one of the same kind), its classes, race and level who may use it.
    */
   r: Restrictions
+  /** Not made yet: the focus of `item`, an item the character owns, which stays when it is made. */
+  fromItem?: boolean
 }
 
 /** What worn effects and procs are worth, in the weights' terms. */

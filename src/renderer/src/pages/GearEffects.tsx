@@ -66,7 +66,8 @@ export function EffectsTab({ m, kind }: { m: GearModel; kind: EffectKind }) {
       const rate = kind === 'proc' && p.procRate ? ` · proc rate +${p.procRate}%` : ''
       for (const n of names) row(n).carriers.push({ name: p.item.name, where: where + rate, classes: classesOf(p.r), owned: true, active })
     }
-    for (const e of who === 'yours' ? exaltations : storedExaltations) {
+    // Exaltations kept, not those that could be made from items (their items are listed already).
+    for (const e of (who === 'yours' ? exaltations : storedExaltations).filter((x) => !x.fromItem)) {
       const n = kind === 'worn' ? e.worn : e.proc
       if (n)
         row(n).carriers.push({

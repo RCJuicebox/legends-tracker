@@ -12,8 +12,9 @@ const item = (name: string, block: string, focus = '') => parseItemPage(name, pa
 
 describe('a candidate judged in the round', () => {
   // Worn: a weak belt that carries the focus wanted, and one Any slot free. The candidate belt has
-  // far better stats but no focus. Slot by slot it loses the focus and is no upgrade; in the round
-  // the focus belt moves to the free Any slot and nothing is lost.
+  // far better stats but no focus. The focus is not lost with the weak belt: it can be made into an
+  // exaltation (the belt kept) and put in the new one (Dan, 2026-12-10). In the round the focus belt
+  // moves to the free Any slot and nothing is lost.
   const catalog = [
     item('Focus Belt', 'Slot: WAIST<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>', 'Extended Enhancement III'),
     item('Tiny Charm', 'Slot: CHARM<br>\nAC: 1<br>\nClass: ALL<br>\nRace: ALL<br>'),
@@ -50,7 +51,7 @@ describe('a candidate judged in the round', () => {
   })
   const opts = { pieces, wearer, weights: acOnly, twoHanders: false, focusValue }
 
-  it('is rejected slot by slot, since replacing the focus belt loses the focus', () => {
+  it('is an upgrade slot by slot: the focus belt\u2019s focus moves into it as an exaltation', () => {
     const waist = findUpgrades({
       worn: inv.worn,
       statsOf: (it) => parseStatsBlock(byName.get(it.name)!.statsblock),
@@ -62,8 +63,8 @@ describe('a candidate judged in the round', () => {
       owned: new Set(),
       focus: { worn: (it) => [byName.get(it.name)?.focus].filter((f): f is string => !!f), value: focusValue }
     }).find((s) => s.slot === 'Waist')!
-    expect(waist.current?.focusLoss).toBe(450)
-    expect(waist.candidates.map((c) => c.item.title)).not.toContain('Big Belt')
+    expect(waist.current?.focusLoss).toBe(0)
+    expect(waist.candidates.find((c) => c.item.title === 'Big Belt')!.delta).toBe(30 - 5)
     // Asked to keep them, the finder hands the stat winners over for judging in the round.
     const kept = findUpgrades({
       worn: inv.worn,
@@ -78,7 +79,26 @@ describe('a candidate judged in the round', () => {
       focus: { worn: (it) => [byName.get(it.name)?.focus].filter((f): f is string => !!f), value: focusValue }
     }).find((s) => s.slot === 'Waist')!
     expect(kept.candidates.map((c) => c.item.title)).toContain('Big Belt')
-    expect(kept.candidates.find((c) => c.item.title === 'Big Belt')!.delta).toBe(25 - 450)
+    expect(kept.candidates.find((c) => c.item.title === 'Big Belt')!.delta).toBe(25)
+  })
+
+  it('puts the focus of an item owned in a better piece of its kind, as an exaltation made of it', () => {
+    // Owning Big Belt too, with the Focus Belt's focus as an exaltation that could be made: Big Belt
+    // at the waist with that focus, and the Focus Belt itself stays owned (here, in the Any slot).
+    const both = parseInventory(['Location\tName\tID\tCount\tSlots', 'Waist\tFocus Belt\t1\t1\t10', 'General 1-Slot1\tBig Belt\t3\t1\t10'].join('\n'))
+    const owned = ownedPieces(both, (it) => {
+      const c = byName.get(it.name)!
+      return { r: restrictions(c.statsblock), stats: parseStatsBlock(c.statsblock), foci: c.focus ? [c.focus] : [], lore: false }
+    })
+    const focusBelt = owned.find((p) => p.item.name === 'Focus Belt')!
+    const fromItem = { item: focusBelt.item, from: focusBelt.from, focus: 'Extended Enhancement III', r: focusBelt.r!, fromItem: true }
+    const plan = optimizeGear({ ...opts, pieces: owned, exaltations: [fromItem] })
+    const waist = plan.after[plan.slots.indexOf('Waist')]!
+    expect([waist.item.name, waist.exalt?.item.name, waist.exalt?.fromItem]).toEqual(['Big Belt', 'Focus Belt', true])
+    expect(plan.focusAfter).toBe(450)
+    // Without it, the weak belt keeps the waist for its focus and Big Belt goes in the Any slot.
+    const without = optimizeGear({ ...opts, pieces: owned })
+    expect(without.after[without.slots.indexOf('Waist')]!.item.name).toBe('Focus Belt')
   })
 
   it('gains the whole 30 AC in the free Any slot, the focus belt kept where it is', () => {

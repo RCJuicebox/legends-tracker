@@ -161,8 +161,9 @@ export function OptimizeTab({ m }: { m: GearModel }) {
         <p className="small muted m-0">
           Every piece you wear, carry, bank, keep in Storage › Equipment or have on your pet ({m.pieces.length} of them), tried in every slot it fits, both Any slots included,
           scored with these weights plus the focus effects you want and what worn effects and procs add to your melee (Effects › Worn effects and Procs). Exaltations stay in the
-          item that holds them; the {m.exaltations.length} you may use in Storage › Exaltations are tried in the focus, worn and proc slots of each piece of their own kind (a
-          ring's in a ring), in place of what it has there. Your pet's pieces count without any exaltations they hold, which the game does not list. Haste does not stack, so one
+          item that holds them; the {m.exaltations.filter((e) => !e.fromItem).length} you may use in Storage › Exaltations are tried in the focus, worn and proc slots of each piece
+          of their own kind (a ring's in a ring), in place of what it has there. So is the focus of every item you own, as the exaltation you could make of it (the item stays), so
+          a good focus goes on the best piece of its kind. Your pet's pieces count without any exaltations they hold, which the game does not list. Haste does not stack, so one
           haste item is all it wears for it: each you own is tried as that one, wherever it leaves the rest of the set best.
         </p>
         {plan.archer && (
@@ -265,7 +266,15 @@ export function OptimizeTab({ m }: { m: GearModel }) {
                   </div>
                   {c.after?.exalt && (
                     <div className="small">
-                      put <b>{c.after.exalt.item.name}</b> in its {c.after.exaltSlot ?? 'focus'} slot, from Storage › Exaltations
+                      {c.after.exalt.fromItem ? (
+                        <>
+                          make an exaltation of <b>{c.after.exalt.item.name}</b>&rsquo;s focus ({c.after.exalt.focus}) and put it in its focus slot; {c.after.exalt.item.name} stays
+                        </>
+                      ) : (
+                        <>
+                          put <b>{c.after.exalt.item.name}</b> in its {c.after.exaltSlot ?? 'focus'} slot, from Storage › Exaltations
+                        </>
+                      )}
                     </div>
                   )}
                   {!exaltedHere && (

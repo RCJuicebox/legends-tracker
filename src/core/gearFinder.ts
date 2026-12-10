@@ -560,7 +560,9 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       const stats = o.statsOf(item)
       const hasteLoss = (hasteNow - hasteWithout(item)) * o.weights.haste
       const effectLoss = effectsNow - effectsWith(item, null, slot)
-      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + fistsWorn(item), focusLoss: focusNow - focusWithout(item), effectLoss }
+      // A worn item's focus is not lost with it: it can be made into an exaltation, the item kept, and
+      // put in what replaces it (Dan, 2026-12-10).
+      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + fistsWorn(item), focusLoss: 0, effectLoss }
     })
     // The one to replace is the one worth least, its focus effects, worn effects and procs counted.
     const current = scored.sort((a, b) => a.score + a.focusLoss + a.effectLoss - (b.score + b.focusLoss + b.effectLoss))[0] ?? null
@@ -587,7 +589,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       // In Hands: fists put on silence the held weapons; fists taken off give them back their swing.
       const handsSwing = slot !== 'Hands' ? 0 : fistsActive ? (fists > 0 ? fists : heldSwing) : fists > 0 ? fists - heldSwing : 0
       const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + handsSwing
-      const focusGain = !o.focus ? 0 : (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow
+      // Its own focus in place of the worn one's, or the worn one's moved into it as an exaltation: the better.
+      const focusGain = !o.focus ? 0 : Math.max(0, (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow)
       const worn = o.effects ? p.worn : ''
       const proc = o.effects ? p.proc : ''
       const effectGain = o.effects ? effectsWith(current?.item, { worn: worn ? [worn] : [], procs: proc ? [proc] : [], procRate: p.procRate }, slot) - effectsNow : 0
