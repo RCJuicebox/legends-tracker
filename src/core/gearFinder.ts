@@ -527,13 +527,14 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     return t + (names.size ? fx.value.worn([...names].sort()) : 0)
   }
   const effectsNow = effectsWith(undefined, null, '')
-  // A weapon worn on the hands (Celestial Fists) strikes in both hands while they hold nothing. In
-  // Hands it is worth that, less the ratio of the weapons it would empty the hands of; worn there
-  // with the hands empty, it is worth that to keep.
+  // A weapon worn on the hands (Celestial Fists) strikes in both hands while they hold nothing, and
+  // never alongside a weapon or shield (Dan, 2026-12-10: "you have to leave primary and secondary
+  // open"). In Hands it is worth that, less all the held pieces it would empty the hands of; worn there
+  // with the hands empty, it is worth that to keep, and what Primary or Secondary would take loses it.
   const held = archer ? [] : o.worn.filter((w) => HANDS.includes(w.location))
-  const heldRatio = held.reduce((t, w) => {
+  const heldValue = held.reduce((t, w) => {
     const s = o.statsOf(w)
-    return t + (s ? statValues(s).ratio : 0) * weightsForSlot(o.weights, w.location, o.hands).ratio
+    return t + (s ? score(s, { ...weightsForSlot(o.weights, w.location, o.hands), haste: 0 }) : 0)
   }, 0)
   const fistsOf = (r: Restrictions | undefined, stats: ItemStats | null) => (archer ? 0 : fistsValue(handsWeaponRatio(r, stats), o.weights, o.hands))
   const fistsWorn = (item: InvItem): number => {
@@ -541,6 +542,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     const key = itemKey(item.name)
     return fistsOf(parsed.find((p) => itemKey(p.item.title) === key)?.r, o.statsOf(item))
   }
+  const wornHands = o.worn.find((w) => w.location === 'Hands')
+  const fistsActive = wornHands ? fistsWorn(wornHands) : 0
   return slots.map((slot) => {
     const forSlot = weightsForSlot(o.weights, slot, archer && slot === 'Secondary' ? { main: o.hands?.main ?? 1, off: 0 } : o.hands)
     // The bow is an archer's weapon: its ratio counts in Range as a main hand's does.
@@ -575,7 +578,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       if (archer && slot === 'Range' && !(isArchery(p.r) && archer.ratioOf(stats) >= archer.ratio - 1e-9)) continue
       const hasteChange = Math.max(hasteLeft, stats.haste) - hasteNow
       const fists = slot === 'Hands' ? fistsOf(p.r, stats) : 0
-      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + (fists > 0 ? fists - heldRatio : 0)
+      const fistsLost = HANDS.includes(slot) ? fistsActive : 0
+      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + (fists > 0 ? fists - heldValue : 0) - fistsLost
       const focusGain = !o.focus ? 0 : (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow
       const worn = o.effects ? p.worn : ''
       const proc = o.effects ? p.proc : ''

@@ -11,6 +11,9 @@
 //     damage, and the 10-22 patch made pets choose by it too. One with a better ratio than the pet's
 //     own is used outright (damage, delay and bonus damage); one with a worse ratio changes nothing.
 //     The game's new damage maths is unpublished: the swing and bonus here are still EQEmu's.
+//   - A weapon worn on the hands (Celestial Fists) strikes in both hands, but only while Primary and
+//     Secondary hold nothing: a weapon or shield in either and it does not stack (Dan, 2026-12-10,
+//     tested on a pet: epic alone and Wu's Fist x2 alone both about double bare hands).
 //   - Since the 10-22 patch a summoned pet's HP depends on its STA, and its mana on WIS and INT both.
 //     How much is unpublished: a point is taken to buy what it would for a player of the pet's classes.
 // The game shows what a pet wears with `/pet inventory check`; the inventory export does not list it.
@@ -19,7 +22,7 @@
 
 import { summonsPet } from './spellKinds'
 import type { InvItem, ItemStats } from './inventory'
-import { canWear, isTwoHanded, score, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import { canWear, handsWeaponRatio, isTwoHanded, score, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import type { ClassFactors, Conversions, RoleWeights } from './statValue'
 import { conversions, rawWeights, statSlope } from './statValue'
 import type { PieceSource } from './gearOptimizer'
@@ -402,10 +405,22 @@ export interface PetPlan {
   /** Each part of the totals, to show where the gain comes from. */
   parts: { stats: number; haste: number; melee: number }
   currentParts: { stats: number; haste: number; melee: number }
+  /** Set when the set fights with a weapon worn on the hands, Primary and Secondary left empty. */
+  fists?: { item: string; ratio: number }
 }
 
 const weaponOf = (p: PetPiece | undefined): PetWeapon | null =>
   p?.stats.damage && p.stats.delay ? { damage: p.stats.damage, delay: p.stats.delay, twoHanded: isTwoHanded(p.r) } : null
+
+/** A weapon worn on the hands (Celestial Fists), as what each empty hand swings with. */
+const fistsOf = (p: PetPiece | undefined): PetWeapon | null => (p && handsWeaponRatio(p.r, p.stats) > 0 ? { damage: p.stats.damage, delay: p.stats.delay, twoHanded: false } : null)
+
+/** The hands weapon the set fights with: worn on the hands, with nothing in Primary or Secondary. */
+function fistsIn(chosen: PetChoice[]): PetPiece | undefined {
+  if (chosen.some((c) => c.slot === 'Primary' || c.slot === 'Secondary')) return undefined
+  const hands = chosen.find((c) => c.slot === 'Hands')?.piece
+  return fistsOf(hands) ? hands : undefined
+}
 
 /** Where a piece could go on this pet. */
 function petSlotsFor(p: PetPiece, wearer: Wearer): string[] {
@@ -426,7 +441,9 @@ function petPlanValue(
     const pri = chosen.find((c) => c.slot === 'Primary')?.piece
     const sec = chosen.find((c) => c.slot === 'Secondary')?.piece
     const bare = petMelee(o.melee, o.level, null, null)
-    melee = o.weights.ratio * 100 * (petMelee(o.melee, o.level, weaponOf(pri), weaponOf(sec)) / bare - 1)
+    // Fists strike in both hands only while they hold nothing (fistsIn), never alongside a weapon.
+    const fists = fistsOf(fistsIn(chosen))
+    melee = o.weights.ratio * 100 * (petMelee(o.melee, o.level, fists ?? weaponOf(pri), fists ?? weaponOf(sec)) / bare - 1)
   }
   return { stats, haste, melee }
 }
@@ -518,12 +535,27 @@ export function optimizePetGear(o: PetPlanOptions): PetPlan {
   // What the pet wears now, as far as the rules allow (the export may be stale, a slot doubled).
   const start: PetChoice[] = []
   for (const c of o.current) if (fits(start, c, o.capacity)) start.push(c)
-  const a = improve(start)
-  const b = improve([])
-  const chosen = value(b) > value(a) + 1e-9 ? b : a
+  // Also from each hands weapon alone: one move at a time never empties both hands held with weapons
+  // to make way for fists, each weapon taken off alone being a loss.
+  const starts = [start, [], ...options.filter((c) => c.slot === 'Hands' && fistsOf(c.piece)).map((c) => [c])]
+  let chosen: PetChoice[] = []
+  let bestValue = -Infinity
+  for (const s of starts) {
+    const sel = improve(s)
+    const v = value(sel)
+    if (v > bestValue + 1e-9) [chosen, bestValue] = [sel, v]
+  }
   const parts = petPlanValue(chosen, o, scorer)
   const currentParts = petPlanValue(o.current, o, scorer)
-  return { chosen: sortChoices(chosen), total: total(parts), current: total(currentParts), parts, currentParts }
+  const fists = fistsIn(chosen)
+  return {
+    chosen: sortChoices(chosen),
+    total: total(parts),
+    current: total(currentParts),
+    parts,
+    currentParts,
+    ...(fists ? { fists: { item: fists.item.name, ratio: handsWeaponRatio(fists.r, fists.stats) } } : {})
+  }
 }
 
 const ORDER = Object.keys(PET_SLOT_CAPACITY)

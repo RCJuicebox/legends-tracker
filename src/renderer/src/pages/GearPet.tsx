@@ -270,6 +270,12 @@ export function PetTab({ m }: { m: GearModel }) {
               </span>
             )}
           </div>
+          {plan.fists && (
+            <p className="small m-0">
+              Fists: {plan.fists.item} on the pet&rsquo;s hands (ratio {num(plan.fists.ratio)}) strikes in both hands only while they are empty, and beats any weapons you own for
+              it, so give it nothing for Primary or Secondary: a weapon or shield there and the fists stop counting.
+            </p>
+          )}
           <div className="lt-opt">
             {plan.chosen.map((c) => (
               <div key={`${c.slot}|${c.piece.from}|${c.piece.item.location}|${c.piece.key}`} className="lt-opt-row">

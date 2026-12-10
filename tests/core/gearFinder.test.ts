@@ -244,11 +244,13 @@ describe('a weapon worn on the hands, in the finder', () => {
     'Stout Gloves': 'Slot: HANDS<br>\nAC: 12<br>\nClass: ALL<br>\nRace: ALL<br>',
     'Sky Fists': 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 30<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
     'Dull Fists': 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 10<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
-    'Fine Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 20<br>\nClass: ALL<br>\nRace: ALL<br>'
+    'Fine Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 20<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Guard Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 20<br>\nAC: 30<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Tower Shield': 'Slot: SECONDARY<br>\nAC: 40<br>\nClass: ALL<br>\nRace: ALL<br>'
   }
   const catalog: CatalogItem[] = Object.entries(blocks).map(([t, b]) => item(t, b))
   const weights = { ...PRESETS.Melee, ac: 1, hp: 0, str: 0, sta: 0, agi: 0, dex: 0, haste: 0, attack: 0, ratio: 40, rangedRatio: 0 }
-  const run = (rows: string[]) =>
+  const runAll = (rows: string[]) =>
     findUpgrades({
       worn: parseInventory(['Location\tName\tID\tCount\tSlots', ...rows].join('\n')).worn,
       statsOf: (it) => parseStatsBlock(blocks[it.name]),
@@ -258,7 +260,8 @@ describe('a weapon worn on the hands, in the finder', () => {
       compare: 'drop',
       hiddenEras: [],
       owned: new Set()
-    }).find((s) => s.slot === 'Hands')!.candidates
+    })
+  const run = (rows: string[]) => runAll(rows).find((s) => s.slot === 'Hands')!.candidates
   const blades = ['Primary\tFine Blade\t1\t1\t10', 'Secondary\tFine Blade\t1\t1\t10']
 
   it('suggests fists that out-strike the weapons held, by what the set gains', () => {
@@ -274,5 +277,17 @@ describe('a weapon worn on the hands, in the finder', () => {
 
   it('keeps fists worn with empty hands: gloves are no upgrade on them', () => {
     expect(run(['Hands\tSky Fists\t3\t1\t10']).map((x) => x.item.title)).toEqual([])
+  })
+
+  it('counts all a held weapon gives, not only its ratio, against the fists that would empty the hands', () => {
+    // Guard Blades: ratio 1.0 in both hands (8000) and 30 AC each (60), all lost to the fists.
+    const c = run(['Hands\tPlain Gloves\t2\t1\t10', 'Primary\tGuard Blade\t4\t1\t10', 'Secondary\tGuard Blade\t4\t1\t10'])
+    expect(c.find((x) => x.item.title === 'Sky Fists')!.delta).toBeCloseTo(12000 - 8000 - 60 - 5, 6)
+  })
+
+  it('suggests nothing for Primary or Secondary that would stop worn fists: they do not stack', () => {
+    // Sky Fists worn with empty hands strike for 12000; a blade (4000 in one hand) or a shield (40 AC) ends that.
+    const slots = runAll(['Hands\tSky Fists\t3\t1\t10'])
+    for (const slot of ['Primary', 'Secondary']) expect(slots.find((s) => s.slot === slot)?.candidates ?? []).toEqual([])
   })
 })
