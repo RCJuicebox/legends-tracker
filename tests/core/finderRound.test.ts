@@ -63,7 +63,6 @@ describe('a candidate judged in the round', () => {
       owned: new Set(),
       focus: { worn: (it) => [byName.get(it.name)?.focus].filter((f): f is string => !!f), value: focusValue }
     }).find((s) => s.slot === 'Waist')!
-    expect(waist.current?.focusLoss).toBe(0)
     expect(waist.candidates.find((c) => c.item.title === 'Big Belt')!.delta).toBe(30 - 5)
     // Asked to keep them, the finder hands the stat winners over for judging in the round.
     const kept = findUpgrades({

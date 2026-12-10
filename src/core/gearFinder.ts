@@ -254,7 +254,7 @@ export function handsWeaponRatio(r: Restrictions | null | undefined, s: ItemStat
   return Math.round((s.damage / s.delay) * 100) / 100
 }
 
-/** What a hands weapon's ratio is worth: it strikes in both hands while they hold nothing. */
+/** What a hands weapon's ratio is worth: worn, it strikes in both hands whatever they hold. */
 export function fistsValue(ratio: number, w: Weights, hands?: HandWeights | null): number {
   return ratio * (weightsForSlot(w, 'Primary', hands).ratio + weightsForSlot(w, 'Secondary', hands).ratio)
 }
@@ -381,7 +381,7 @@ interface Candidate {
 export interface SlotResult {
   slot: string
   /** The worn item this would replace: the weaker one where the slot comes in pairs. */
-  current: { item: InvItem; score: number; stats: ItemStats | null; focusLoss: number; effectLoss?: number } | null
+  current: { item: InvItem; score: number; stats: ItemStats | null; effectLoss?: number } | null
   candidates: Candidate[]
   /**
    * In Secondary and Range for a Ranger whose bow, with the best arrow owned, beats the main hand by
@@ -560,16 +560,15 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       const stats = o.statsOf(item)
       const hasteLoss = (hasteNow - hasteWithout(item)) * o.weights.haste
       const effectLoss = effectsNow - effectsWith(item, null, slot)
-      // A worn item's focus is not lost with it: it can be made into an exaltation, the item kept, and
-      // put in what replaces it (Dan, 2026-12-10).
-      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + fistsWorn(item), focusLoss: 0, effectLoss }
+      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + fistsWorn(item), effectLoss }
     })
-    // The one to replace is the one worth least, its focus effects, worn effects and procs counted.
-    const current = scored.sort((a, b) => a.score + a.focusLoss + a.effectLoss - (b.score + b.focusLoss + b.effectLoss))[0] ?? null
+    // The one to replace is the one worth least, its worn effects and procs counted. Not its focus: any
+    // item's focus can be made into an exaltation, the item kept, and put in what replaces it (Dan,
+    // 2026-12-10), so a focus is never lost with an item.
+    const current = scored.sort((a, b) => a.score + a.effectLoss - (b.score + b.effectLoss))[0] ?? null
     const level = current ? mergeLevel(current.item.name) : 0
     const wornKeys = new Set(worn.map((w) => itemKey(w.name)))
     const currentValues = current?.stats ? statValues(current.stats) : null
-    const withoutCurrent = focusWithout(current?.item)
     const hasteLeft = hasteWithout(current?.item)
     const candidates: Candidate[] = []
     for (const p of parsed) {
@@ -590,7 +589,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       const handsSwing = slot !== 'Hands' ? 0 : fistsActive ? (fists > 0 ? fists : heldSwing) : fists > 0 ? fists - heldSwing : 0
       const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + handsSwing
       // Its own focus in place of the worn one's, or the worn one's moved into it as an exaltation: the better.
-      const focusGain = !o.focus ? 0 : Math.max(0, (p.item.focus ? focusWithout(current?.item, [p.item.focus]) : withoutCurrent) - focusNow)
+      const focusGain = o.focus && p.item.focus ? Math.max(0, focusWithout(current?.item, [p.item.focus]) - focusNow) : 0
       const worn = o.effects ? p.worn : ''
       const proc = o.effects ? p.proc : ''
       const effectGain = o.effects ? effectsWith(current?.item, { worn: worn ? [worn] : [], procs: proc ? [proc] : [], procRate: p.procRate }, slot) - effectsNow : 0
@@ -619,7 +618,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     candidates.sort((a, b) => b.delta - a.delta)
     return {
       slot,
-      current: current ? { item: current.item, score: current.score, stats: current.stats, focusLoss: current.focusLoss, effectLoss: current.effectLoss } : null,
+      current: current ? { item: current.item, score: current.score, stats: current.stats, effectLoss: current.effectLoss } : null,
       candidates: candidates.slice(0, perSlot),
       ...(archer && (slot === 'Secondary' || slot === 'Range') ? { archer: { ratio: round2(archer.ratio), melee: round2(archer.melee) } } : {})
     }

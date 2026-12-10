@@ -239,6 +239,9 @@ function FocusRow({ m, l }: { m: GearModel; l: FocusLine }) {
               <span className="faint small">· worth {num(worth(have[0].focus))}</span>
             </div>
             <div className="small muted">{ownedText(have[0])}</div>
+            {have[0].from !== 'worn' && !have[0].via && (
+              <div className="faint small">Make an exaltation of its focus and put it in a piece you wear of the same kind; {have[0].item.name} stays.</div>
+            )}
             {have[0].from !== 'worn' && have.some((h) => h.from === 'worn') && (
               <div className="faint small">
                 Worn: {have.find((h) => h.from === 'worn')!.focus} ({pct(have.find((h) => h.from === 'worn')!.eff)})

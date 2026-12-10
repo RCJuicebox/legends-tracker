@@ -53,27 +53,7 @@ function MergeView({ view, sheet, onPlan }: { view: InventoryView; sheet: Charac
 
 function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSheet | null; mode: GearMode }) {
   const g = useGearModel(view, sheet, mode)
-  const {
-    catalog,
-    model,
-    results,
-    stats,
-    classes,
-    level,
-    role,
-    conv,
-    acState,
-    acFactor,
-    overCap,
-    secondaryInUse,
-    twoHanders,
-    eraCounts,
-    fociOf,
-    lines,
-    wanted,
-    points,
-    setPoints
-  } = g
+  const { catalog, model, results, stats, classes, level, role, conv, acState, acFactor, overCap, secondaryInUse, twoHanders, eraCounts, lines, wanted, points, setPoints } = g
   const {
     ratioFirst,
     setRatioFirst,
@@ -440,16 +420,6 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                   {r.current ? (
                     <span className="small muted">
                       replaces <b>{r.current.item.name}</b> · score {num(r.current.score)}
-                      {r.current.focusLoss > 0 && (
-                        <span title="What its focus effects add, by your focus weighting: a candidate without them has to make up for it">
-                          {' '}
-                          + {num(r.current.focusLoss)} focus (
-                          {fociOf(r.current.item)
-                            .map((f) => f.name)
-                            .join(', ')}
-                          )
-                        </span>
-                      )}
                       {(r.current.effectLoss ?? 0) > 0 && (
                         <span title="What its worn effect and proc add to your melee, by your weights: a candidate without them has to make up for it">
                           {' '}

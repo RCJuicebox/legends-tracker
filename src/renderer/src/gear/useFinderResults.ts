@@ -134,7 +134,7 @@ export function useFinderResults({
             value: d.effects.value
           }
         : undefined,
-      // In the round, the stat winners a focus loss would hide get their chance: the optimiser may keep the focus elsewhere.
+      // In the round, the stat winners a lost worn effect or proc would hide get their chance: the optimiser may keep it elsewhere.
       perSlot: round ? 8 : 6,
       keepStatWinners: round
     })

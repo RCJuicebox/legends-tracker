@@ -2,6 +2,14 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Celestial Fists swing whatever you hold.** Parses on a training dummy showed the worn epic is what you swing, in both hands, with or without weapons held: the weapons held with it never swung or procced once. The optimiser, the upgrade finder and all-gear mode now count the fists in both hands whatever is in Primary and Secondary, and fill those with what is best for its stats alone, in place of leaving them empty.
+
+- **Pets swing the better weapon.** A pet given Celestial Fists and weapons swings, hand by hand, whichever has the higher ratio. Gear › Pet now plans that way and says when the fists win a hand.
+
+- **A focus moves with you.** Any item's focus can be made into an exaltation, and the item stays. The optimiser now offers every focus you own as one, so a good focus goes on the best piece of its kind; the plan says which item to make it from. The upgrade finder no longer counts a focus as lost when an item is replaced, and Gear › Focus items says how to move one you own but do not wear.
+
 ## 2.38.0 (2026-12-09)
 
 - **This week's Void rewards on Motes › Runs.** A new card shows a box for each Void-Touched Potential (three a week) and Void Fragment of the Beyond (two a week) a voidling's weekly tasks give, ticked from your log as each is handed over, with the boss whose task gave it, and cleared at the weekly reset, as the Slayer plan's boxes do for a raid lockout's kills. The reset is taken as Tuesday 11:00 Eastern, read from when the voidling has given tasks before.
