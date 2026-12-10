@@ -110,10 +110,42 @@ export function placeLabel(location: string): string {
   return slot ? `${where}, slot ${slot}${parts[2] ? ' (augment)' : ''}` : where
 }
 
-/** "Earring of Bashing +7" → 7. Merge levels run 0-10. */
+/** "Earring of Bashing +7" → 7. Merge levels run 0-10, as merge planning (motes, bills) knows them. */
 export function mergeLevel(name: string): number {
+  return Math.min(10, statsLevel(name))
+}
+
+/**
+ * The +N an item's stats are scaled at, as its name says, past +10 too: Celestial Fists +11's window
+ * reads STR 42, HP 210, AC 32 and damage 46 (2026-12-10), the merge formulas at 11. How far merging
+ * now goes, and what it costs past +10, is not known, so merge planning stays at mergeLevel's 10.
+ */
+export function statsLevel(name: string): number {
   const m = /\+(\d+)$/.exec(String(name).trim())
-  return m ? Math.min(10, Number(m[1])) : 0
+  return m ? Number(m[1]) : 0
+}
+
+/** Whether an item holds an Amplification Exaltation: an exaltation in the export's Slot11. */
+export function isAmplified(item: Pick<InvItem, 'augs'> | null | undefined): boolean {
+  return !!item?.augs?.some((a) => /-Slot11$/.test(a.location) && /\(Exaltation\)$/i.test(a.name))
+}
+
+/**
+ * An amplified item's stats: a tenth more on its merged damage, AC, stats, pools and saves, rounded
+ * down. Fits what the game showed: Celestial Fists +11 damage 46 → 50, STR 42 → 46, STA 21 → 23;
+ * Blood's Unity +11 damage 23 → 25, stats and saves 31 → 34. A point or two off on others (Fists HP
+ * 210 → 230, AC 32 → 34; Blood's Unity Void 41 → 43): how amplification rounds is not settled.
+ */
+export function amplifiedStats(s: ItemStats): ItemStats {
+  const up = (v: number) => (v > 0 ? v + Math.floor(v / 10) : v)
+  const map = <K extends string>(o: Partial<Record<K, number>>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, up(v as number)])) as Partial<Record<K, number>>
+  return { ...s, damage: up(s.damage), ac: up(s.ac), stats: map(s.stats), pools: map(s.pools), saves: map(s.saves) }
+}
+
+/** An owned item's stats from its base stats block: scaled to its +N, and amplified when it holds an Amplification Exaltation. */
+export function itemStats(statsblock: string, item: Pick<InvItem, 'name' | 'augs'>): ItemStats {
+  const s = scaledStats(parseStatsBlock(statsblock), statsLevel(item.name))
+  return isAmplified(item) ? amplifiedStats(s) : s
 }
 
 /** The item without its +N or " (Exaltation)": the name its wiki page has. */

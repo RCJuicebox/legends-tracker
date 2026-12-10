@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   baseName,
   itemFoci,
+  isAmplified,
   itemKey,
+  itemStats,
   mergeLevel,
   parseInventory,
   parseStatsBlock,
   scalePrimary,
   scaledStats,
   scaleWeight,
+  statsLevel,
   voidFromMerge,
   wornTotals
 } from '../../src/core/inventory'
@@ -52,6 +55,30 @@ describe('reading the inventory export', () => {
     expect(itemKey('Barbarian Spiritist`s Hammer +5')).toBe(itemKey("Barbarian Spiritist's Hammer"))
     expect(itemKey('Shiverback-Hide Boots')).toBe(itemKey('Shiverback-hide Boots'))
     expect(itemKey('Bladestopper (Exaltation)')).toBe('bladestopper')
+  })
+})
+
+describe('past +10, and amplified', () => {
+  // Celestial Fists as eqlwiki has it, with the weapon line Legends gave it (22 / 26 at +0).
+  const fists = 'Slot: HANDS<br>\nSkill: Hand to Hand  Atk Delay: 26<br>\nDMG: 22<br>\nAC: 15<br>\nSTR: +20  STA: +10<br>\nHP: +100<br>\nClass: MNK<br>'
+  const amp = [{ location: 'Hands-Slot11', name: 'Celestial Fists (Exaltation)', id: 1, count: 1, augs: [] }]
+
+  it('reads +11 for stats, while merge planning stops at +10', () => {
+    expect(statsLevel('Celestial Fists +11')).toBe(11)
+    expect(mergeLevel('Celestial Fists +11')).toBe(10)
+    // The window at +11 before amplifying: STR 42, HP 210, AC 32, damage 46.
+    const s = itemStats(fists, { name: 'Celestial Fists +11', augs: [] })
+    expect([s.stats.STR, s.pools.HP, s.ac, s.damage, s.delay]).toEqual([42, 210, 32, 46, 26])
+  })
+
+  it('adds a tenth, rounded down, for an Amplification Exaltation in Slot11', () => {
+    expect(isAmplified({ augs: amp })).toBe(true)
+    // An exaltation in another slot, or an item held in a bag's slot 11, is not one.
+    expect(isAmplified({ augs: [{ ...amp[0], location: 'Hands-Slot8' }] })).toBe(false)
+    expect(isAmplified({ augs: [{ ...amp[0], location: 'General 1-Slot11', name: 'Elixir of Greater Concentration' }] })).toBe(false)
+    const s = itemStats(fists, { name: 'Celestial Fists +11', augs: amp })
+    // The game shows 50 / 26 (ratio 1.92), STR 46, STA 23.
+    expect([s.damage, s.delay, s.stats.STR, s.stats.STA]).toEqual([50, 26, 46, 23])
   })
 })
 

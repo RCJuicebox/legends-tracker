@@ -12,7 +12,7 @@ import type { Wearer } from '../../../core/gearFinder'
 import { showError } from '../toast'
 import { Ago, FilterBox, GameCommand, Pending, Segmented, Tabs } from '../components/ui'
 import { numExact as num, who } from '../../../core/format'
-import { itemKey, mergeLevel, placeLabel, storageTab, type InvItem } from '../../../core/inventory'
+import { itemKey, mergeLevel, placeLabel, statsLevel, storageTab, type InvItem } from '../../../core/inventory'
 import type { InventoryView } from '../../../shared/types'
 import { className } from '../../../shared/game/classes'
 import { useInventory } from '../gear/model'
@@ -291,7 +291,7 @@ function SlotTile({ slot, item, view, wide, selected, onSelect }: { slot: string
       <div className="lt-tile-body">
         <span className="lt-slot">
           {slot}
-          {lvl > 0 && <MergePlus level={lvl} />}
+          {lvl > 0 && <MergePlus level={statsLevel(item.name)} />}
           {item.augs.length > 0 && (
             <span className="lt-augs" title={item.augs.map((a) => augName(a.name)).join('\n')}>
               {item.augs.map((a) => (

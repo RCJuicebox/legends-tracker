@@ -25,7 +25,7 @@ export function statsFromLog(o: { profile: MeleeProfile | null; skills: SkillVal
   const info = primary ? o.items[itemKey(primary.name)] : undefined
   const skill = info?.found ? restrictions(info.statsblock).skill.toLowerCase() : ''
   const weapon = primary ? (WEAPON_BY_NAME.get(skill) ?? null) : WEAPON_BY_NAME.get('hand to hand')!
-  const totals = o.worn.length ? wornTotals(o.worn, (it) => statsFor(o.items, it.name)) : null
+  const totals = o.worn.length ? wornTotals(o.worn, (it) => statsFor(o.items, it)) : null
   return {
     ...(rates && rates.hits + rates.misses > 0 ? { melee: { ...rates, from: o.profile!.from, to: o.profile!.to } } : {}),
     skills,

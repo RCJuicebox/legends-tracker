@@ -17,8 +17,10 @@ describe('items known only as the game shows them', () => {
   })
 
   it('takes them as shown, whatever the item cache says', () => {
-    expect(statsFor({}, "Blood's Unity +11")?.damage).toBe(25)
-    expect(statsFor({}, 'Plain Ring')).toBeNull()
+    // Already amplified as shown: not amplified again for its Slot11 exaltation.
+    const amp = [{ location: 'Primary-Slot11', name: "Blood's Unity (Exaltation)", id: 1, count: 1, augs: [] }]
+    expect(statsFor({}, { name: "Blood's Unity +11", augs: amp })?.damage).toBe(25)
+    expect(statsFor({}, { name: 'Plain Ring', augs: [] })).toBeNull()
   })
 
   it('adds them to the catalog once, for where they go and who wears them', () => {

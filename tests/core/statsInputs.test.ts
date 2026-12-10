@@ -115,9 +115,9 @@ describe('worn gear', () => {
   }
 
   it('an item at its merge level, when the wiki knows it', () => {
-    expect(statsFor(view.items, 'Band of the Ring +2')?.ac).toBeGreaterThan(20)
-    expect(statsFor(view.items, 'Unknown Thing')).toBeNull()
-    expect(statsFor(view.items, 'Nothing at all')).toBeNull()
+    expect(statsFor(view.items, { name: 'Band of the Ring +2', augs: [] })?.ac).toBeGreaterThan(20)
+    expect(statsFor(view.items, { name: 'Unknown Thing', augs: [] })).toBeNull()
+    expect(statsFor(view.items, { name: 'Nothing at all', augs: [] })).toBeNull()
   })
 
   it('adds up what is worn, a shield by its name unless the sheet says otherwise, and typed AC over the wiki', () => {

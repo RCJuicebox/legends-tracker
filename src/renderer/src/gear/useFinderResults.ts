@@ -113,7 +113,7 @@ export function useFinderResults({
     const round = d.judge === 'round'
     const slots = findUpgrades({
       worn: d.inv.worn,
-      statsOf: (it) => statsFor(d.viewItems, it.name),
+      statsOf: (it) => statsFor(d.viewItems, it),
       catalog: d.items,
       wearer: d.wearer,
       weights: d.weights,

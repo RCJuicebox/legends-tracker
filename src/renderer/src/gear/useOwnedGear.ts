@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { statsFor } from '../../../core/wornGear'
-import { itemKey, mergeLevel, parseStatsBlock, scaledStats, storedEquipment, type InvItem } from '../../../core/inventory'
+import { itemKey, itemStats, storedEquipment, type InvItem } from '../../../core/inventory'
 import { ANY_SLOT, canWear, isLore, restrictions, type Wearer } from '../../../core/gearFinder'
 import { ownedPieces, type Exaltation } from '../../../core/gearOptimizer'
 import { itemEffects, type OwnEffects } from '../../../core/itemEffects'
@@ -52,7 +52,7 @@ export function useOwnedGear({
         inv,
         (item) => {
           const c = byKey.get(itemKey(item.name))
-          const stats = statsFor(view.items, item.name) ?? (c ? scaledStats(parseStatsBlock(c.statsblock), mergeLevel(item.name)) : null)
+          const stats = statsFor(view.items, item) ?? (c ? itemStats(c.statsblock, item) : null)
           if (!c && !stats) return null
           const fx = itemEffects(item, effectsOfItem)
           return {

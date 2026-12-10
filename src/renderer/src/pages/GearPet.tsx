@@ -4,7 +4,7 @@ import { useRemembered } from '../remember'
 import { Ago, Info, LoadError, Pending, Segmented, SettingsLink, Switch } from '../components/ui'
 import { num, numExact, signed, wikiUrl } from '../../../core/format'
 import { className } from '../../../shared/game/classes'
-import { itemKey, mergeLevel, parseStatsBlock, scaledStats, slotLabel, type InvItem } from '../../../core/inventory'
+import { itemKey, itemStats, slotLabel, type InvItem } from '../../../core/inventory'
 import { restrictions, isLore, score, type Weights } from '../../../core/gearFinder'
 import { optimizePetGear, PET_ROLE_PRESETS, petMelee, petSlots, petWeights, type PetChoice, type PetPiece } from '../../../core/pets'
 import type { GearModel } from '../gear/useGearModel'
@@ -76,7 +76,7 @@ export function PetTab({ m }: { m: GearModel }) {
           from: 'pet',
           key: itemKey(g.name),
           r: restrictions(c.statsblock),
-          stats: scaledStats(parseStatsBlock(c.statsblock), mergeLevel(g.name)),
+          stats: itemStats(c.statsblock, item),
           lore: isLore(c.statsblock),
           noPet: false
         }
