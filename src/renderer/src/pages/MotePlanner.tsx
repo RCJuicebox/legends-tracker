@@ -5,7 +5,7 @@ import { showError } from '../toast'
 import { ConfirmButton, Fold, Pending, Switch } from '../components/ui'
 import { numExact as num } from '../../../core/format'
 import { bestFor, farmPlaces, FRAGMENT_RANKS, fragmentName, fragmentSpellXp, MOTE_RANKS } from '../../../core/motes'
-import { countsToArray, fixItem, levelFromName, makeable, plan, TOP_LEVEL, type PlanUse } from '../../../core/moteCalc'
+import { countsToArray, fixItem, levelFromName, makeable, plan, TOP_LEVEL, VOID_TOUCHED_XP, type PlanUse } from '../../../core/moteCalc'
 import type { MoteStock } from '../../../shared/types'
 import type { Invokes } from '../../../shared/ipc'
 import type { MoteScreenRead } from '../../../shared/ipc'
@@ -213,7 +213,15 @@ export function MotePlanner() {
         <div className="stack gap-12">
           {result.steps.map((st) => {
             const state = st.voidFragment ? '' : st.noMote || st.short ? 'bad' : st.unsourced ? '' : 'ok'
-            const pill = st.voidFragment ? 'Void-Touched' : st.noMote ? 'No mote' : st.short ? `Short ${num(st.short)}` : st.unsourced ? 'Needs the step above' : 'Covered'
+            const pill = st.voidFragment
+              ? `${num(st.voidTouched ?? 0)} Void-Touched + 1 Void Fragment`
+              : st.noMote
+                ? 'No mote'
+                : st.short
+                  ? `Short ${num(st.short)}`
+                  : st.unsourced
+                    ? 'Needs the step above'
+                    : 'Covered'
             const byCarry = !st.unsourced && !st.noMote && st.carried >= st.need
             return (
               <div key={st.from} className="action-card">
@@ -227,9 +235,9 @@ export function MotePlanner() {
                 </div>
                 {st.voidFragment ? (
                   <div className="muted small">
-                    No mote upgrades a +{st.from} item: its bar takes {num(st.need)} item XP from Void-Touched Potential (three a week, from a voidling&rsquo;s Potential of the
-                    Void tasks), and once full a Void Fragment of the Beyond makes it +{st.to}. How much XP each Void-Touched Potential gives is not known here yet, so they are not
-                    counted.
+                    No mote upgrades a +{st.from} item: its bar fills with Void-Touched Potential, {num(VOID_TOUCHED_XP)} item XP each (three a week, from a voidling&rsquo;s
+                    Potential of the Void tasks). {st.voidTouched ? `It takes ${num(st.voidTouched)} more, then` : 'The bar is full:'} a Void Fragment of the Beyond makes it +
+                    {st.to}.
                   </div>
                 ) : st.noMote ? (
                   <div className="muted small">No mote upgrades a +{st.from} item. Mote of Infinite Potential tops out at +9 → +10.</div>

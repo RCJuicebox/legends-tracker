@@ -64,6 +64,8 @@ interface PlanStep {
   noMote?: boolean
   /** The step from +10: Void-Touched Potential fills its bar, then a Void Fragment of the Beyond makes the item +11. */
   voidFragment?: boolean
+  /** On that step: the Void-Touched Potential the bar still takes, past what is already in it. */
+  voidTouched?: number
   /** Motes of rank `m` still missing once the stock is spent. */
   short?: number
   /** Not planned because an earlier step could not be covered. */
@@ -89,9 +91,12 @@ export const MAX_LEVEL = 10
 /**
  * The highest merge level: +11. A +10 item's bar takes 1024 item XP like any other, from Void-Touched
  * Potential (no mote works there), and once full a Void Fragment of the Beyond makes it +11 (the
- * player, 2026-12-10). The XP one Void-Touched Potential gives is not known yet.
+ * player, 2026-12-10).
  */
 export const TOP_LEVEL = MAX_LEVEL + 1
+
+/** Item XP one Void-Touched Potential gives a +10 item: half its bar (the player, 2026-12-10). */
+export const VOID_TOUCHED_XP = 512
 
 /** A loot line this much earlier than the one before it in the same pass is a clock change, not a replay. */
 const CLOCK_STEP_MS = 5000
@@ -262,6 +267,7 @@ export function plan(item: PlannedItem, stock: MoteCounts, fragments: MoteCounts
       m: moteForLevel(t),
       ...(t === MAX_LEVEL ? { voidFragment: true } : {})
     }
+    if (st.voidFragment) st.voidTouched = Math.ceil(Math.max(0, st.need - st.carried) / VOID_TOUCHED_XP)
     steps.push(st)
     if (blocked) {
       st.unsourced = true

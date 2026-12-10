@@ -105,7 +105,9 @@ describe('mote upgrade planner', () => {
 
   it('takes +10 to +11 with a full bar and a Void Fragment of the Beyond, and stops there (2026-12-10)', () => {
     const step = plan(fixItem({ lvl: 10, to: 11 }), {}).steps[0]
-    expect(step).toMatchObject({ from: 10, to: 11, need: 1024, voidFragment: true })
+    // Void-Touched Potential gives 512 XP: two fill an empty bar, one does with 600 XP already in it.
+    expect(step).toMatchObject({ from: 10, to: 11, need: 1024, voidFragment: true, voidTouched: 2 })
+    expect(plan(fixItem({ lvl: 10, xp: 600, to: 11 }), {}).steps[0].voidTouched).toBe(1)
     // No step below +10 needs one.
     expect(plan(fixItem({ lvl: 9, to: 10 }), { infinite: 100 }).steps[0].voidFragment).toBeUndefined()
     // +11 is the top: nothing is planned past it.
