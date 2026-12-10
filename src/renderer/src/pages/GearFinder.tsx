@@ -214,13 +214,13 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                   value={judge}
                   onChange={setJudge}
                   options={[
-                    ['round', 'In the round', 'Everything you own rearranged around the candidate: the item it pushes out may go to an Any slot and keep its focus'],
+                    ['round', 'In the round', 'Everything you own rearranged around the candidate: the item it pushes out may go to an Any slot, and foci go where they do most'],
                     ['slot', 'This slot only', 'One slot, one item out: quicker, and blind to where the displaced item could go']
                   ]}
                 />
                 <Info
                   label="About Judge"
-                  text="In the round: each candidate is added to everything you own and the optimiser wears the lot as well as it can; the gain is what the whole set gains, so an item that pushes a focus belt into a free Any slot loses no focus, and a lore twin or a two-hander is caught. This slot only: the candidate against the one item it replaces, focus lost and all."
+                  text="In the round: each candidate is added to everything you own and the optimiser wears the lot as well as it can; the gain is what the whole set gains, so the item it pushes out may move to a free Any slot, each focus you own goes on the best piece of its kind as an exaltation, and a lore twin or a two-hander is caught. This slot only: the candidate against the one item it replaces; that item's focus is not lost, since it can be made into an exaltation and put in the candidate."
                 />
               </>
             )}
@@ -561,11 +561,12 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
           )}
           <p className="faint small">
             Weights are on outcomes (HP, mana, AC, avoidance, Offense, haste…); a raw stat counts for what it buys you, worked out from your classes, level, current stats and AAs,
-            the same formulas the Stats page checks against the game. Focus effects you want (Effects › Focus items) count too: a candidate that brings a better one gains, and
-            replacing an item loses what its focus and exaltations gave. Worn effects and procs count as what they add to your melee and, for worn effects, the stats they give
-            (Effects › Worn effects and Procs). Your two Any slots take any piece of gear. Scores only rank items against each other. The wiki holds base stats, so a candidate "as
-            it drops" is at +0 while your gear counts at its merge level; switch to "At your merge level" to compare like with like. In era and out of era follow eqlwiki's own
-            list; an item with no era on its page takes the era of the zones it drops in. Item data from eqlwiki.com.
+            the same formulas the Stats page checks against the game. Focus effects you want (Effects › Focus items) count only for what is new: any item&rsquo;s focus can be made
+            into an exaltation, the item kept, and put in another piece of its kind, so replacing an item loses no focus, and a candidate gains for its focus only when it is better
+            than what you have in that line. Worn effects and procs count as what they add to your melee and, for worn effects, the stats they give (Effects › Worn effects and
+            Procs). Your two Any slots take any piece of gear. Scores only rank items against each other. The wiki holds base stats, so a candidate "as it drops" is at +0 while
+            your gear counts at its merge level; switch to "At your merge level" to compare like with like. In era and out of era follow eqlwiki's own list; an item with no era on
+            its page takes the era of the zones it drops in. Item data from eqlwiki.com.
           </p>
         </>
       )}
@@ -580,7 +581,8 @@ function FocusPoints({ points, setPoints, wanted, lines }: { points: number; set
       <span className="muted">making every spell you cast 10% better is worth</span>
       <TypedNumber step={25} value={points} style={{ width: 72 }} aria-label="Points for making every spell 10% better" onCommit={setPoints} />
       <span className="muted">
-        points; a focus counts for the spells it touches, by how often you cast them. {wanted} of the {lines} that touch your spells are wanted (Effects › Focus items).
+        points; a focus counts for the spells it touches, by how often you cast them, and only when it beats the one you have in its line (a focus moves between items as an
+        exaltation, so it is never lost with one). {wanted} of the {lines} that touch your spells are wanted (Effects › Focus items).
       </span>
     </div>
   )
