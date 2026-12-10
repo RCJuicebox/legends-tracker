@@ -52,6 +52,19 @@ describe('the Void weekly rewards', () => {
     expect(week.items[0].got).toEqual([])
   })
 
+  it('stops at the weekly limit: a task finished past it gives nothing', () => {
+    // Juicebox's week from Dec 8: three Fragment tasks finished, two +11 merges, none left over.
+    const log = read([
+      ['2026-12-09T00:54:24Z', "Your task 'Fragment of the Void - Guardians of the Peak - Weekly' has been updated."],
+      ['2026-12-10T13:47:26Z', "Your task 'Fragment of the Void - Drusella Sathir - Weekly' has been updated."],
+      ['2026-12-10T16:13:22Z', "Your task 'Fragment of the Void - Veeshans Guardians - Weekly' has been updated."]
+    ])
+    expect(voidWeek(log.gifts, at('2026-12-10T22:00:00Z')).items[1].got).toEqual([
+      { at: at('2026-12-09T00:54:24Z'), from: 'Guardians of the Peak' },
+      { at: at('2026-12-10T13:47:26Z'), from: 'Drusella Sathir' }
+    ])
+  })
+
   it("starts a Fragment task's count afresh each week", () => {
     const log = read([
       ['2026-12-08T00:54:24Z', "Your task 'Fragment of the Void - Guardians of the Peak - Weekly' has been updated."],

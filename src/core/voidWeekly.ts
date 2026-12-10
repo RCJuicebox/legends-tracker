@@ -11,6 +11,10 @@
 // log has. Seen 2026-12-08 (Guardians of the Peak, one update, the fragment merged into an item two
 // minutes later) and 2026-12-10 (Drusella Sathir, one update; Veeshans Guardians, three, the last a
 // minute before a +11 merge). So each such task's last update this week counts as its fragment.
+//
+// A task finished past the week's limit gives nothing: that week Juicebox finished three Fragment
+// tasks, made two +11 merges and had no fragment left in the 16:21 export. So a week shows no more
+// than its limit, the first ones finished.
 
 export interface VoidItem {
   name: string
@@ -136,7 +140,7 @@ function weekGifts(gifts: readonly VoidGift[]): VoidGift[] {
   return [...logged, ...last.values()]
 }
 
-/** This week's gifts of each Void item, oldest first. */
+/** This week's gifts of each Void item, oldest first, no more than the week's limit. */
 export function voidWeek(gifts: readonly VoidGift[], now: number = Date.now()): VoidWeek {
   const start = voidWeekStart(now)
   const items = VOID_ITEMS.map((v) => ({
@@ -144,6 +148,7 @@ export function voidWeek(gifts: readonly VoidGift[], now: number = Date.now()): 
     perWeek: v.perWeek,
     got: weekGifts(gifts.filter((g) => g.item === v.name && g.at >= start && g.at <= now))
       .sort((a, b) => a.at - b.at)
+      .slice(0, v.perWeek)
       .map((g) => (g.from ? { at: g.at, from: g.from } : { at: g.at }))
   }))
   return { start, end: voidWeekEnd(start), items }
