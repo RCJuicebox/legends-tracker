@@ -62,7 +62,7 @@ interface PlanStep {
   m: number
   /** No mote works here (+10 and up). */
   noMote?: boolean
-  /** The step from +10: once its bar is full, a Void Fragment of the Beyond makes the item +11. */
+  /** The step from +10: Void-Touched Potential fills its bar, then a Void Fragment of the Beyond makes the item +11. */
   voidFragment?: boolean
   /** Motes of rank `m` still missing once the stock is spent. */
   short?: number
@@ -87,8 +87,9 @@ export interface Plan {
 export const MAX_LEVEL = 10
 
 /**
- * The highest merge level: +11. A +10 item's bar takes 1024 item XP like any other, and once full a
- * Void Fragment of the Beyond makes it +11 (the player, 2026-12-10).
+ * The highest merge level: +11. A +10 item's bar takes 1024 item XP like any other, from Void-Touched
+ * Potential (no mote works there), and once full a Void Fragment of the Beyond makes it +11 (the
+ * player, 2026-12-10). The XP one Void-Touched Potential gives is not known yet.
  */
 export const TOP_LEVEL = MAX_LEVEL + 1
 

@@ -212,8 +212,8 @@ export function MotePlanner() {
 
         <div className="stack gap-12">
           {result.steps.map((st) => {
-            const state = st.noMote || st.short ? 'bad' : st.unsourced ? '' : 'ok'
-            const pill = st.noMote ? 'No mote' : st.short ? `Short ${num(st.short)}` : st.unsourced ? 'Needs the step above' : 'Covered'
+            const state = st.voidFragment ? '' : st.noMote || st.short ? 'bad' : st.unsourced ? '' : 'ok'
+            const pill = st.voidFragment ? 'Void-Touched' : st.noMote ? 'No mote' : st.short ? `Short ${num(st.short)}` : st.unsourced ? 'Needs the step above' : 'Covered'
             const byCarry = !st.unsourced && !st.noMote && st.carried >= st.need
             return (
               <div key={st.from} className="action-card">
@@ -225,16 +225,14 @@ export function MotePlanner() {
                   <span className="grow" />
                   <span className={`chip ${state}`}>{pill}</span>
                 </div>
-                {st.noMote ? (
+                {st.voidFragment ? (
                   <div className="muted small">
-                    No mote upgrades a +{st.from} item. Mote of Infinite Potential tops out at +9 → +10.
-                    {st.voidFragment && (
-                      <>
-                        {' '}
-                        Its bar takes {num(st.need)} item XP, and once full a Void Fragment of the Beyond makes it +{st.to}.
-                      </>
-                    )}
+                    No mote upgrades a +{st.from} item: its bar takes {num(st.need)} item XP from Void-Touched Potential (three a week, from a voidling&rsquo;s Potential of the
+                    Void tasks), and once full a Void Fragment of the Beyond makes it +{st.to}. How much XP each Void-Touched Potential gives is not known here yet, so they are not
+                    counted.
                   </div>
+                ) : st.noMote ? (
+                  <div className="muted small">No mote upgrades a +{st.from} item. Mote of Infinite Potential tops out at +9 → +10.</div>
                 ) : st.unsourced ? (
                   <div className="muted small">Planned once the level above is covered.</div>
                 ) : byCarry ? (
