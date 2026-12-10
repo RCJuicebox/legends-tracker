@@ -62,6 +62,8 @@ interface PlanStep {
   m: number
   /** No mote works here (+10 and up). */
   noMote?: boolean
+  /** The step from +10: once its bar is full, a Void Fragment of the Beyond makes the item +11. */
+  voidFragment?: boolean
   /** Motes of rank `m` still missing once the stock is spent. */
   short?: number
   /** Not planned because an earlier step could not be covered. */
@@ -81,7 +83,14 @@ export interface Plan {
   xp: number
 }
 
+/** The last merge level whose bar motes and fragments fill: +10 → +11 is the last step. */
 export const MAX_LEVEL = 10
+
+/**
+ * The highest merge level: +11. A +10 item's bar takes 1024 item XP like any other, and once full a
+ * Void Fragment of the Beyond makes it +11 (the player, 2026-12-10).
+ */
+export const TOP_LEVEL = MAX_LEVEL + 1
 
 /** A loot line this much earlier than the one before it in the same pass is a clock change, not a replay. */
 const CLOCK_STEP_MS = 5000
@@ -170,11 +179,11 @@ function planStep(inv: number[], m: number, count: number, kind: Combine['kind']
 }
 
 export function fixItem(d: Partial<Record<keyof PlannedItem, unknown>>): PlannedItem {
-  const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(d.lvl) || 0)))
+  const lvl = Math.max(0, Math.min(TOP_LEVEL, Math.floor(Number(d.lvl) || 0)))
   const xp = Math.max(0, Math.min(2 ** lvl - 1, Math.floor(Number(d.xp) || 0)))
   let to = Math.floor(Number(d.to) || 0)
   if (!(to > lvl)) to = lvl + 1
-  to = Math.min(to, MAX_LEVEL + 1)
+  to = Math.min(to, TOP_LEVEL)
   return { name: String(d.name ?? ''), lvl, xp, to }
 }
 
@@ -242,7 +251,16 @@ export function plan(item: PlannedItem, stock: MoteCounts, fragments: MoteCounts
   for (let t = item.lvl; t < item.to; t++) {
     const base = 2 ** t - 1
     const top = 2 ** (t + 1) - 1
-    const st: PlanStep = { from: t, to: t + 1, need: 2 ** t, carried: Math.max(0, Math.min(2 ** t, total - base)), uses: [], combos: [], m: moteForLevel(t) }
+    const st: PlanStep = {
+      from: t,
+      to: t + 1,
+      need: 2 ** t,
+      carried: Math.max(0, Math.min(2 ** t, total - base)),
+      uses: [],
+      combos: [],
+      m: moteForLevel(t),
+      ...(t === MAX_LEVEL ? { voidFragment: true } : {})
+    }
     steps.push(st)
     if (blocked) {
       st.unsourced = true

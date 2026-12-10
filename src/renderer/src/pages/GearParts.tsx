@@ -1,11 +1,11 @@
 import { type InvItem } from '../../../core/inventory'
 import type { CharacterSheet } from '../../../shared/types'
-import { MAX_LEVEL } from '../../../core/moteCalc'
+import { TOP_LEVEL } from '../../../core/moteCalc'
 
 // What the Gear page and its panels share (LT-638): the slots and their names, and the merge pips.
 
-/** The highest merge an item takes: +10. */
-export const MAX_MERGE = MAX_LEVEL
+/** The highest merge an item takes: +11, the last step made with a Void Fragment of the Beyond. */
+export const MAX_MERGE = TOP_LEVEL
 
 export type UpdateSheet = (fn: (s: CharacterSheet) => CharacterSheet) => void
 
@@ -33,7 +33,7 @@ export function MergePlus({ level }: { level: number }) {
   return <b className={`lt-plus${level >= MAX_MERGE ? ' max' : ''}`}>+{level}</b>
 }
 
-/** Ten pips for the ten merge levels, filled up to this item's; all ten take the maxed colour. */
+/** A pip for each merge level, filled up to this item's; at +11 all take the maxed colour. */
 export function MergePips({ level }: { level: number }) {
   return (
     <span

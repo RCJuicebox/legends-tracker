@@ -110,19 +110,14 @@ export function placeLabel(location: string): string {
   return slot ? `${where}, slot ${slot}${parts[2] ? ' (augment)' : ''}` : where
 }
 
-/** "Earring of Bashing +7" → 7. Merge levels run 0-10, as merge planning (motes, bills) knows them. */
-export function mergeLevel(name: string): number {
-  return Math.min(10, statsLevel(name))
-}
-
 /**
- * The +N an item's stats are scaled at, as its name says, past +10 too: Celestial Fists +11's window
- * reads STR 42, HP 210, AC 32 and damage 46 (2026-12-10), the merge formulas at 11. How far merging
- * now goes, and what it costs past +10, is not known, so merge planning stays at mergeLevel's 10.
+ * "Earring of Bashing +7" → 7. Merge levels run 0-11: a full +10 bar and a Void Fragment of the Beyond
+ * make +11 (moteCalc's TOP_LEVEL), whose stats follow the merge formulas at 11 (Celestial Fists +11
+ * reads STR 42, HP 210, AC 32 and damage 46, 2026-12-10).
  */
-export function statsLevel(name: string): number {
+export function mergeLevel(name: string): number {
   const m = /\+(\d+)$/.exec(String(name).trim())
-  return m ? Number(m[1]) : 0
+  return m ? Math.min(11, Number(m[1])) : 0
 }
 
 /** Whether an item holds an Amplification Exaltation: an exaltation in the export's Slot11. */
@@ -144,7 +139,7 @@ export function amplifiedStats(s: ItemStats): ItemStats {
 
 /** An owned item's stats from its base stats block: scaled to its +N, and amplified when it holds an Amplification Exaltation. */
 export function itemStats(statsblock: string, item: Pick<InvItem, 'name' | 'augs'>): ItemStats {
-  const s = scaledStats(parseStatsBlock(statsblock), statsLevel(item.name))
+  const s = scaledStats(parseStatsBlock(statsblock), mergeLevel(item.name))
   return isAmplified(item) ? amplifiedStats(s) : s
 }
 

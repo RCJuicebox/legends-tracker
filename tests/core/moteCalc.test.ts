@@ -102,4 +102,14 @@ describe('mote upgrade planner', () => {
     expect(levelFromName('Engineer’s Ring +6')).toBe(6)
     expect(fixItem({ lvl: 6, xp: 999, to: 3 })).toMatchObject({ lvl: 6, xp: 63, to: 7 })
   })
+
+  it('takes +10 to +11 with a full bar and a Void Fragment of the Beyond, and stops there (2026-12-10)', () => {
+    const step = plan(fixItem({ lvl: 10, to: 11 }), {}).steps[0]
+    expect(step).toMatchObject({ from: 10, to: 11, need: 1024, voidFragment: true })
+    // No step below +10 needs one.
+    expect(plan(fixItem({ lvl: 9, to: 10 }), { infinite: 100 }).steps[0].voidFragment).toBeUndefined()
+    // +11 is the top: nothing is planned past it.
+    expect(fixItem({ lvl: 14, to: 20 })).toMatchObject({ lvl: 11, to: 11 })
+    expect(plan(fixItem({ lvl: 11, to: 12 }), {}).steps).toEqual([])
+  })
 })

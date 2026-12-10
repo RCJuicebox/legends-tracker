@@ -11,7 +11,6 @@ import {
   scalePrimary,
   scaledStats,
   scaleWeight,
-  statsLevel,
   voidFromMerge,
   wornTotals
 } from '../../src/core/inventory'
@@ -63,9 +62,9 @@ describe('past +10, and amplified', () => {
   const fists = 'Slot: HANDS<br>\nSkill: Hand to Hand  Atk Delay: 26<br>\nDMG: 22<br>\nAC: 15<br>\nSTR: +20  STA: +10<br>\nHP: +100<br>\nClass: MNK<br>'
   const amp = [{ location: 'Hands-Slot11', name: 'Celestial Fists (Exaltation)', id: 1, count: 1, augs: [] }]
 
-  it('reads +11 for stats, while merge planning stops at +10', () => {
-    expect(statsLevel('Celestial Fists +11')).toBe(11)
-    expect(mergeLevel('Celestial Fists +11')).toBe(10)
+  it('reads +11, the top merge level', () => {
+    expect(mergeLevel('Celestial Fists +11')).toBe(11)
+    expect(mergeLevel('Odd Thing +14')).toBe(11)
     // The window at +11 before amplifying: STR 42, HP 210, AC 32, damage 46.
     const s = itemStats(fists, { name: 'Celestial Fists +11', augs: [] })
     expect([s.stats.STR, s.pools.HP, s.ac, s.damage, s.delay]).toEqual([42, 210, 32, 46, 26])

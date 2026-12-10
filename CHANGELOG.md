@@ -8,6 +8,8 @@ What changed in each version. The release workflow publishes a version's section
 
 - **Pets swing the better weapon.** A pet given Celestial Fists and weapons swings, hand by hand, whichever has the higher ratio. Gear › Pet now plans that way and says when the fists win a hand.
 
+- **+11 and amplified gear.** Merging now goes to +11: a full +10 bar and a Void Fragment of the Beyond make the last step, and the merge planner, the sheet's pips and its count of maxed items know it. A +11 item's stats were counted at +10; they now follow the merge formulas at 11. An item holding an Amplification Exaltation counts a tenth more damage, AC and stats, so Celestial Fists +11 reads 50 / 26 as in game.
+
 - **A focus moves with you.** Any item's focus can be made into an exaltation, and the item stays. The optimiser now offers every focus you own as one, so a good focus goes on the best piece of its kind; the plan says which item to make it from. The upgrade finder no longer counts a focus as lost when an item is replaced, and Gear › Focus items says how to move one you own but do not wear.
 
 ## 2.38.0 (2026-12-09)

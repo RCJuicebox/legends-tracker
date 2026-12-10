@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Ago, Segmented, Switch } from '../components/ui'
 import { numExact as num } from '../../../core/format'
 import { itemPageUrl } from '../../../core/wikiItem'
-import { itemKey, mergeLevel, parseStatsBlock, slotLabel, statsLevel, wornTotals, SAVE_KEYS, STAT_KEYS, type InvItem } from '../../../core/inventory'
+import { itemKey, mergeLevel, parseStatsBlock, slotLabel, wornTotals, SAVE_KEYS, STAT_KEYS, type InvItem } from '../../../core/inventory'
 import type { CharacterSheet, InventoryView, ItemInfo } from '../../../shared/types'
 import { statsFor, type WornSummary } from '../../../core/wornGear'
 import { ItemIcon } from './gearBits'
@@ -169,7 +169,7 @@ export function ItemPanel({
         <ItemIcon icon={info?.icon} size={44} />
         <div className="grow">
           <div className="lt-panel-title" ref={title} tabIndex={-1}>
-            {plainName(item.name)} {lvl > 0 && <MergePlus level={statsLevel(item.name)} />}
+            {plainName(item.name)} {lvl > 0 && <MergePlus level={lvl} />}
           </div>
           <div className="row small muted">
             <span>{slotLabel(item.location)}</span>
@@ -194,7 +194,7 @@ export function ItemPanel({
         <div>
           {info?.found ? (
             <>
-              <div className="small faint mb-4">The wiki's stats, base values{lvl ? `; at +${statsLevel(item.name)}: AC ${s?.ac ?? 0}` : ''}</div>
+              <div className="small faint mb-4">The wiki's stats, base values{lvl ? `; at +${lvl}: AC ${s?.ac ?? 0}` : ''}</div>
               <pre className="inv-block">{statsText(info)}</pre>
               {info.fetchedAt ? (
                 <p className="faint small">

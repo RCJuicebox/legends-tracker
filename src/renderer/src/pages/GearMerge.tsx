@@ -11,7 +11,7 @@ import { useStock } from './MotePlanner'
 import { itemKey, parseStatsBlock, slotLabel, type InvItem } from '../../../core/inventory'
 import type { LootEntry } from '../../../core/loot'
 import { mergeOptions, wornAfterMerges, type MergeOption } from '../../../core/mergeValue'
-import { MAX_LEVEL } from '../../../core/moteCalc'
+import { TOP_LEVEL } from '../../../core/moteCalc'
 import { MOTE_RANKS } from '../../../core/motes'
 import { ROLE_PRESETS } from '../../../core/statValue'
 import { WEIGHT_LABELS, type HandWeights, type WeightKey, type Weights } from '../../../core/gearFinder'
@@ -121,7 +121,7 @@ export function MergeTab({
 
   const plan = async (o: MergeOption) => {
     try {
-      await api.invoke('stock:item', { name: o.item.name, lvl: o.level, xp: 0, to: Math.min(MAX_LEVEL + 1, o.level + 1) })
+      await api.invoke('stock:item', { name: o.item.name, lvl: o.level, xp: 0, to: Math.min(TOP_LEVEL, o.level + 1) })
     } catch (e) {
       showError('Could not set up the planner', e)
       return

@@ -5,7 +5,7 @@ import { showError } from '../toast'
 import { ConfirmButton, Fold, Pending, Switch } from '../components/ui'
 import { numExact as num } from '../../../core/format'
 import { bestFor, farmPlaces, FRAGMENT_RANKS, fragmentName, fragmentSpellXp, MOTE_RANKS } from '../../../core/motes'
-import { countsToArray, fixItem, levelFromName, makeable, plan, MAX_LEVEL, type PlanUse } from '../../../core/moteCalc'
+import { countsToArray, fixItem, levelFromName, makeable, plan, TOP_LEVEL, type PlanUse } from '../../../core/moteCalc'
 import type { MoteStock } from '../../../shared/types'
 import type { Invokes } from '../../../shared/ipc'
 import type { MoteScreenRead } from '../../../shared/ipc'
@@ -198,7 +198,7 @@ export function MotePlanner() {
         <div className="grid three">
           <label className="field">
             <span>Level now</span>
-            <input type="number" min={0} max={MAX_LEVEL} value={item.lvl} onChange={(e) => void setItem({ lvl: Number(e.target.value) }, 'lvl')} />
+            <input type="number" min={0} max={TOP_LEVEL} value={item.lvl} onChange={(e) => void setItem({ lvl: Number(e.target.value) }, 'lvl')} />
           </label>
           <label className="field">
             <span>XP in bar (of {num(2 ** item.lvl)})</span>
@@ -206,7 +206,7 @@ export function MotePlanner() {
           </label>
           <label className="field">
             <span>Upgrade to</span>
-            <input type="number" min={1} max={MAX_LEVEL + 1} value={item.to} onChange={(e) => void setItem({ to: Number(e.target.value) }, 'to')} />
+            <input type="number" min={1} max={TOP_LEVEL} value={item.to} onChange={(e) => void setItem({ to: Number(e.target.value) }, 'to')} />
           </label>
         </div>
 
@@ -226,7 +226,15 @@ export function MotePlanner() {
                   <span className={`chip ${state}`}>{pill}</span>
                 </div>
                 {st.noMote ? (
-                  <div className="muted small">No mote upgrades a +{st.from} item. Mote of Infinite Potential tops out at +9 → +10.</div>
+                  <div className="muted small">
+                    No mote upgrades a +{st.from} item. Mote of Infinite Potential tops out at +9 → +10.
+                    {st.voidFragment && (
+                      <>
+                        {' '}
+                        Its bar takes {num(st.need)} item XP, and once full a Void Fragment of the Beyond makes it +{st.to}.
+                      </>
+                    )}
+                  </div>
                 ) : st.unsourced ? (
                   <div className="muted small">Planned once the level above is covered.</div>
                 ) : byCarry ? (
