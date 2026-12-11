@@ -226,6 +226,24 @@ export function withWeaponFix(item: CatalogItem): CatalogItem {
   return statsblock === item.statsblock ? item : { ...item, statsblock }
 }
 
+/**
+ * Items eqlwiki has pages for that the game does not have yet: the gear tools leave them out, era
+ * tags or not. Each with who says so; take one off once it is seen in game (a drop, a link, a log line).
+ */
+const NOT_IN_GAME: { match: RegExp; source: string }[] = [
+  // The Spirit Wracked Cord chain, all three rewards. Its quest pages went from Chardok Revamp Era to
+  // Kunark Era on 2026-12-10, but none of it is live: no log line (this PC's or the others'), and no
+  // eqlegendstools or SEQO record of the items, Warlord Skargus or the quest givers' hand-ins.
+  { match: /^Spirit Wracked Cord$/i, source: 'Dan, 2026-12-11: the quest is not in game' },
+  { match: /^Regal Band of Bathezid$/i, source: 'Dan, 2026-12-11: part 2 of the chain, not in game' },
+  { match: /^Di'Zok Signet of Service$/i, source: 'Dan, 2026-12-11: part 1 of the chain, not in game' }
+]
+
+/** Whether the game has the item, as far as NOT_IN_GAME knows. */
+export function inGame(item: Pick<CatalogItem, 'title'>): boolean {
+  return !NOT_IN_GAME.some((n) => n.match.test(item.title))
+}
+
 /** The item with its race line put right, when RACE_FIXES knows better than its page; the same item otherwise. */
 export function withRaceFix(item: CatalogItem): CatalogItem {
   const fix = RACE_FIXES.find((f) => f.match.test(item.title))

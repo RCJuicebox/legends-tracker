@@ -148,7 +148,7 @@ export const MODULES = [
     id: 'community',
     label: 'Community data',
     group: 'Play',
-    where: 'Loot, Respawns, Epics, Spell Quests, Collections, Gear and Factions',
+    where: 'Loot, Respawns, Epics, Quests, Collections, Gear and Factions',
     defaultOn: true,
     channels: ['community:'],
     summary:
@@ -266,17 +266,18 @@ export const MODULES = [
     channels: ['epics:'],
     summary:
       'What to keep for each class’s epic quest, as the eqlwiki’s Epic Items To Keep checklist lists it, with how many of each you hold from your log and inventory export; a quest reward in hand covers what makes it. Targets says where to hunt for the rest.',
-    stops: 'Its page, the drop and zone cues, and “Wanted here” on the achievements overlay. The pieces stop being counted once Spell Quests is off too.'
+    stops: 'Its page, the drop and zone cues, and “Wanted here” on the achievements overlay. The pieces stop being counted once Quests is off too.'
   },
   {
+    // Spell Quests until 2026-12-10, when gear quests joined it: the id stays, so the switch carries over.
     id: 'spellquests',
-    label: 'Spell Quests',
+    label: 'Quests',
     group: 'Goals',
     page: 'spellquests',
     defaultOn: false,
     channels: ['epics:'],
     summary:
-      'The five class spells a quest gives (Tashania, Ice Comet, Divine Might, Life Leech, Call of Flame), every step of each with how many of each piece you hold from your log and inventory export. Every class’s by default; pick yours to narrow it. Targets says where to hunt for the rest.',
+      'Quests, a tab for each kind: Spell Quests, the five class spells a quest gives (Tashania, Ice Comet, Divine Might, Life Leech, Call of Flame), every class’s by default; Gear Quests, the quest chains that give gear any class may wear (the Spirit Wracked Cord). Every step of each with how many of each piece you hold from your log and inventory export; Targets says where to hunt for the rest.',
     stops: 'Its page, the drop and zone cues, and “Wanted here” on the achievements overlay. The pieces stop being counted once Epics is off too.'
   },
   {

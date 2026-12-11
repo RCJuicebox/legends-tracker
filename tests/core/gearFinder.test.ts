@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseItemPage, weaponFixedStatsblock, withRaceFix, withWeaponFix, type CatalogItem } from '../../src/core/wikiItem'
+import { inGame, parseItemPage, weaponFixedStatsblock, withRaceFix, withWeaponFix, type CatalogItem } from '../../src/core/wikiItem'
 import { canWear, findUpgrades, restrictions } from '../../src/core/gearFinder'
 import { parseInventory, parseStatsBlock, scaledStats } from '../../src/core/inventory'
 import { PRESETS } from '../helpers'
@@ -155,6 +155,13 @@ describe('race lines the wiki has wrong', () => {
     expect(withRaceFix(other)).toBe(other)
     for (const t of ['Imbued Dwarven Breastplate', 'Dwarven Plate Visor (Enchanted Imbued)', 'Dwarven Plate Boots'])
       expect(restrictions(withRaceFix({ ...greaves, title: t }).statsblock).races).toEqual(['DWF', 'HFL', 'GNM', 'FRG'])
+  })
+})
+
+describe('items not in game', () => {
+  it("leaves out the Spirit Wracked Cord chain's three rewards, not its pieces", () => {
+    for (const title of ['Spirit Wracked Cord', 'Regal Band of Bathezid', "Di'Zok Signet of Service"]) expect(inGame({ title })).toBe(false)
+    for (const title of ['Spirit Wracked Urn', 'Undead Dragon Sinew', 'Green Goblin Skin']) expect(inGame({ title })).toBe(true)
   })
 })
 

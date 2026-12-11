@@ -278,9 +278,9 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
         it is the best focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play shows). The pets are a
         Magician&apos;s newest of each element, each a Warrior with a second class of its own, that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots,
         under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best
-        two-hander stay too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic or class spell quest takes (Goals ›
-        Epics&apos; lists) stays, as do the best tradeskill (or other skill) modifier you own for each skill, the best bard instrument modifier for each kind of instrument, and
-        each trio&apos;s best ranged or throwing weapon by its ratio (a bow with your best arrow), and so does what your pet wears now (
+        two-hander stay too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic, class spell or gear quest takes
+        (Goals › Epics&apos; and Quests&apos; lists) stays, as do the best tradeskill (or other skill) modifier you own for each skill, the best bard instrument modifier for each
+        kind of instrument, and each trio&apos;s best ranged or throwing weapon by its ratio (a bow with your best arrow), and so does what your pet wears now (
         <span className="mono">/pet inventory check</span>). A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item;
         a recipe you starred still keeps what it takes.
       </span>

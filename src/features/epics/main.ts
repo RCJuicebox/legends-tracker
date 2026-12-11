@@ -19,6 +19,7 @@ import {
   emptyEpicCharacter,
   emptyEpicTally,
   exportCounts,
+  HAND_IN_FACTIONS,
   isEpicItem,
   isTick,
   joinEpicTallies,
@@ -36,26 +37,27 @@ import { hereCue, wantedHere } from './here'
 // logs (a LogHistory consumer), the inventory export as the game last wrote it, and what the player
 // keeps per character in epics.json: the steps ticked off and their corrections to the counts. The
 // consumer counts whether the module is on or not, so turning it on finds the counts ready. Goals ›
-// Spell Quests, a module of its own, reads and ticks through the same channels. While a module is on,
+// Quests (spell and gear quests), a module of its own, reads and ticks through the same channels. While a module is on,
 // a piece the character loots, or a named that drops one dying, is said on the Live page's feed and the
 // alert overlay when a list of its kind on the character's classes still wants it (cue.ts). The pieces
 // still wanted from the zone the player is in are the achievements overlay's "Wanted here" section
 // (its own switch, Settings › Overlays), and are said on zoning in unless the player turned that off
 // (here.ts; kept in epics.json as zoneAlert: false).
 
-/** Each stretch of log's epic and spell-quest pieces, as a LogHistory consumer (2: the spell quests' pieces counted too). */
+/** Each stretch of log's epic and quest pieces, as a LogHistory consumer (2: the spell quests' pieces counted too; 3: the gear quests'). */
 const epicConsumer: HistoryConsumer<EpicTally> = {
-  version: 2,
+  version: 3,
   empty: emptyEpicTally,
   reader: () => readEpicLine
 }
 
 const EPIC_KEY = 'epicItems'
 
-/** The module each kind of list is, by its page id: Goals › Epics and Goals › Spell Quests. */
+/** The module each kind of list is, by its page id: Goals › Epics, and Goals › Quests (the spell and gear quests; its id is still 'spellquests'). */
 const MODULE_KINDS: readonly (readonly ['epics' | 'spellquests', EpicList['kind']])[] = [
   ['epics', 'epic'],
-  ['spellquests', 'spell']
+  ['spellquests', 'spell'],
+  ['spellquests', 'gear']
 ]
 
 /** The cue's colour on the alert overlay, and how long it shows. */
@@ -131,14 +133,14 @@ export class EpicTracker implements AppFeature {
       if (!isCharacterKey(character)) throw new Error('No such character.')
       return character
     }
-    handle('epics:state', async (character) => this.state(ctx, check(character)))
+    handle('epics:state', async (character) => this.pageState(ctx, check(character)))
     // A step ticked off by hand (handed in, made, or had before the log began), or not.
     handle('epics:tick', async (character, key, on) => {
       const c = check(character)
       if (!isTick(key)) throw new Error('No such step.')
       const kept = this.kept(c)
       this.keep(c, { ...kept, ticks: kept.ticks.filter((k) => k !== key).concat(on ? [key] : []) })
-      return this.state(ctx, c)
+      return this.pageState(ctx, c)
     })
     // What the player says they hold of an item: kept as the difference from the log's count.
     handle('epics:have', async (character, item, have) => {
@@ -150,7 +152,7 @@ export class EpicTracker implements AppFeature {
       const kept = this.kept(c)
       const { [k]: _, ...adjust } = kept.adjust
       this.keep(c, { ...kept, adjust: have === logged ? adjust : { ...adjust, [k]: have - logged } })
-      return this.state(ctx, c)
+      return this.pageState(ctx, c)
     })
     // Whether the pieces wanted in a zone are said on zoning in; asked with nothing, it says.
     handle('epics:zoneAlert', async (on) => {
@@ -163,7 +165,7 @@ export class EpicTracker implements AppFeature {
     ctx.engine.use({ id: 'epics', line: (line) => this.line(ctx, line) }, () => modulesOn(ctx, 'epics', 'spellquests'))
   }
 
-  /** The kinds of list whose module is on: Epics and Spell Quests are a module each. */
+  /** The kinds of list whose module is on: Epics and Quests are a module each. */
   private kinds(ctx: AppContext): EpicList['kind'][] {
     return MODULE_KINDS.filter(([id]) => modulesOn(ctx, id)).map(([, kind]) => kind)
   }
@@ -225,7 +227,7 @@ export class EpicTracker implements AppFeature {
 
   /** A line of the followed log: a piece looted, or a named that drops pieces slain, is looked into while the module is on. */
   private line(ctx: AppContext, line: LogLine): boolean {
-    // Epics and Spell Quests are a module each: a kind cues while its own is on.
+    // Epics and Quests are a module each: a kind cues while its own is on.
     const kinds = this.kinds(ctx)
     if (!kinds.length) return false
     const text = line.text
@@ -283,6 +285,22 @@ export class EpicTracker implements AppFeature {
 
   private async tally(ctx: AppContext, character: string): Promise<EpicTally> {
     return joinEpicTallies(everyStretch(await this.history.get<EpicTally>(EPIC_KEY, ctx.historyOf(character))))
+  }
+
+  /**
+   * The state as the page shows it: with where the character stands with the factions hand-in steps
+   * raise, while Quests is on (its gear quests have them). The cues and "Wanted here" never need them.
+   */
+  private async pageState(ctx: AppContext, character: string): Promise<EpicState> {
+    const s = await this.state(ctx, character)
+    if (!HAND_IN_FACTIONS.length || !modulesOn(ctx, 'spellquests')) return s
+    try {
+      const factions = await ctx.factions.standingOf(ctx, character, HAND_IN_FACTIONS)
+      return Object.keys(factions).length ? { ...s, factions } : s
+    } catch (e) {
+      log.warn('Epics: the faction standings could not be read:', e)
+      return s
+    }
   }
 
   private async state(ctx: AppContext, character: string): Promise<EpicState> {

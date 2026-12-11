@@ -255,8 +255,8 @@ export function Overlays() {
                       />
                       Show the epic pieces wanted in your zone
                       <span className="faint small">
-                        &ldquo;Wanted here&rdquo;: what your classes’ epics and spell quests still need from the zone you are in, while Goals › Epics or Spell Quests is on; the
-                        same switch is on those pages
+                        &ldquo;Wanted here&rdquo;: what your classes’ epics and quests still need from the zone you are in, while Goals › Epics or Quests is on; the same switch is
+                        on those pages
                       </span>
                     </label>
                   )}

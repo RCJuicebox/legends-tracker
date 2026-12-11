@@ -3543,7 +3543,7 @@ button.tree-item {
   background: color-mix(in srgb, var(--teal) 16%, transparent);
   color: var(--teal-text);
 }
-/* Goals › Epics and Spell Quests: the classes to show, ticked; the character's own stand out. */
+/* Goals › Epics and Quests: the classes to show, ticked; the character's own stand out. */
 .epic-classes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
@@ -5131,6 +5131,71 @@ input[aria-invalid='true'] {
 }
 .epic-step-how {
   min-width: 0;
+}
+/* Goals › Quests' gear quests: each quest of a chain in order, its steps numbered, what each gives on the right. */
+.walk-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.walk-part {
+  border-top: 1px solid var(--line);
+  padding: 10px 0 6px;
+}
+.walk-part h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 2px;
+}
+.walk-part h3 a {
+  color: inherit;
+}
+.walk-part h3 .spacer {
+  flex: 1;
+}
+.walk-intro {
+  margin-bottom: 6px;
+}
+.walk-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.walk-step {
+  display: grid;
+  grid-template-columns: auto 1.6em minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 10px;
+  padding: 6px 4px;
+  border-top: 1px solid var(--line);
+}
+.walk-step.done {
+  opacity: 0.6;
+}
+.walk-n {
+  text-align: right;
+  color: var(--accent);
+  font-weight: 650;
+}
+.walk-handins {
+  margin-top: 3px;
+}
+.walk-gives {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 340px;
+}
+.walk-gives a {
+  font-weight: 650;
+  color: inherit;
+  text-decoration: none;
+}
+.walk-gives a:hover {
+  text-decoration: underline;
 }
 /* Targets: every zone's table has the same columns, so they line up down the page. */
 .epic-target-table {

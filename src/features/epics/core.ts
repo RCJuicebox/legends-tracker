@@ -4,6 +4,7 @@ import { addItemTally, emptyItemTally, readItemLine, type ItemTally } from '../.
 import type { LogLine } from '../../core/logLine'
 import type { Inventory } from '../../shared/character'
 import { SPELL_QUEST_DATA } from './spellQuests'
+import { GEAR_QUEST_DATA, walkName, walkTree } from './gearQuests'
 
 // Goals › Epics (an optional module): what to keep for every class's epic quest, pre-Kunark, as the
 // eqlwiki's "Epic Items To Keep" checklist by Manlaan lists it (scripts/epic-items.mjs builds
@@ -15,7 +16,8 @@ import { SPELL_QUEST_DATA } from './spellQuests'
 // the steps ticked off by hand (a turn-in no file can see) and the corrections to the counts. What the
 // page draws from them (each class's steps, what is still needed of each item, where to hunt) is views.ts.
 // The five class spell quests (spellQuests.ts) are lists of the same kind, one a spell, counted and
-// ticked the same way and kept in the same file; Goals › Spell Quests is their page and module.
+// ticked the same way and kept in the same file; so are the gear quests (gearQuests.ts), a piece of
+// gear a quest chain gives, for every class. Goals › Quests is their page and module, a tab each.
 
 /** One step of a class's list: a piece to hold, or a quest or craft whose parts are the steps under it. */
 export interface EpicStep {
@@ -35,7 +37,36 @@ export interface EpicStep {
   note?: string
   /** Which of several same-named pieces it is ("Azia", of the ten Old Silver Coins): its name is "Old Silver Coin (Azia)", its count the item's. */
   label?: string
+  /** A faction reached by hand-ins (a gear quest's "Warmly with the Brood of Di`Zok"): the items, counted as held but never wanted. */
+  handIns?: HandIns
   parts: EpicStep[]
+}
+
+/** A faction reached by handing in items: what each hand-in takes, and about how many it takes from no faction (the wiki's count). */
+export interface HandIns {
+  /** The faction, as the game's factions export names it. */
+  faction: string
+  /** The con the step wants: 750 for Warmly, 1100 for Ally (the Factions page's bands), and that band's name. */
+  reach: number
+  reachWord: string
+  /** About what one hand-in raises it (the wiki's count). */
+  gain: number
+  /** The items, any of which make a hand-in, and how many of each one takes. */
+  items: readonly { item: string; per: number }[]
+  fromNone: number
+}
+
+/** Where a character stands with a faction, for a hand-in step: from its factions export and the log since. */
+export interface FactionNowBrief {
+  /** The standing, -2000 to 2000. */
+  value: number
+  /** What NPCs con it at, with the character's race, class and deity modifiers; null without a race on its record. */
+  con: number | null
+  /** The band the con (or the standing, without one) is in, as the Factions page words and colours it. */
+  band: { word: string; tone: 'ok' | 'plain' | 'warn' | 'bad' }
+  /** The export it came from, and when the game wrote it. */
+  file: string
+  modified: number
 }
 
 export interface EpicClass {
@@ -52,10 +83,29 @@ export interface EpicClass {
 export interface EpicList extends EpicClass {
   /** What its ticks are kept under: the class for an epic (as they always were), the spell for a spell quest. */
   key: string
-  kind: 'epic' | 'spell'
+  kind: 'epic' | 'spell' | 'gear'
   /** A spell quest's spell, its level and its eqlwiki page. */
   spell?: { name: string; level: number; page: string }
+  /** A gear quest's reward. */
+  gear?: { name: string }
+  /** A gear quest's walkthrough: each part's eqlwiki page and its steps' names, in the order they are done. */
+  walk?: readonly WalkView[]
 }
+
+/** One part of a walkthrough, as the page draws it. */
+export interface WalkView {
+  page: string
+  level: number
+  intro: string
+  /** Its steps, in order, by the name their tree step has (stepName). */
+  steps: readonly string[]
+}
+
+/** The class a list is for when every class may do it: a gear quest's. */
+export const ANY_CLASS = 'All classes'
+
+/** Whether a list is one of these classes': its own class among them, or every class's. */
+export const forClasses = (c: Pick<EpicList, 'cls'>, classes: readonly string[]): boolean => c.cls === ANY_CLASS || classes.includes(c.cls)
 
 export const EPIC_SOURCE: string = EPIC_DATA.source
 export const EPIC_URL: string = EPIC_DATA.url
@@ -71,8 +121,19 @@ export const SPELL_QUESTS: readonly EpicList[] = SPELL_QUEST_DATA.map((q) => ({
   steps: q.steps
 }))
 
-/** Every list: the epics, then the spell quests. */
-export const EPIC_LISTS: readonly EpicList[] = [...EPIC_CLASSES, ...SPELL_QUESTS]
+/** The gear quests, a list each, for every class. */
+export const GEAR_QUESTS: readonly EpicList[] = GEAR_QUEST_DATA.map((q) => ({
+  cls: ANY_CLASS,
+  key: q.reward,
+  kind: 'gear',
+  epic: [q.reward],
+  gear: { name: q.reward },
+  walk: q.parts.map((p) => ({ page: p.page, level: p.level, intro: p.intro, steps: p.steps.map(walkName) })),
+  steps: walkTree(q.parts)
+}))
+
+/** Every list: the epics, then the spell quests, then the gear quests. */
+export const EPIC_LISTS: readonly EpicList[] = [...EPIC_CLASSES, ...SPELL_QUESTS, ...GEAR_QUESTS]
 
 /** What a step is called: its item (with which one it is, of several the same), or its quest. */
 export const stepName = (s: EpicStep): string => (s.item ? (s.label ? `${s.item} (${s.label})` : s.item) : (s.quest ?? ''))
@@ -80,17 +141,25 @@ export const stepName = (s: EpicStep): string => (s.item ? (s.label ? `${s.item}
 /** Every step under the given, depth first, each before its parts. */
 export const everyStep = (steps: readonly EpicStep[]): EpicStep[] => steps.flatMap((s) => [s, ...everyStep(s.parts)])
 
-/** The keys of every item a step takes or gives, and every finished epic and spell: the only ones the log is counted for. */
-export const EPIC_KEYS: ReadonlySet<string> = new Set(EPIC_LISTS.flatMap((c) => [...everyStep(c.steps).flatMap((s) => (s.item ? [itemKey(s.item)] : [])), ...c.epic.map(itemKey)]))
+/** The factions hand-in steps raise, each once: what is read from the factions export. */
+export const HAND_IN_FACTIONS: readonly string[] = [...new Set(EPIC_LISTS.flatMap((c) => everyStep(c.steps).flatMap((s) => (s.handIns ? [s.handIns.faction] : []))))]
+
+/** The items a step hands in for faction, if any. */
+export const handInItems = (s: EpicStep): string[] => s.handIns?.items.map((h) => h.item) ?? []
+
+/** The keys of every item a step takes or gives or hands in, and every finished epic and spell: the only ones the log is counted for. */
+export const EPIC_KEYS: ReadonlySet<string> = new Set(
+  EPIC_LISTS.flatMap((c) => [...everyStep(c.steps).flatMap((s) => [...(s.item ? [s.item] : []), ...handInItems(s)].map(itemKey)), ...c.epic.map(itemKey)])
+)
 
 /** Whether an item is one a step takes or gives: the only ones a correction is kept for. */
 export const isEpicItem = (name: string): boolean => EPIC_KEYS.has(itemKey(name))
 
-/** Each item's lists, by item key: "the Monk epic", "the Shaman spell quest (Cannibalize II)". */
+/** Each item's lists, by item key: "the Monk epic", "the Shaman spell quest (Cannibalize II)", "the Spirit Wracked Cord quest". */
 const USES: ReadonlyMap<string, string[]> = (() => {
   const out = new Map<string, string[]>()
   for (const c of EPIC_LISTS) {
-    const what = c.kind === 'epic' ? `the ${c.cls} epic` : `the ${c.cls} spell quest (${c.key})`
+    const what = c.kind === 'epic' ? `the ${c.cls} epic` : c.kind === 'spell' ? `the ${c.cls} spell quest (${c.key})` : `the ${c.key} quest`
     for (const key of new Set([...everyStep(c.steps).flatMap((s) => (s.item ? [itemKey(s.item)] : [])), ...c.epic.map(itemKey)])) {
       const list = out.get(key) ?? []
       if (!list.includes(what)) list.push(what)
@@ -100,10 +169,10 @@ const USES: ReadonlyMap<string, string[]> = (() => {
   return out
 })()
 
-/** The epics and spell quests that take or give an item (Gear › Optimize keeps those, Dan 2026-12-07); empty for none. */
+/** The epics, spell and gear quests that take or give an item (Gear › Optimize keeps those, Dan 2026-12-07); empty for none. */
 export const epicUsesOf = (name: string): readonly string[] => USES.get(itemKey(name)) ?? []
 
-/** A step's tick, as it is kept: its list's key (an epic's class, a spell quest's spell) and the step's name. */
+/** A step's tick, as it is kept: its list's key (an epic's class, a spell quest's spell, a gear quest's reward) and the step's name. */
 export const tickKey = (list: string, step: EpicStep): string => `${list}|${stepName(step)}`
 
 /** Every tick there can be. */
@@ -174,6 +243,8 @@ export interface EpicState extends EpicCharacter {
   classes: string[]
   /** Null without an inventory export. */
   exported: EpicExport | null
+  /** Where the character stands with the factions hand-in steps name, by name: from its factions export; none without one. */
+  factions?: Record<string, FactionNowBrief>
 }
 
 /** The epic pieces in an inventory export, by item key: every place it lists, but not what is socketed in another item. */

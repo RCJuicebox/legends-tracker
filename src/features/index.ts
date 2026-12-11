@@ -28,7 +28,8 @@ export const FEATURE_PAGES = [
   { id: 'hunter', group: 'Goals', label: 'Hunter', icon: 'crosshair', after: 'slayer' },
   { id: 'sky', group: 'Goals', label: 'Plane of Sky', icon: 'cloud', after: 'hunter' },
   { id: 'epics', group: 'Goals', label: 'Epics', icon: 'scroll', after: 'sky' },
-  { id: 'spellquests', group: 'Goals', label: 'Spell Quests', icon: 'book', after: 'epics' },
+  // Spell and gear quests; the id is still the Spell Quests page's, so its switch and choices carry over.
+  { id: 'spellquests', group: 'Goals', label: 'Quests', icon: 'book', after: 'epics' },
   { id: 'reincarnation', group: 'Goals', label: 'Reincarnation', icon: 'reincarnate', after: 'spellquests' },
   { id: 'collections', group: 'Goals', label: 'Collections', icon: 'collections', after: 'reincarnation' }
 ] as const satisfies readonly FeaturePage[]

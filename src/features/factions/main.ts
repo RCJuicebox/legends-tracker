@@ -13,6 +13,8 @@ import {
   FACTION_ACHIEVEMENT_LIST,
   FACTION_MODIFIERS,
   FACTIONS_FILE,
+  factionKey,
+  standingBand,
   withCons,
   factionView,
   joinFactions,
@@ -40,6 +42,7 @@ import { lookUp, moversOf, sourcesOf } from './lookup'
 import { sanitizeFollowedPlan } from './tracker'
 import { FactionAlla } from './allaSource'
 import type { Purchases } from '../../shared/ipc'
+import type { FactionNowBrief } from '../epics/core'
 import { explorationZones, leftOutIsDone, type AchSection } from '../../core/achievements'
 import { PLAYABLE_RACES, playableRace } from '../../shared/game/races'
 import { CLASS_NAMES } from '../../shared/game/classes'
@@ -873,6 +876,26 @@ export class Factions implements AppFeature {
   constructor(private readonly logHistory: LogHistory) {
     this.history = new FactionHistory(logHistory, HISTORY_KEY, join(cacheDir(), 'faction-since.json'))
     this.causes = new FactionSourceHistory(logHistory, CAUSES_KEY)
+  }
+
+  /**
+   * Where a character stands now with each faction named (its factions export plus what the log saw
+   * since), with what it cons at for the character's race, classes and deity: Goals › Quests' faction
+   * steps. By the name asked; a faction the export leaves out is missing, as is every one without an
+   * export.
+   */
+  async standingOf(ctx: AppContext, character: string, names: readonly string[]): Promise<Record<string, FactionNowBrief>> {
+    const exported = await readFactionExport(ctx.installDir(), character).catch(() => null)
+    if (!exported || !names.length) return {}
+    const view = await withConsFor(ctx, character, exported, await this.history.view(ctx.historyOf(character), exported))
+    const out: Record<string, FactionNowBrief> = {}
+    for (const name of names) {
+      const s = view.factions.find((r) => factionKey(r.name) === factionKey(name))?.standing
+      if (!s || s.assumed) continue
+      const { word, tone } = standingBand(s.con?.value ?? s.value)
+      out[name] = { value: s.value, con: s.con?.value ?? null, band: { word, tone }, file: exported.file, modified: exported.modified }
+    }
+    return out
   }
 
   /** Writes the Allakhazam pages read since the last write, and where the followed plans stand. */

@@ -13,13 +13,28 @@ import { heldOf } from '../../core/itemTally'
 import { useCharacterChoice } from '../../renderer/src/character'
 import { DropsFrom, useCommunityDrops } from '../../renderer/src/components/Community'
 import { surestZone, type DropSource } from '../../core/community'
-import { EPIC_CLASSES, EPIC_SOURCE, EPIC_URL, tickKey, type EpicList, type EpicState } from './core'
-import { ANYWHERE, classViews, filterViews, itemRows, NO_FILTER, pickClasses, targets, type ClassView, type CountFrom, type EpicFilter, type StepView } from './views'
+import { EPIC_CLASSES, EPIC_SOURCE, EPIC_URL, tickKey, type EpicList, type EpicState, type WalkView } from './core'
+import {
+  ANYWHERE,
+  classViews,
+  everyView,
+  filterViews,
+  itemRows,
+  NO_FILTER,
+  pickClasses,
+  stepMatch,
+  targets,
+  type ClassView,
+  type CountFrom,
+  type EpicFilter,
+  type HandInView,
+  type StepView
+} from './views'
 
 // Goals › Epics (an optional module, Settings › Modules): what to keep for each class's epic quest, as
 // the eqlwiki's checklist lists it, with what the character holds of each; Targets, where to hunt for
-// what is missing; and Items, where a count is put right. Goals › Spell Quests (spellPage.tsx, its own
-// module) is the same page over the class spell quests, from the same counts and ticks.
+// what is missing; and Items, where a count is put right. Goals › Quests (spellPage.tsx, its own
+// module) is the same page over the spell and gear quests, a tab each, from the same counts and ticks.
 
 type View = 'checklist' | 'targets' | 'items'
 
@@ -32,12 +47,14 @@ export interface ChecklistPageConfig {
   /** What its remembered choices are kept under ("epics" keeps the names it always had). */
   id: string
   title: string
+  /** What its own views are called, when it is a tab of a page (Goals › Quests' "Gear quests"); the title when not. */
+  section?: string
   lead: string
   how: ReactNode
   credit: ReactNode
   /** The class pick it opens on: 'mine' (the character's classes) or 'all'. */
   cls: 'mine' | 'all'
-  /** The classes its class pick offers. */
+  /** The classes its class pick offers; none for lists every class may do (gear quests), and no class pick. */
   classes: readonly string[]
   /** What it says when the classes picked have no list. */
   empty: (picked: string) => string
@@ -110,7 +127,7 @@ function stillWanted(views: readonly ClassView[]): string[] {
 }
 
 /** A checklist page: a kind of list (epics, or spell quests), with the counts, ticks and corrections the Epics module keeps. */
-export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
+export function ChecklistPage({ config: c, tabs }: { config: ChecklistPageConfig; tabs?: ReactNode }) {
   const chars = useCharacterChoice('inventory', { withLogs: true })
   const character = chars.character
   const q = useInvoke(character ? 'epics:state' : null, [character])
@@ -161,6 +178,7 @@ export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
           <CharacterPicker character={character} available={chars.available} onPick={chars.setCharacter} />
         </div>
       </div>
+      {tabs}
 
       {!chars.ready ? (
         <Pending error={chars.error} retry={chars.reload} what="your characters" />
@@ -174,7 +192,7 @@ export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
         <>
           <Tabs
             className="mb-16"
-            label={`${c.title} view`}
+            label={`${c.section ?? c.title} view`}
             value={view}
             onChange={setView}
             tabs={[
@@ -185,32 +203,34 @@ export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
           />
           <Sources s={s} from={from} onFrom={setFrom} />
           <InGame />
-          {view !== 'items' && (
+          {view !== 'items' && (c.classes.length > 0 || view === 'checklist') && (
             <div className="card stack gap-12 mb-16">
-              <div className="row" style={{ alignItems: 'flex-start' }}>
-                <fieldset className="epic-classes grow">
-                  <legend className="sr-only">Classes</legend>
-                  {c.classes.map((cls) => (
-                    <label key={cls} className={`row tight small${mine.includes(cls) ? ' yours' : ''}`} title={mine.includes(cls) ? `${cls}: one of your classes` : undefined}>
-                      <input type="checkbox" checked={ticked.includes(cls)} onChange={(e) => tick(e.target.checked ? [...ticked, cls] : ticked.filter((x) => x !== cls))} />
-                      {cls}
-                    </label>
-                  ))}
-                </fieldset>
-                <div className="row tight">
-                  {mine.length > 0 && (
-                    <button className="btn ghost small" onClick={() => tick(mine)} title={`Tick ${mine.join(', ')} alone`}>
-                      Yours
+              {c.classes.length > 0 && (
+                <div className="row" style={{ alignItems: 'flex-start' }}>
+                  <fieldset className="epic-classes grow">
+                    <legend className="sr-only">Classes</legend>
+                    {c.classes.map((cls) => (
+                      <label key={cls} className={`row tight small${mine.includes(cls) ? ' yours' : ''}`} title={mine.includes(cls) ? `${cls}: one of your classes` : undefined}>
+                        <input type="checkbox" checked={ticked.includes(cls)} onChange={(e) => tick(e.target.checked ? [...ticked, cls] : ticked.filter((x) => x !== cls))} />
+                        {cls}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <div className="row tight">
+                    {mine.length > 0 && (
+                      <button className="btn ghost small" onClick={() => tick(mine)} title={`Tick ${mine.join(', ')} alone`}>
+                        Yours
+                      </button>
+                    )}
+                    <button className="btn ghost small" onClick={() => tick(c.classes)}>
+                      All
                     </button>
-                  )}
-                  <button className="btn ghost small" onClick={() => tick(c.classes)}>
-                    All
-                  </button>
-                  <button className="btn ghost small" onClick={() => tick([])}>
-                    None
-                  </button>
+                    <button className="btn ghost small" onClick={() => tick([])}>
+                      None
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
               {view === 'checklist' && (
                 <div className="row">
                   <FilterBox placeholder="Find an item, mob, zone or quest…" label="Find an item, mob, zone or quest" value={text} onChange={setText} width={260} />
@@ -223,7 +243,7 @@ export function ChecklistPage({ config: c }: { config: ChecklistPageConfig }) {
             </div>
           )}
           {view === 'checklist' ? (
-            <Checklist views={views} f={f} act={act} drops={drops} empty={ticked.length ? c.empty(ticked.join(' or ')) : 'No class ticked.'} />
+            <Checklist views={views} f={f} act={act} drops={drops} empty={ticked.length || !c.classes.length ? c.empty(ticked.join(' or ')) : 'No class ticked.'} />
           ) : view === 'targets' ? (
             <Targets views={views} drops={drops} />
           ) : (
@@ -327,6 +347,14 @@ function Checklist({ views, f, act, drops, empty }: { views: readonly ClassView[
                     {c.cls} level {c.spell.level} · <a href={wikiUrl(c.spell.page)}>{c.spell.page}</a>
                   </span>
                 </>
+              ) : c.gear ? (
+                <>
+                  <span>{c.gear.name}</span>
+                  <span className="muted small">
+                    {c.cls}
+                    {c.walk && c.walk.length > 1 ? `, ${c.walk.length} quests in order` : ''}
+                  </span>
+                </>
               ) : (
                 <>
                   <span>{c.cls}</span>
@@ -340,14 +368,14 @@ function Checklist({ views, f, act, drops, empty }: { views: readonly ClassView[
               )}
               <span className="spacer" />
               {c.pieces > 0 && (
-                <span className="epic-bar-wrap" title={`${c.done} of ${c.pieces} pieces in hand, ticked off or covered`}>
+                <span className="epic-bar-wrap" title={`${c.done} of ${c.pieces} ${c.walk ? 'steps' : 'pieces'} in hand, ticked off or covered`}>
                   <span className="small mono">
                     {num(c.done)}/{num(c.pieces)}
                   </span>
                   <span
                     className="epic-bar"
                     role="progressbar"
-                    aria-label={`${c.spell?.name ?? c.cls}: ${c.done} of ${c.pieces} pieces`}
+                    aria-label={`${c.spell?.name ?? c.gear?.name ?? c.cls}: ${c.done} of ${c.pieces} ${c.walk ? 'steps' : 'pieces'}`}
                     aria-valuenow={pct}
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -357,7 +385,9 @@ function Checklist({ views, f, act, drops, empty }: { views: readonly ClassView[
                 </span>
               )}
             </h2>
-            {!c.steps.length ? (
+            {c.walk ? (
+              <Walkthrough c={c} walk={c.walk} f={f} act={act} drops={drops} />
+            ) : !c.steps.length ? (
               <div className="faint small">The wiki has nothing confirmed to gather for this class yet.</div>
             ) : !shown.length ? (
               <div className="faint small">Nothing matches{f.hideDone ? ': every step is done' : ''}.</div>
@@ -371,6 +401,177 @@ function Checklist({ views, f, act, drops, empty }: { views: readonly ClassView[
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * A gear quest as its walkthrough: each quest of the chain in order, its steps numbered in the order
+ * they are done, each saying what to do and what it gives. Done is what the checklist says: ticked, in
+ * hand, or covered by what a later step gave.
+ */
+function Walkthrough({ c, walk, f, act, drops }: { c: ClassView; walk: readonly WalkView[]; f: EpicFilter; act: Act; drops: Drops }) {
+  const by = new Map(everyView(c.steps).map((v) => [v.name, v]))
+  return (
+    <ol className="walk-parts">
+      {walk.map((part, i) => {
+        const steps = part.steps.flatMap((name) => by.get(name) ?? [])
+        const done = steps.filter((v) => v.done).length
+        const shown = steps.map((v, n) => ({ v, n: n + 1 })).filter(({ v }) => stepMatch(v.step, f.text) && !(f.hideDone && v.done))
+        return (
+          <li key={part.page} className={`walk-part${done === steps.length ? ' done' : ''}`}>
+            <h3>
+              <span>
+                {walk.length > 1 ? `${i + 1}. ` : ''}
+                <a href={wikiUrl(part.page)} title="Its eqlwiki page">
+                  {part.page}
+                </a>
+              </span>
+              <span className="muted small">level {part.level}+</span>
+              <span className="spacer" />
+              {done === steps.length ? (
+                <span className="chip pill ok">Done</span>
+              ) : (
+                <span className="small mono" title={`${done} of ${steps.length} steps done`}>
+                  {num(done)}/{num(steps.length)}
+                </span>
+              )}
+            </h3>
+            <div className="small muted walk-intro">{part.intro}</div>
+            {shown.length ? (
+              <ol className="walk-steps">
+                {shown.map(({ v, n }) => (
+                  <WalkRow key={v.name} v={v} n={n} act={act} drops={drops} />
+                ))}
+              </ol>
+            ) : (
+              <div className="faint small">{f.text ? 'Nothing matches.' : 'Every step is done.'}</div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** A walkthrough step: its tick and number, what to do, where, and what it gives (with how many are held). */
+function WalkRow({ v, n, act, drops }: { v: StepView; n: number; act: Act; drops: Drops }) {
+  const st = v.step
+  const h = v.handIns
+  return (
+    <li className={`walk-step${v.done ? ' done' : ''}`}>
+      <input
+        type="checkbox"
+        checked={v.ticked}
+        aria-label={`Tick off step ${n}: ${v.name}`}
+        title={v.ticked ? 'Ticked off by you: untick it' : 'Tick it off yourself: a turn-in, a faction or a reward no file can see'}
+        onChange={(e) => act.tick(tickKey(v.list, st), e.target.checked)}
+      />
+      <span className="walk-n mono">{n}</span>
+      <div className="walk-body">
+        <div>
+          {st.unverified && (
+            <Tip className="warn-text" text="The wiki is not sure of this step">
+              ⚠{' '}
+            </Tip>
+          )}
+          {st.how}
+        </div>
+        <div className="small muted">
+          {[st.zone, st.note].filter(Boolean).join(' · ')}
+          {st.item && !v.done && drops?.[st.item] && (
+            <>
+              {st.zone || st.note ? ' · ' : ''}
+              <DropsFrom sources={drops[st.item]} />
+            </>
+          )}
+        </div>
+        {h && <HandInLine h={h} />}
+      </div>
+      <div className="walk-gives">
+        {st.item && (
+          <>
+            <span className="muted small">gives </span>
+            <a href={wikiUrl(st.item)} title="Its eqlwiki page">
+              {st.item}
+            </a>
+            {!v.ticked && !v.covered && (
+              <Tip className={`chip pill${v.have >= st.qty ? ' ok' : ''}`} text={`${num(v.have)} held`}>
+                {num(Math.min(v.have, st.qty))}/{num(st.qty)}
+              </Tip>
+            )}
+          </>
+        )}
+        {v.ticked ? (
+          <span className="chip pill ok">Ticked off</span>
+        ) : v.covered ? (
+          <Tip className="chip pill ok" text={`${v.covered}: a later step took what this one gave`}>
+            ✔ {v.covered}
+          </Tip>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
+/**
+ * A faction step's line: where the character stands with the faction (its factions export and the log
+ * since, with its race, class and deity modifiers), about how many hand-ins are left to the con the step
+ * wants, and whether what it holds covers them.
+ */
+function HandInLine({ h }: { h: HandInView }) {
+  const target = h.reachWord
+  const now = h.now
+  const band = now?.band
+  // Without a standing, what is held is set against the wiki's count from no faction.
+  const goal = now ? now.left : h.fromNone
+  return (
+    <div className="small walk-handins">
+      {now ? (
+        <Tip
+          text={`From ${now.file}, written ${new Date(now.written).toLocaleString()}, and what your log saw since${now.modified ? ', with your race, class and deity modifiers: what NPCs con' : ' (no race on the character’s record, so no modifiers)'}. Type /outputfile faction in game to bring it up to date.`}
+        >
+          <span className="muted">{h.faction} </span>
+          <span className={`chip${band?.tone === 'plain' ? '' : ` ${band?.tone}`}`}>{band?.word}</span> <span className="mono">{num(now.con)}</span>
+        </Tip>
+      ) : (
+        <span className="muted">
+          Where you stand is not known: <GameCommand cmd="/outputfile faction" /> in game says.
+        </span>
+      )}
+      {now &&
+        (h.reached ? (
+          <span className="muted"> · {target} reached</span>
+        ) : (
+          <span className="muted">
+            {' '}
+            · about {num(now.left)} hand-ins to {target}
+          </span>
+        ))}
+      {!h.reached && (
+        <>
+          <span className="muted"> · you hold </span>
+          {h.items.map((i, k) => (
+            <span key={i.item}>
+              {k > 0 ? ', ' : ''}
+              <b className="mono">{num(i.have)}</b>{' '}
+              <a href={wikiUrl(i.item)} title={`Its eqlwiki page; ${i.per === 1 ? 'one' : i.per} a hand-in`}>
+                {i.item}
+              </a>
+            </span>
+          ))}{' '}
+          <Tip
+            className={`chip pill${h.held >= goal ? ' ok' : h.held > 0 ? ' warn' : ''}`}
+            text={
+              now
+                ? `${num(h.held)} hand-ins held, of about ${num(now.left)} still to go at +${h.gain} each (the wiki’s count)`
+                : `${num(h.held)} hand-ins held; the wiki counts about ${num(h.fromNone)} from no faction`
+            }
+          >
+            {h.held >= goal ? `${num(h.held)} hand-ins: enough` : now ? `${num(h.held)} of ~${num(now.left)} hand-ins` : `${num(h.held)} of ~${num(h.fromNone)} hand-ins`}
+          </Tip>
+        </>
+      )}
     </div>
   )
 }
@@ -551,7 +752,7 @@ function Items({
                 <tr key={k}>
                   <td>
                     <b>{r.name}</b>
-                    {r.kind !== 'piece' && <span className="faint small"> · the {r.kind}</span>}
+                    {r.kind !== 'piece' && <span className="faint small"> · the {r.kind === 'gear' ? 'reward' : r.kind}</span>}
                   </td>
                   <td className="small">{[r.how, r.zone].filter(Boolean).join(' · ')}</td>
                   <td>

@@ -6,7 +6,7 @@ import { Slayer } from './slayer/page'
 import { Hunter } from './hunter/page'
 import { Sky } from './sky/page'
 import { Epics } from './epics/page'
-import { SpellQuests } from './epics/spellPage'
+import { Quests } from './epics/spellPage'
 import { Reincarnation } from './reincarnation/page'
 import { Collections } from './collections/page'
 import { Crawls } from './crawl/page'
@@ -14,7 +14,7 @@ import { WorldMap } from './worldmap/page'
 
 // Each feature module's page (src/features/<name>/page.tsx), by the id src/features/index.ts lists it
 // under: the shell draws them from here, so a new feature's page is one line in each of the two (LT-632).
-// Epics draws two pages, each its own module: Epics and Spell Quests.
+// Epics draws two pages, each its own module: Epics and Quests (its id is still spellquests).
 
 export const FEATURE_ELEMENTS: Record<FeaturePageId, ComponentType<{ go: Go }>> = {
   crawl: Crawls,
@@ -24,7 +24,7 @@ export const FEATURE_ELEMENTS: Record<FeaturePageId, ComponentType<{ go: Go }>> 
   hunter: Hunter,
   sky: Sky,
   epics: Epics,
-  spellquests: SpellQuests,
+  spellquests: Quests,
   reincarnation: Reincarnation,
   collections: Collections
 }

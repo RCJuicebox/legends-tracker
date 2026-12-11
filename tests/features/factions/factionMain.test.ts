@@ -311,6 +311,15 @@ describe('the Factions page', () => {
     expect(by('Crimson Hands').achievement).toMatchObject({ done: false, from: 'achievements' })
   })
 
+  it('one faction for another page (Goals › Quests): its standing and con by the name asked, nothing it does not list or without an export', async () => {
+    const got = await context.factions.standingOf(context, 'Tester_neriak', ['Emerald Warriors', 'the Crimson Hands', 'No Such Faction'])
+    expect(got).toEqual({
+      'Emerald Warriors': { value: 110, con: 360, band: { word: 'Amiably', tone: 'plain' }, file: expect.stringMatching(/Factions\.txt$/), modified: expect.any(Number) },
+      'the Crimson Hands': { value: 1415, con: 915, band: { word: 'Warmly', tone: 'ok' }, file: expect.stringMatching(/Factions\.txt$/), modified: expect.any(Number) }
+    })
+    expect(await context.factions.standingOf(context, 'Tester_none', ['Emerald Warriors'])).toEqual({})
+  })
+
   it("the log's changes and why, when the export cannot be read; nothing before the game folder is chosen", async () => {
     const bad = await call('factions:get', 'Tester_bad')
     expect(bad.exportError).toMatch(/No factions found/)

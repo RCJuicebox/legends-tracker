@@ -65,7 +65,7 @@ const PAGE_NAMES = [
   'Hunter',
   'Sky',
   'Epics',
-  'SpellQuests',
+  'Quests',
   'Reincarnation',
   'Collections',
   'WorldMap',

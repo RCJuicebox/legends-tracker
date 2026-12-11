@@ -1,6 +1,6 @@
 import { zoneKey } from '../../core/zones'
 import type { EpicsTrackView } from '../../shared/tracking'
-import { EPIC_LISTS, type EpicList, type EpicState } from './core'
+import { EPIC_LISTS, forClasses, type EpicList, type EpicState } from './core'
 import { classViews, targets } from './views'
 
 // Goals › Epics' "Wanted here": the pieces the character's classes still want that come from the zone
@@ -25,7 +25,7 @@ export function inZone(stepZone: string, zone: string): boolean {
  */
 export function wantedHere(s: Counts, zone: string, kinds: readonly EpicList['kind'][], placed?: (item: string) => string | undefined): EpicsTrackView['rows'] {
   if (!zone || !kinds.length) return []
-  const mine = EPIC_LISTS.filter((c) => kinds.includes(c.kind) && s.classes.includes(c.cls))
+  const mine = EPIC_LISTS.filter((c) => kinds.includes(c.kind) && forClasses(c, s.classes))
   // Each kind counted on its own, as its page counts it.
   const views = kinds.flatMap((kind) =>
     classViews(

@@ -257,7 +257,7 @@ export interface AchievementTrack {
   skills: SkillTrackView | null
   /** The Hunter named left in the zone the player is in; null outside a Hunter zone. */
   hunter?: HunterTrackView | null
-  /** The epic pieces still wanted from the zone the player is in, while Goals › Epics or Spell Quests is on; null when none. */
+  /** The epic pieces still wanted from the zone the player is in, while Goals › Epics or Quests is on; null when none. */
   epics?: EpicsTrackView | null
   /** The Dungeon Crawl route's next stops, in an instance of a zone that has a route; null elsewhere. */
   crawl?: CrawlTrackView | null

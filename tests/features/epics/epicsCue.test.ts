@@ -87,7 +87,7 @@ describe('the Epics drop cue', () => {
     expect(feed).toEqual([])
   })
 
-  it('says a spell quest’s piece only while Spell Quests, its own module, is on', async () => {
+  it('says a spell quest’s piece only while Quests, its own module, is on', async () => {
     feed.length = 0
     expect(await replay('21:40:00', "--You have looted a Prickly Pear from an icy terror's corpse.--")).toBe(true)
     expect(feed).toEqual([])

@@ -1,7 +1,7 @@
 import { itemKey } from '../../core/inventory'
 import { zoneKey } from '../../core/zones'
 import { heldFrom, heldOf, type CountFrom } from '../../core/itemTally'
-import { EPIC_LISTS, everyStep, stepName, tickKey, type EpicList, type EpicState, type EpicStep } from './core'
+import { EPIC_LISTS, everyStep, forClasses, handInItems, stepName, tickKey, type EpicList, type EpicState, type EpicStep, type FactionNowBrief } from './core'
 
 // What Goals › Epics draws from a character's state (core.ts): each class's steps with what is held of
 // each, which are done and why (in hand, ticked off, or covered by the reward above them or the
@@ -37,7 +37,37 @@ export interface StepView {
   covered: string | null
   /** Ticked, enough held, or covered. */
   done: boolean
+  /** A faction reached by hand-ins: what is held of each item, and how many hand-ins that makes, of about how many from no faction. */
+  handIns?: HandInView
   parts: StepView[]
+}
+
+/** The hand-ins a character holds for a faction step, and where it stands with the faction. */
+export interface HandInView {
+  faction: string
+  items: { item: string; per: number; have: number }[]
+  /** Hand-ins the items held make: each item's count over what one takes, rounded down. */
+  held: number
+  fromNone: number
+  /** The con the step wants, and its band's name. */
+  reach: number
+  reachWord: string
+  /** About what one hand-in raises it. */
+  gain: number
+  /** Where the character stands, from its factions export; absent without one. */
+  now?: {
+    /** The con (with race, class and deity modifiers), or the standing itself without a race on the record. */
+    con: number
+    /** Whether `con` has the modifiers in. */
+    modified: boolean
+    band: FactionNowBrief['band']
+    file: string
+    written: number
+    /** Hand-ins still to go at the wiki's gain each: 0 once there. */
+    left: number
+  }
+  /** The con is there: the step is done. */
+  reached: boolean
 }
 
 /** A list (a class's epic, or a spell quest) as the page shows it. */
@@ -47,21 +77,25 @@ export interface ClassView {
   cls: string
   /** A spell quest's spell. */
   spell?: EpicList['spell']
+  /** A gear quest's reward. */
+  gear?: EpicList['gear']
+  /** A gear quest's walkthrough, part by part. */
+  walk?: EpicList['walk']
   epic: string[]
   /** The finished epic (or the spell's scroll) in hand, by name; null when not (or none is known). */
   finished: string | null
   steps: StepView[]
-  /** The pieces to gather (the steps with nothing under them), and how many are done. */
+  /** The pieces to gather (the steps with nothing under them; every step of a walkthrough), and how many are done. */
   pieces: number
   done: number
   /** The share done, 0 to 1. */
   near: number
 }
 
-type Counts = Pick<EpicState, 'logged' | 'adjust' | 'exported' | 'ticks'>
+type Counts = Pick<EpicState, 'logged' | 'adjust' | 'exported' | 'ticks'> & Partial<Pick<EpicState, 'factions'>>
 
-/** What a list is called where several are listed: an epic by its class, a spell quest by its spell ("Tashania (Enchanter)"). */
-export const listName = (c: Pick<EpicList, 'cls' | 'spell'>): string => (c.spell ? `${c.spell.name} (${c.cls})` : c.cls)
+/** What a list is called where several are listed: an epic by its class, a spell quest by its spell ("Tashania (Enchanter)"), a gear quest by its reward. */
+export const listName = (c: Pick<EpicList, 'cls' | 'spell' | 'gear'>): string => (c.spell ? `${c.spell.name} (${c.cls})` : c.gear ? c.gear.name : c.cls)
 
 /**
  * The lists given (classes' epics, spell quests), each step with what is held and what the classes still want. A step is its own
@@ -80,13 +114,14 @@ export function classViews(classes: readonly EpicList[], s: Counts, from: CountF
     const view = (step: EpicStep, depth: number, covered: string | null): StepView => {
       const ticked = s.ticks.includes(tickKey(c.key, step))
       const h = step.item ? have(step.item) : 0
-      const own = ticked || (!!step.item && h >= step.qty)
+      const hands = step.handIns ? handInView(step.handIns, have, s.factions?.[step.handIns.faction]) : undefined
+      const own = ticked || (!!step.item && h >= step.qty) || !!hands?.reached
       if (step.item && !ticked && !covered) {
         const k = itemKey(step.item)
         wanted.set(k, (wanted.get(k) ?? 0) + step.qty)
         wanting.set(k, (wanting.get(k) ?? 0) + 1)
       }
-      const below = covered ?? (own ? `${stepName(step)} ${ticked ? 'ticked off' : 'in hand'}` : null)
+      const below = covered ?? (own ? `${stepName(step)} ${ticked ? 'ticked off' : hands?.reached ? 'reached' : 'in hand'}` : null)
       return {
         step,
         list: c.key,
@@ -100,11 +135,22 @@ export function classViews(classes: readonly EpicList[], s: Counts, from: CountF
         enough: own && !ticked,
         covered,
         done: own || !!covered,
+        ...(hands ? { handIns: hands } : {}),
         parts: step.parts.map((p) => view(p, depth + 1, below))
       }
     }
     const steps = c.steps.map((st) => view(st, 0, finished ? `${finished} in hand` : null))
-    return { key: c.key, kind: c.kind, cls: c.cls, ...(c.spell ? { spell: c.spell } : {}), epic: c.epic, finished, steps }
+    return {
+      key: c.key,
+      kind: c.kind,
+      cls: c.cls,
+      ...(c.spell ? { spell: c.spell } : {}),
+      ...(c.gear ? { gear: c.gear } : {}),
+      ...(c.walk ? { walk: c.walk } : {}),
+      epic: c.epic,
+      finished,
+      steps
+    }
   })
   // Then each step against what everything wants of its item.
   return first.map((c) => {
@@ -119,10 +165,32 @@ export function classViews(classes: readonly EpicList[], s: Counts, from: CountF
     }
     const steps = c.steps.map(settle)
     const leaves = (vs: StepView[]): StepView[] => vs.flatMap((v) => (v.parts.length ? leaves(v.parts) : [v]))
-    const pieces = leaves(steps)
+    const pieces = c.walk ? everyView(steps) : leaves(steps)
     const done = pieces.filter((p) => p.done).length
     return { ...c, steps, pieces: pieces.length, done, near: pieces.length ? done / pieces.length : 1 }
   })
+}
+
+/** What is held towards a faction step's hand-ins. */
+function handInView(h: NonNullable<EpicStep['handIns']>, have: (name: string) => number, standing: FactionNowBrief | undefined): HandInView {
+  const items = h.items.map((i) => ({ ...i, have: have(i.item) }))
+  const held = items.reduce((n, i) => n + Math.floor(i.have / i.per), 0)
+  const con = standing ? (standing.con ?? standing.value) : null
+  const now =
+    standing && con !== null
+      ? { con, modified: standing.con !== null, band: standing.band, file: standing.file, written: standing.modified, left: Math.max(0, Math.ceil((h.reach - con) / h.gain)) }
+      : undefined
+  return {
+    faction: h.faction,
+    items,
+    held,
+    fromNone: h.fromNone,
+    reach: h.reach,
+    reachWord: h.reachWord,
+    gain: h.gain,
+    ...(now ? { now } : {}),
+    reached: !!now && now.con >= h.reach
+  }
 }
 
 /** Every step of a class view, depth first. */
@@ -141,14 +209,17 @@ export interface EpicFilter {
 
 export const NO_FILTER: EpicFilter = { cls: 'mine', text: '', hideDone: false }
 
-/** The lists of a kind (epics, or spell quests) of the classes the filter picks: those ticked, the character's, or every class when it has none. */
+/**
+ * The lists of a kind (epics, spell or gear quests) of the classes the filter picks: those ticked, the
+ * character's, or every class when it has none. A list for every class (a gear quest) is always picked.
+ */
 export function pickClasses(f: Pick<EpicFilter, 'cls'>, mine: readonly string[], kind: EpicList['kind'] = 'epic'): EpicList[] {
   const lists = EPIC_LISTS.filter((c) => c.kind === kind)
   const ticked = f.cls
-  if (typeof ticked !== 'string') return lists.filter((c) => ticked.includes(c.cls))
+  if (typeof ticked !== 'string') return lists.filter((c) => forClasses(c, ticked))
   if (f.cls === 'all' || (f.cls === 'mine' && !mine.length)) return lists
-  if (f.cls === 'mine') return lists.filter((c) => mine.includes(c.cls))
-  return lists.filter((c) => c.cls === f.cls)
+  if (f.cls === 'mine') return lists.filter((c) => forClasses(c, mine))
+  return lists.filter((c) => forClasses(c, [f.cls as string]))
 }
 
 /** Whether a step's name, how, zone or note holds every word typed. */
@@ -229,9 +300,12 @@ export interface ItemRow {
   zone?: string
   /** The lists that take it, as listName names them. */
   classes: string[]
-  /** A piece, or what finishes a list: a class's epic or a spell quest's scroll. */
-  kind: 'piece' | 'epic' | 'spell'
+  /** A piece, or what finishes a list: a class's epic, a spell quest's scroll or a gear quest's reward. */
+  kind: 'piece' | EpicList['kind']
 }
+
+/** What finishes a kind of list, as the Items tab says it. */
+const FINISHED_BY: Record<EpicList['kind'], string> = { epic: 'The finished epic', spell: 'The spell’s scroll', gear: 'The quest’s reward' }
 
 /** Every item a kind of list's steps take, and what finishes each, each once, by name: the pieces first. */
 export function itemRows(kind: EpicList['kind']): ItemRow[] {
@@ -243,12 +317,14 @@ export function itemRows(kind: EpicList['kind']): ItemRow[] {
   }
   for (const c of EPIC_LISTS.filter((l) => l.kind === kind)) {
     // The spell's scroll is the top step of its list, and what finishes it.
-    for (const e of c.epic) add(e, () => ({ name: e, how: c.kind === 'spell' ? 'The spell’s scroll' : 'The finished epic', classes: [], kind: c.kind }), listName(c))
+    for (const e of c.epic) add(e, () => ({ name: e, how: FINISHED_BY[c.kind], classes: [], kind: c.kind }), listName(c))
     for (const s of everyStep(c.steps)) {
       const item = s.item
       if (item) add(item, () => ({ name: item, how: s.how, ...(s.zone ? { zone: s.zone } : {}), classes: [], kind: 'piece' }), listName(c))
+      // A faction's hand-ins, so a count of them can be put right.
+      for (const h of handInItems(s)) add(h, () => ({ name: h, how: `Hand in for ${stepName(s)}`, ...(s.zone ? { zone: s.zone } : {}), classes: [], kind: 'piece' }), listName(c))
     }
   }
-  const order = { piece: 0, spell: 1, epic: 2 }
+  const order = { piece: 0, gear: 1, spell: 1, epic: 2 }
   return [...by.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name))
 }

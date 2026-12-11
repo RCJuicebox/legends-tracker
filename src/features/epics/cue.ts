@@ -1,6 +1,6 @@
 import { itemKey } from '../../core/inventory'
 import { DIED, SLAIN_BY, SLAIN_BY_YOU } from '../../core/phrases'
-import { EPIC_LISTS, everyStep, type EpicList, type EpicState } from './core'
+import { EPIC_LISTS, everyStep, forClasses, type EpicList, type EpicState } from './core'
 import { classViews, type StepView } from './views'
 
 // Goals › Epics' live cue (an optional module): the moment the character loots a piece, or a named that
@@ -17,6 +17,8 @@ export interface WantedBy {
   cls: string
   /** The spell, when it is a spell quest that wants it, not the class's epic. */
   spell?: string
+  /** The reward, when it is a gear quest (for every class) that wants it. */
+  gear?: string
   /** The reward the piece makes, or the quest it is for; at the top of a class's list, the finished epic. Null when none is named. */
   forWhat: string | null
   /** Whether `forWhat` is the finished epic (named as is), not a reward or quest (named "the …"). */
@@ -37,13 +39,12 @@ export function beforeCopy<T extends Pick<EpicState, 'logged' | 'last'>>(s: T, i
  * classes that still wants an item, each once, its main class first. Each kind is counted on its own,
  * as its page counts it.
  */
-export function wantedBy(s: Counts, item: string, kinds: readonly EpicList['kind'][] = ['epic', 'spell']): WantedBy[] {
+export function wantedBy(s: Counts, item: string, kinds: readonly EpicList['kind'][] = ['epic', 'spell', 'gear']): WantedBy[] {
   const k = itemKey(item)
-  const mine = (kind: EpicList['kind']) =>
-    EPIC_LISTS.filter((c) => c.kind === kind && s.classes.includes(c.cls)).sort((a, b) => s.classes.indexOf(a.cls) - s.classes.indexOf(b.cls))
+  const mine = (kind: EpicList['kind']) => EPIC_LISTS.filter((c) => c.kind === kind && forClasses(c, s.classes)).sort((a, b) => s.classes.indexOf(a.cls) - s.classes.indexOf(b.cls))
   const out: WantedBy[] = []
   for (const c of kinds.flatMap((kind) => classViews(mine(kind), s, 'both'))) {
-    const spell = c.spell ? { spell: c.spell.name } : {}
+    const spell = c.spell ? { spell: c.spell.name } : c.gear ? { gear: c.gear.name } : {}
     const find = (views: readonly StepView[], above: StepView | null): WantedBy | null => {
       for (const v of views) {
         if (v.step.item && itemKey(v.step.item) === k && !v.done)
@@ -62,14 +63,17 @@ export function wantedBy(s: Counts, item: string, kinds: readonly EpicList['kind
 /**
  * Who wants it, as the cue says: "Shadow Knight epic, for the Corrupted Ghoulbane; Paladin epic, for
  * the Fiery Avenger"; a spell quest by its spell, "Ranger's Call of Flame quest, for the Poacher's Head"
- * (its scroll, at the top, goes unsaid).
+ * (its scroll, at the top, goes unsaid); a gear quest by its reward, "Spirit Wracked Cord quest, for
+ * the Regal Band of Bathezid".
  */
 const forText = (wanted: readonly WantedBy[]): string =>
   wanted
     .map((w) =>
       w.spell
         ? `${w.cls}’s ${w.spell} quest${w.forWhat && !w.epic ? `, for the ${w.forWhat}` : ''}`
-        : `${w.cls} epic${w.forWhat ? `, for ${w.epic ? '' : 'the '}${w.forWhat}` : ''}`
+        : w.gear
+          ? `${w.gear} quest${w.forWhat && !w.epic ? `, for the ${w.forWhat}` : ''}`
+          : `${w.cls} epic${w.forWhat ? `, for ${w.epic ? '' : 'the '}${w.forWhat}` : ''}`
     )
     .join('; ')
 

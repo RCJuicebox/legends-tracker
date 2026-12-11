@@ -1,10 +1,14 @@
-import { SPELL_QUESTS } from './core'
+import { Tabs } from '../../renderer/src/components/ui'
+import { useRemembered } from '../../renderer/src/remember'
+import { GEAR_QUESTS, SPELL_QUESTS } from './core'
 import { ChecklistPage, checklistParts, type ChecklistPageConfig } from './page'
 
-// Goals › Spell Quests (an optional module of its own, Settings › Modules): the five class spells a
-// quest gives (Tashania, Ice Comet, Divine Might, Life Leech, Call of Flame), each as a checklist like
-// an epic's, from the counts and ticks the Epics module keeps. It opens on every class's quests; the
-// class pick narrows them to the character's.
+// Goals › Quests (an optional module of its own, Settings › Modules; its id is still 'spellquests', so
+// the switch and the choices kept before it was renamed carry over): a tab each for the quests that
+// give a class spell and those that give gear, each list a checklist like an epic's, from the counts
+// and ticks the Epics module keeps. Spell Quests are the five class spells a quest gives (Tashania,
+// Ice Comet, Divine Might, Life Leech, Call of Flame); it opens on every class's, and the class pick
+// narrows them to the character's. Gear Quests are for every class, so they have no class pick.
 
 /** The classes a spell quest is for, as a sentence ends: "an Enchanter, a Wizard, … and a Ranger". */
 const SPELL_CLASSES = SPELL_QUESTS.map((q) => `${/^[AEIOU]/.test(q.cls) ? 'an' : 'a'} ${q.cls}`)
@@ -14,7 +18,8 @@ const SPELL_CLASSES = SPELL_QUESTS.map((q) => `${/^[AEIOU]/.test(q.cls) ? 'an' :
 const SPELLS: ChecklistPageConfig = {
   kind: 'spell',
   id: 'spellquests',
-  title: 'Spell Quests',
+  title: 'Quests',
+  section: 'Spell quests',
   lead: 'What each class spell a quest gives takes, and how much of it you hold; where to hunt for the rest.',
   how: (
     <>
@@ -34,6 +39,49 @@ const SPELLS: ChecklistPageConfig = {
   empty: (picked) => `No spell quest for ${picked}: the five are for ${SPELL_CLASSES}.`
 }
 
-export function SpellQuests() {
-  return <ChecklistPage config={SPELLS} />
+const GEAR: ChecklistPageConfig = {
+  kind: 'gear',
+  id: 'gearquests',
+  title: 'Quests',
+  section: 'Gear quests',
+  lead: 'What each quest chain that gives a piece of gear takes, and how much of it you hold; where to hunt for the rest.',
+  how: (
+    <>
+      <div>
+        <b>The quests</b> give a piece of gear any class may wear, each as its walkthrough from the eqlwiki quest pages: a chain of several quests in the order they are done (the
+        Spirit Wracked Cord takes the Regal Band of Bathezid, which takes the Di’Zok Signet of Service), each step numbered with what it gives. A step is done when you hold what it
+        gives, tick it off, or hold what a later step made of it: the band in hand covers the signet, the head and the notes. What a hand-in hands back (the signet the goblin
+        traitor looks at, the band the Queen returns) is still yours. A faction step reads where you stand from your factions export (/outputfile faction) and the log since, with
+        your race, class and deity modifiers: done once the con is there, with about how many hand-ins are left at the wiki’s +3 each, and how many the skins and salts you hold
+        make.
+      </div>
+      {checklistParts.WHAT_YOU_HOLD}
+      {checklistParts.TICK_OFF}
+    </>
+  ),
+  credit: <>Gear quests from their eqlwiki quest pages (the wiki moved the Chardok quests into the Kunark era on 10 December 2026).</>,
+  cls: 'all',
+  classes: [],
+  empty: () => (GEAR_QUESTS.length ? 'No gear quest matches.' : 'No gear quest yet.')
+}
+
+type QuestTab = 'spell' | 'gear'
+
+const TABS: [QuestTab, string][] = [
+  ['spell', 'Spell Quests'],
+  ['gear', 'Gear Quests']
+]
+
+export function Quests() {
+  const [saved, setTab] = useRemembered<QuestTab>('quests.tab', 'spell')
+  const tab = TABS.some(([id]) => id === saved) ? saved : 'spell'
+  const tabs = (
+    <>
+      <Tabs className="mb-16" label="Quests kind" value={tab} onChange={setTab} tabs={TABS} />
+      {/* The panel's own heading, for heading navigation from "Quests" (LT-707). */}
+      <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
+    </>
+  )
+  // Each tab its own page state: its view, filter and count source are kept apart.
+  return <ChecklistPage key={tab} config={tab === 'gear' ? GEAR : SPELLS} tabs={tabs} />
 }
