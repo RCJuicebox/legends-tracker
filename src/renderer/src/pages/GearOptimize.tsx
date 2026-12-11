@@ -175,8 +175,12 @@ export function OptimizeTab({ m }: { m: GearModel }) {
         )}
         {plan.fists && (
           <p className="small m-0">
-            Fists: {plan.fists.item} on your hands (ratio {numExact(plan.fists.ratio)}) is what you swing, in both hands, and beats any weapons you could hold. Whatever is in
-            Primary or Secondary never swings or procs with it on, so they hold what is best for its stats.
+            Fists: {plan.fists.item} on your hands (ratio {numExact(plan.fists.ratio)}) swings in each hand you leave empty, and a weapon or shield held takes its hand from it.{' '}
+            {plan.fists.hands === 'both'
+              ? 'Both hands stay empty: its blows beat anything you could hold.'
+              : plan.fists.hands === 'main'
+                ? 'Primary stays empty for it; what Secondary holds is worth more than its blows there.'
+                : 'Secondary stays empty for it; what Primary holds is worth more than its blows there.'}
           </p>
         )}
         {changes.length ? (

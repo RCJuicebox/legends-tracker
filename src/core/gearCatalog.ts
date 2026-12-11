@@ -81,7 +81,8 @@ export function catalogPieces(o: CatalogPiecesInput): Piece[] {
     for (const s of slots) {
       const p = pieceAt(slotLevel.get(s) ?? 0)
       const proc = o.effects && fx?.proc && HANDS.includes(s) ? o.effects.proc(fx.proc) : 0
-      // A weapon worn on the hands strikes in both hands too: counted so it is not cut as mere gloves.
+      // A weapon worn on the hands strikes in both hands when they are empty: counted so it is not cut as
+      // mere gloves.
       const fists = s === 'Hands' ? fistsValue(handsWeaponRatio(r, p.stats), weights, o.hands) : 0
       const v = score(p.stats!, weightsForSlot(weights, s, o.hands)) + extra + proc + fists
       const list = best.get(s) ?? []

@@ -501,16 +501,18 @@ describe('a Ranger who fights with the bow', () => {
 })
 
 describe('a weapon worn on the hands', () => {
-  // Legends made Celestial Fists a Hands piece that strikes in both hands (Dan, 2026-12-08); worn, it is
-  // what a player swings whatever is held, the held weapons counting for their stats alone (parsed
-  // 2026-12-10). Here the Sky Fists (33 / 22, 1.5) against two Stone Fists in the hands (24 / 22, 1.09
-  // each), and plain Leather Gloves with more AC.
+  // Legends made Celestial Fists a Hands piece that strikes like a weapon (Dan, 2026-12-08): in each
+  // hand left empty, a weapon or shield held taking its hand (parsed in live zones, 2026-12-10). Here
+  // the Sky Fists (33 / 22, 1.5) against two Stone Fists in the hands (24 / 22, 1.09 each), and plain
+  // Leather Gloves with more AC.
   const block = (slot: string, extra: string) => `Slot: ${slot}<br>\n${extra}Class: ALL<br>\nRace: ALL<br>`
   const blocks: Record<string, string> = {
     'Sky Fists': block('HANDS', 'Skill: Hand to Hand  Atk Delay: 22<br>\nDMG: 33<br>\nAC: 5<br>\n'),
     'Stone Fist': block('PRIMARY SECONDARY', 'Skill: Hand to Hand Atk Delay: 22<br>\nDMG: 24<br>\n'),
     'Iron Fist': block('PRIMARY SECONDARY', 'Skill: Hand to Hand Atk Delay: 22<br>\nDMG: 40<br>\n'),
     'Guard Fist': block('PRIMARY SECONDARY', 'Skill: Hand to Hand Atk Delay: 22<br>\nDMG: 24<br>\nAC: 30<br>\n'),
+    'Tower Shield': block('SECONDARY', 'AC: 6000<br>\n'),
+    'Lucky Charm': block('CHARM', 'AC: 7000<br>\n'),
     'Leather Gloves': block('HANDS', 'AC: 20<br>\n')
   }
   const piecesOf = (rows: string[]) =>
@@ -528,15 +530,12 @@ describe('a weapon worn on the hands', () => {
     expect([isHandsWeapon(sky), isHandsWeapon(stone), isHandsWeapon(gloves), isHandsWeapon(null)]).toEqual([true, false, false, false])
   })
 
-  it('wears the hands weapon when it beats the weapons held, which then swing for nothing', () => {
+  it('wears the hands weapon with both hands empty when it out-strikes the weapons held', () => {
     const plan = optimizeGear({ ...opts, pieces: piecesOf(owned) })
-    expect(at(plan, 'Hands')).toBe('Sky Fists')
-    expect(plan.fists).toEqual({ item: 'Sky Fists', ratio: 1.5 })
-    // The Stone Fists left in hand have no stats: under the fists they are worth nothing.
-    for (const s of ['Primary', 'Secondary']) expect(plan.slotScoreAfter[plan.slots.indexOf(s)]).toBe(0)
+    expect([at(plan, 'Hands'), at(plan, 'Primary'), at(plan, 'Secondary')]).toEqual(['Sky Fists', undefined, undefined])
+    expect(plan.fists).toEqual({ item: 'Sky Fists', ratio: 1.5, hands: 'both' })
     // Its blows count with the Hands slot, so the plan's total is the set's worth: both hands at 1.5.
-    const hands = plan.slots.indexOf('Hands')
-    expect(plan.slotScoreAfter[hands]).toBeCloseTo(5 + 1.5 * 40 * 100 * (1.13 + 0.87), 6)
+    expect(plan.slotScoreAfter[plan.slots.indexOf('Hands')]).toBeCloseTo(5 + 1.5 * 40 * 100 * (1.13 + 0.87), 6)
     expect(planTotal(plan)).toBeGreaterThan(planTotal({ ...plan, slotScoreAfter: plan.slotScoreBefore }))
   })
 
@@ -551,37 +550,48 @@ describe('a weapon worn on the hands', () => {
     const plan = optimizeGear({ ...opts, pieces: piecesOf(rows) })
     expect([at(plan, 'Primary'), at(plan, 'Secondary')]).toEqual(['Iron Fist', 'Iron Fist'])
     expect(plan.fists).toBeUndefined()
-    // Worn with empty hands before, the hands weapon counted there too.
+    // Worn with empty hands before, the hands weapon counted in both.
     expect(plan.slotScoreBefore[plan.slots.indexOf('Hands')]).toBeCloseTo(5 + 1.5 * 40 * 100 * 2, 6)
   })
 
-  it('wears the hands weapon with a weapon locked in hand: held, it does not stop the fists', () => {
+  it('swings the hands weapon in the hand left empty beside a weapon locked in the other', () => {
     const pieces = piecesOf(owned)
     const plan = optimizeGear({ ...opts, pieces, locks: [{ slot: SLOT_LAYOUT.indexOf('Primary'), piece: pieces[0] }] })
-    expect([at(plan, 'Primary'), at(plan, 'Hands')]).toEqual(['Stone Fist', 'Sky Fists'])
-    expect(plan.fists).toEqual({ item: 'Sky Fists', ratio: 1.5 })
+    expect([at(plan, 'Primary'), at(plan, 'Secondary'), at(plan, 'Hands')]).toEqual(['Stone Fist', undefined, 'Sky Fists'])
+    expect(plan.fists).toEqual({ item: 'Sky Fists', ratio: 1.5, hands: 'off' })
+    expect(plan.slotScoreAfter[plan.slots.indexOf('Hands')]).toBeCloseTo(5 + 1.5 * 40 * 100 * 0.87, 6)
   })
 
-  it('holds weapons for their stats under the fists', () => {
-    // Guard Fists swing worse than the Sky Fists but carry 30 AC each: held for the AC, the fists swinging.
-    const rows = ['Hands\tLeather Gloves\t2\t1\t10', 'General 1-Slot1\tSky Fists\t3\t1\t10', 'General 1-Slot2\tGuard Fist\t5\t1\t10', 'General 1-Slot3\tGuard Fist\t5\t1\t10']
+  it('holds a piece only when its stats beat the blows it takes from the hands weapon', () => {
+    // Guard Fists' 30 AC is worth less than the fists' blows in their hand (4000 x 0.87 = 5220 in the off
+    // hand); the Tower Shield's 6000 more. Charms fill the slots that take anything, so it must be held.
+    const charms = [1, 2, 3].map((n) => `General 2-Slot${n}\tLucky Charm\t7\t1\t10`)
+    const rows = [
+      'Hands\tLeather Gloves\t2\t1\t10',
+      'General 1-Slot1\tSky Fists\t3\t1\t10',
+      'General 1-Slot2\tGuard Fist\t5\t1\t10',
+      'General 1-Slot3\tGuard Fist\t5\t1\t10',
+      'General 1-Slot4\tTower Shield\t6\t1\t10',
+      ...charms
+    ]
     const plan = optimizeGear({ ...opts, pieces: piecesOf(rows) })
-    expect([at(plan, 'Hands'), at(plan, 'Primary'), at(plan, 'Secondary')]).toEqual(['Sky Fists', 'Guard Fist', 'Guard Fist'])
-    for (const s of ['Primary', 'Secondary']) expect(plan.slotScoreAfter[plan.slots.indexOf(s)]).toBeCloseTo(30, 6)
+    expect([at(plan, 'Hands'), at(plan, 'Primary'), at(plan, 'Secondary')]).toEqual(['Sky Fists', undefined, 'Tower Shield'])
+    expect(plan.fists).toEqual({ item: 'Sky Fists', ratio: 1.5, hands: 'main' })
   })
 
-  it('counts no proc from a weapon held under the fists', () => {
+  it("counts a held weapon's proc, the hands weapon swinging in the other hand", () => {
     const rows = ['Hands\tSky Fists\t3\t1\t10', 'Primary\tStone Fist\t1\t1\t10']
     const pieces = piecesOf(rows).map((p) => (p.item.name === 'Stone Fist' ? { ...p, procs: ['Lifedraw'] } : p))
     const effects = { worn: () => 0, proc: () => 1000 }
     const plan = optimizeGear({ ...opts, pieces, effects, locks: [{ slot: SLOT_LAYOUT.indexOf('Primary'), piece: pieces.find((p) => p.item.name === 'Stone Fist')! }] })
-    expect(plan.fists).toBeDefined()
-    expect([plan.effectsBefore, plan.effectsAfter]).toEqual([0, 0])
+    expect(plan.fists).toMatchObject({ hands: 'off' })
+    expect([plan.effectsBefore, plan.effectsAfter]).toEqual([1000, 1000])
   })
 
-  it('counts a merged hands weapon at its merge level', () => {
+  it('counts a merged hands weapon at its merge level, emptying the hands for it', () => {
     const plan = optimizeGear({ ...opts, pieces: piecesOf(['Primary\tIron Fist\t4\t1\t10', 'Secondary\tIron Fist\t4\t1\t10', 'Hands\tSky Fists +10\t3\t1\t10']) })
     // 66 / 22 = 3.0 in both hands beats two Iron Fists at 1.82.
-    expect(plan.fists).toEqual({ item: 'Sky Fists +10', ratio: 3 })
+    expect(plan.fists).toEqual({ item: 'Sky Fists +10', ratio: 3, hands: 'both' })
+    expect([at(plan, 'Primary'), at(plan, 'Secondary')]).toEqual([undefined, undefined])
   })
 })

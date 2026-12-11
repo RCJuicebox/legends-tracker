@@ -236,17 +236,16 @@ describe('a Ranger who fights with the bow, in the finder', () => {
 })
 
 describe('a weapon worn on the hands, in the finder', () => {
-  // Celestial Fists: a Hands item with damage is what a player swings, in both hands, whatever is held
-  // (parsed 2026-12-10), so in Hands it is worth its ratio in both hands, less the swing of the weapons
-  // held, which keep their stats.
+  // Celestial Fists: a Hands item with damage strikes in each hand left empty, a weapon or shield held
+  // taking its hand (parsed in live zones, 2026-12-10). In Hands it is worth its ratio in the empty
+  // hands; in an empty hand, a piece taken up costs that hand's blows.
   const item = (title: string, block: string) => parseItemPage(title, page(title, 'Classic', block))!
   const blocks: Record<string, string> = {
     'Plain Gloves': 'Slot: HANDS<br>\nAC: 10<br>\nClass: ALL<br>\nRace: ALL<br>',
     'Stout Gloves': 'Slot: HANDS<br>\nAC: 12<br>\nClass: ALL<br>\nRace: ALL<br>',
     'Sky Fists': 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 30<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
-    'Dull Fists': 'Slot: HANDS<br>\nSkill: Hand to Hand Atk Delay: 20<br>\nDMG: 10<br>\nAC: 5<br>\nClass: ALL<br>\nRace: ALL<br>',
     'Fine Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 20<br>\nClass: ALL<br>\nRace: ALL<br>',
-    'Guard Blade': 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 20<br>\nAC: 30<br>\nClass: ALL<br>\nRace: ALL<br>',
+    'Great Blade': 'Slot: PRIMARY<br>\nSkill: 1H Slashing Atk Delay: 20<br>\nDMG: 40<br>\nClass: ALL<br>\nRace: ALL<br>',
     'Tower Shield': 'Slot: SECONDARY<br>\nAC: 40<br>\nClass: ALL<br>\nRace: ALL<br>'
   }
   const catalog: CatalogItem[] = Object.entries(blocks).map(([t, b]) => item(t, b))
@@ -262,41 +261,32 @@ describe('a weapon worn on the hands, in the finder', () => {
       hiddenEras: [],
       owned: new Set()
     })
-  const run = (rows: string[]) => runAll(rows).find((s) => s.slot === 'Hands')!.candidates
+  const inSlot = (rows: string[], slot: string) => runAll(rows).find((s) => s.slot === slot)?.candidates ?? []
+  const delta = (rows: string[], slot: string, title: string) => inSlot(rows, slot).find((x) => x.item.title === title)?.delta
   const blades = ['Primary\tFine Blade\t1\t1\t10', 'Secondary\tFine Blade\t1\t1\t10']
 
-  it('suggests fists that out-strike the weapons held, by what the set gains', () => {
-    // Sky Fists 1.5 in both hands (40 × 100 × 2 = 12000) over Fine Blades 1.0 in both (8000), less the 5 AC.
-    const c = run(['Hands\tPlain Gloves\t2\t1\t10', ...blades])
-    expect(c.map((x) => x.item.title)).toEqual(['Sky Fists', 'Stout Gloves'])
-    expect(c[0].delta).toBeCloseTo(12000 - 8000 - 5, 6)
-  })
-
-  it('leaves out fists weaker than the weapons held', () => {
-    expect(run(['Hands\tPlain Gloves\t2\t1\t10', ...blades]).map((x) => x.item.title)).not.toContain('Dull Fists')
+  it('values fists by the hands left empty: both, one, or none', () => {
+    // Sky Fists 1.5: 40 x 100 x 1.5 = 6000 a hand, less the 5 AC they have under Plain Gloves.
+    expect(delta(['Hands\tPlain Gloves\t2\t1\t10'], 'Hands', 'Sky Fists')).toBeCloseTo(12000 - 5, 6)
+    expect(delta(['Hands\tPlain Gloves\t2\t1\t10', blades[0]], 'Hands', 'Sky Fists')).toBeCloseTo(6000 - 5, 6)
+    // With both hands held they strike nowhere: gloves only, and weaker ones.
+    expect(inSlot(['Hands\tPlain Gloves\t2\t1\t10', ...blades], 'Hands').map((x) => x.item.title)).toEqual(['Stout Gloves'])
   })
 
   it('keeps fists worn with empty hands: gloves are no upgrade on them', () => {
-    expect(run(['Hands\tSky Fists\t3\t1\t10']).map((x) => x.item.title)).toEqual([])
+    expect(inSlot(['Hands\tSky Fists\t3\t1\t10'], 'Hands').map((x) => x.item.title)).toEqual([])
   })
 
-  it('takes only the held weapons\u2019 swing off the fists, not their stats', () => {
-    // Guard Blades: ratio 1.0 in both hands (8000) lost to the fists; their 30 AC each stays.
-    const c = run(['Hands\tPlain Gloves\t2\t1\t10', 'Primary\tGuard Blade\t4\t1\t10', 'Secondary\tGuard Blade\t4\t1\t10'])
-    expect(c.find((x) => x.item.title === 'Sky Fists')!.delta).toBeCloseTo(12000 - 8000 - 5, 6)
+  it('weighs fists worn behind held weapons as gloves', () => {
+    expect(delta(['Hands\tSky Fists\t3\t1\t10', ...blades], 'Hands', 'Stout Gloves')).toBeCloseTo(12 - 5, 6)
   })
 
-  it('counts fists worn with weapons held, and gloves in their place give the weapons back their swing', () => {
-    // Sky Fists (12000) over Fine Blades held (8000, silenced): Stout Gloves would trade 12000 for 8000 + 7 AC.
-    expect(run(['Hands\tSky Fists\t3\t1\t10', ...blades]).map((x) => x.item.title)).toEqual([])
-  })
-
-  it('weighs what Primary or Secondary would hold under worn fists by its stats alone', () => {
-    // The fists swing whatever is held: a blade's ratio counts nothing there, a shield's AC counts.
-    const slots = runAll(['Hands\tSky Fists\t3\t1\t10'])
-    const titles = (slot: string) => (slots.find((s) => s.slot === slot)?.candidates ?? []).map((c) => c.item.title)
-    expect(titles('Primary')).not.toContain('Fine Blade')
-    expect(titles('Secondary')).toContain('Tower Shield')
-    expect(slots.find((s) => s.slot === 'Secondary')!.candidates.find((c) => c.item.title === 'Tower Shield')!.delta).toBeCloseTo(40, 6)
+  it('charges a piece taken into an empty hand the blows it takes from the fists', () => {
+    const rows = ['Hands\tSky Fists\t3\t1\t10']
+    // A Fine Blade (1.0, 4000) or a Tower Shield (40 AC) is worth less than the fists' 6000 in its hand.
+    expect(inSlot(rows, 'Primary').map((x) => x.item.title)).toEqual(['Great Blade'])
+    expect(inSlot(rows, 'Secondary').map((x) => x.item.title)).toEqual([])
+    // A Great Blade (2.0, 8000) is worth more: by the difference.
+    expect(delta(rows, 'Primary', 'Great Blade')).toBeCloseTo(8000 - 6000, 6)
   })
 })
