@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { remember, useRemembered } from '../remember'
 import { OPTIMIZED_KEY } from '../gear/optimized'
 import { baseName, slotLabel } from '../../../core/inventory'
-import { canWear, score, weightsForSlot } from '../../../core/gearFinder'
+import { canWear, itemOnlyWeights, score, weightsForSlot } from '../../../core/gearFinder'
 import { fistsHands, pieceName, SLOT_LAYOUT, type GearLock, type Piece, type PieceSource, type Plan } from '../../../core/gearOptimizer'
 import type { GearInput } from '../../../core/gearWork'
 import { useGearPlan } from '../gear/useGearPlan'
@@ -115,7 +115,7 @@ export function OptimizeTab({ m }: { m: GearModel }) {
   const shownIn = (set: (Piece | null)[]) => {
     const f = plan.archer ? null : fistsHands(set, plan.slots)
     const fists = f ? f.ratio * ((f.main ? handRatio('Primary') : 0) + (f.off ? handRatio('Secondary') : 0)) : 0
-    return set.map((p, i) => (p?.stats ? score(p.stats, { ...weightsForSlot(m.weights, plan.slots[i], m.hands), haste: 0 }) : 0) + (plan.slots[i] === 'Hands' ? fists : 0))
+    return set.map((p, i) => (p?.stats ? score(p.stats, itemOnlyWeights(weightsForSlot(m.weights, plan.slots[i], m.hands))) : 0) + (plan.slots[i] === 'Hands' ? fists : 0))
   }
   const shownBefore = shownIn(plan.before)
   const shownAfter = shownIn(plan.after)
@@ -131,7 +131,7 @@ export function OptimizeTab({ m }: { m: GearModel }) {
   const moveOf = (i: number) => changes.filter((c) => find(c.i) === find(i))
   const moveGain = (move: { i: number }[]) => sum(move.map((o) => shownAfter[o.i] - shownBefore[o.i]))
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
-  const statGain = sum(shownAfter) - sum(shownBefore) + plan.hasteAfter - plan.hasteBefore
+  const statGain = sum(shownAfter) - sum(shownBefore) + plan.hasteAfter - plan.hasteBefore + plan.regenAfter - plan.regenBefore
   const focusGain = plan.focusAfter - plan.focusBefore
   const effectsGain = plan.effectsAfter - plan.effectsBefore
   const namesOf = (p: Piece | null) => p?.foci ?? []

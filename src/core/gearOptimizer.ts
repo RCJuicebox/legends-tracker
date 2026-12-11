@@ -9,6 +9,9 @@
 // the gloves alone cost the haste), so the search is run again with each haste item owned as the one,
 // the rest of the set free to drop its haste, and the best set of the lot is kept.
 //
+// Worn mana and endurance regen stop at 15 each (WORN_REGEN_CAP): they are counted for the whole set,
+// up to the cap, so regen past it is worth nothing and a piece carrying it is judged on the rest.
+//
 // Gear on the pet counts as owned. Exaltations kept in Storage may go into a piece's focus, worn or
 // proc slot: each is tried as an exalted copy of every piece of its own slot kind that one of the
 // character's classes may wear with it (the piece and the exaltation share the class), bringing its focus,
@@ -21,7 +24,23 @@
 // no other slot takes it, and the rest of the set is worn around it.
 
 import { itemKey, storedEquipment, type Inventory, type InvItem, type ItemStats } from './inventory'
-import { ANY_SLOT, canWear, handsWeaponRatio, isArchery, isTwoHanded, score, weightsForSlot, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
+import {
+  ANY_SLOT,
+  canWear,
+  handsWeaponRatio,
+  isArchery,
+  isTwoHanded,
+  itemOnlyWeights,
+  regenGain,
+  regenSum,
+  regenWorth,
+  score,
+  weightsForSlot,
+  type HandWeights,
+  type Restrictions,
+  type Wearer,
+  type Weights
+} from './gearFinder'
 import { offHandProcShare, procRateFactor } from './itemEffects'
 
 /** Every slot gear is worn in, one entry per slot: two ears, two wrists, two rings, two Any slots. */
@@ -219,12 +238,15 @@ export interface Plan {
   slots: string[]
   before: (Piece | null)[]
   after: (Piece | null)[]
-  /** Stat score of each slot's piece, before and after, haste aside. */
+  /** Stat score of each slot's piece, before and after, haste and capped regen aside. */
   slotScoreBefore: number[]
   slotScoreAfter: number[]
   /** What the best haste worn is worth, before and after. */
   hasteBefore: number
   hasteAfter: number
+  /** What the set's worn mana and endurance regen are worth, up to the cap, before and after. */
+  regenBefore: number
+  regenAfter: number
   focusBefore: number
   focusAfter: number
   /** What the worn effects and the procs in hand are worth, before and after. */
@@ -324,9 +346,11 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     if (!lockedAt.has(range)) fitting[range] = fitting[range].filter((p) => hostOf(p) === hostOf(archer.bow))
   }
   // Weapon ratio counts in the hands, ranged ratio in the Range slot. Haste is counted once for the
-  // whole set: only the best worn works.
-  const slotWeights = slots.map((s) => ({ ...weightsForSlot(o.weights, s, o.hands), haste: 0 }))
+  // whole set: only the best worn works. Mana and endurance regen too: the set's, up to the cap.
+  const slotWeights = slots.map((s) => itemOnlyWeights(weightsForSlot(o.weights, s, o.hands)))
   const hasteOf = (a: (Piece | null)[]) => Math.max(0, ...a.map((p) => p?.stats?.haste ?? 0)) * o.weights.haste
+  const regenCounts = o.weights.manaRegen !== 0 || o.weights.endRegen !== 0
+  const regenOf = (a: (Piece | null)[]) => (regenCounts ? regenWorth(regenSum(a.map((p) => p?.stats)), o.weights) : 0)
   const kept = o.cache ?? optimizerCache()
   const scoreCache = kept.score
   const slotScore = (p: Piece | null, i: number): number => {
@@ -408,7 +432,7 @@ export function optimizeGear(o: OptimizeOptions): Plan {
   }
   const scoreIn = (a: (Piece | null)[], i: number): number => slotScore(a[i], i) + (i === handsSlot ? fistsOf(a) : 0)
   const statsOf = (a: (Piece | null)[]): number => {
-    let t = focusOf(a) + effectsOf(a)
+    let t = focusOf(a) + effectsOf(a) + regenOf(a)
     for (let i = 0; i < a.length; i++) t += scoreIn(a, i)
     return t
   }
@@ -419,7 +443,7 @@ export function optimizeGear(o: OptimizeOptions): Plan {
 
   // Slot j of b takes the piece that adds most, or stays empty. Only that slot changes, so b is
   // weighed once with it empty, and each piece by what it brings: its own score, the foci if it
-  // carries any, the haste if it is quicker.
+  // carries any, the haste if it is quicker, its regen up to the cap.
   const refill = (b: (Piece | null)[], j: number, h: Piece | null): void => {
     b[j] = null
     const base = value(b, h)
@@ -441,6 +465,7 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     const focusBase = focusOf(b)
     const effectsBase = o.effects ? effectsOf(b) : 0
     const hasteBase = h ? 0 : hasteOf(b)
+    const regenBase = regenCounts ? regenSum(b.map((p) => p?.stats)) : null
     const lore = new Set(b.filter((p) => p?.lore).map((p) => p!.key))
     const used = exalted ? new Set(b.flatMap((p) => (p ? [hostOf(p), p.exalt] : []))) : null
     // With fists worn, a piece taken into a hand takes that hand from them: weighed in the whole set, as
@@ -464,6 +489,7 @@ export function optimizeGear(o: OptimizeOptions): Plan {
         b[j] = null
       }
       if (!h) t += Math.max(0, (q.stats?.haste ?? 0) * o.weights.haste - hasteBase)
+      if (regenBase) t += regenGain(regenBase, q.stats, o.weights)
       if (t > fillScore) [fill, fillScore] = [q, t]
     }
     b[j] = fill
@@ -619,6 +645,8 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     slotScoreAfter: a.map((_, i) => scoreIn(a, i)),
     hasteBefore: hasteOf(start),
     hasteAfter: hasteOf(a),
+    regenBefore: regenOf(start),
+    regenAfter: regenOf(a),
     focusBefore: focusOf(start),
     focusAfter: focusOf(a),
     effectsBefore: effectsOf(start),

@@ -13,6 +13,47 @@ const page = (name: string, block: string) =>
 const item = (name: string, block: string) => parseItemPage(name, page(name, block))!
 const catalogItem = item
 
+describe('the optimiser and the worn regen cap', () => {
+  // A talisman with 12 mana regen and little else, a ring with 8, and a charm full of HP with 3.
+  // Worn mana regen stops at 15, so past it a piece's regen is worth nothing.
+  const catalog = [
+    item('Regen Talisman', 'Slot: CHARM<br>\nHP: 5<br>\nMana Regen: +12<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Regen Ring', 'Slot: FINGERS<br>\nMana Regen: +8<br>\nClass: ALL<br>\nRace: ALL<br>'),
+    item('Big Charm', 'Slot: CHARM<br>\nHP: 40<br>\nMana Regen: +3<br>\nClass: ALL<br>\nRace: ALL<br>')
+  ]
+  const byName = new Map(catalog.map((c) => [c.title, c]))
+  const inv = parseInventory(
+    ['Location\tName\tID\tCount\tSlots', 'Any Slot\tRegen Talisman\t1\t1\t10', 'Fingers\tRegen Ring\t2\t1\t10', 'General 1-Slot1\tBig Charm\t3\t1\t10'].join('\n')
+  )
+  const pieces = ownedPieces(inv, (it) => {
+    const c = byName.get(it.name)
+    return c ? { r: restrictions(c.statsblock), stats: parseStatsBlock(c.statsblock), foci: [], lore: isLore(c.statsblock) } : null
+  })
+  const zero = Object.fromEntries(Object.keys(PRESETS.Balanced).map((k) => [k, 0])) as Weights
+  const opts = { pieces, wearer: { classes: ['clr'], race: '', level: 50 }, twoHanders: false, focusValue: () => 0 }
+
+  it('counts worn mana regen up to 15 and no further', () => {
+    const plan = optimizeGear({ ...opts, weights: { ...zero, manaRegen: 10, hp: 1 } })
+    // Before: 12 + 8 = 20, counted as 15. After: the charm goes on too (23, still 15).
+    expect(plan.regenBefore).toBe(150)
+    expect(plan.regenAfter).toBe(150)
+    expect(plan.after.map((p) => p?.item.name)).toContain('Big Charm')
+    expect(planTotal(plan)).toBe(150 + 5 + 40)
+  })
+
+  it('wears the piece with more stats once the rest are near the cap', () => {
+    // The ring locked in an Any slot leaves one for the talisman or the charm. With the ring's 8, the
+    // talisman makes 15 (75 at 5 a point, 80 with its HP) and the charm 11 (55, 95 with its HP).
+    // Uncapped the talisman would win: 20 regen is 100.
+    const lock = { slot: SLOT_LAYOUT.indexOf('Any Slot', SLOT_LAYOUT.indexOf('Any Slot') + 1), piece: pieces.find((p) => p.item.name === 'Regen Ring')! }
+    const plan = optimizeGear({ ...opts, weights: { ...zero, manaRegen: 5, hp: 1 }, locks: [lock] })
+    const worn = plan.after.map((p) => p?.item.name)
+    expect(worn).toContain('Big Charm')
+    expect(worn).not.toContain('Regen Talisman')
+    expect(plan.regenAfter).toBe(5 * 11)
+  })
+})
+
 describe('the optimiser and haste', () => {
   // Worn: haste gloves with little else, a plain belt, and a charm in each Any slot. In the bags: far
   // better gloves, and a haste belt as quick as the gloves. Only one haste item counts, so the best set

@@ -48,9 +48,9 @@ export function candidatePiece(item: CatalogItem, stats: ItemStats): Piece {
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
-/** A plan's worth once carried out: every slot's stats, the best haste, the foci worn, and worn effects and procs. */
+/** A plan's worth once carried out: every slot's stats, the best haste, regen up to the cap, the foci worn, and worn effects and procs. */
 export function planTotal(p: Plan): number {
-  return sum(p.slotScoreAfter) + p.hasteAfter + p.focusAfter + p.effectsAfter
+  return sum(p.slotScoreAfter) + p.hasteAfter + p.regenAfter + p.focusAfter + p.effectsAfter
 }
 
 /**

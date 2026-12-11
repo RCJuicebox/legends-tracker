@@ -121,8 +121,10 @@ export const ROLE_LABELS: Record<RoleKey, string> = {
 
 /**
  * What each role values, per unit of outcome. Tank is in HP-equivalents: 1 gear AC ≈ 8 HP (tanks
- * commonly count 7-12 under the cap; the soft-cap rule then quarters it), a point of HP regen a tick
- * ≈ 25 HP over a fight. Melee values Offense, haste and weapon ratio; Caster values mana and its regen.
+ * commonly count 7-12 under the cap; the soft-cap rule then quarters it). Regen (HP / mana / end) is
+ * as Dan set it on 2026-12-11, in place of 15 to 30 ticks of each pool, which priced a 12-regen neck
+ * above pieces with far more stats; worn mana and endurance regen also stop at 15 (WORN_REGEN_CAP).
+ * Melee values Offense, haste and weapon ratio; Caster values mana and its regen.
  * Weapon ratio is worth per 1% more damage from the hands (0.01 of ratio), as the pet planner weighs
  * it: by EQEmu's d20 damage roll, 1% of damage is about 6 Offense at the Offense of a level-50 melee,
  * so each role's is 6 × its Offense weight. Ranged ratio (the Range slot's) is 0 in every role, so
@@ -142,9 +144,9 @@ export const ROLE_PRESETS: Record<string, RoleWeights> = {
     procs: 0.4,
     haste: 8,
     resists: 0.8,
-    hpRegen: 15,
-    manaRegen: 12,
-    endRegen: 3,
+    hpRegen: 4,
+    manaRegen: 5,
+    endRegen: 5,
     ratio: 6,
     rangedRatio: 0
   },
@@ -159,9 +161,9 @@ export const ROLE_PRESETS: Record<string, RoleWeights> = {
     procs: 0.2,
     haste: 6,
     resists: 1.2,
-    hpRegen: 25,
-    manaRegen: 3,
-    endRegen: 3,
+    hpRegen: 6,
+    manaRegen: 4,
+    endRegen: 4,
     ratio: 3,
     rangedRatio: 0
   },
@@ -176,9 +178,9 @@ export const ROLE_PRESETS: Record<string, RoleWeights> = {
     procs: 0.8,
     haste: 15,
     resists: 0.3,
-    hpRegen: 5,
-    manaRegen: 0,
-    endRegen: 5,
+    hpRegen: 2,
+    manaRegen: 4,
+    endRegen: 8,
     ratio: 12,
     rangedRatio: 0
   },
@@ -193,9 +195,9 @@ export const ROLE_PRESETS: Record<string, RoleWeights> = {
     procs: 0,
     haste: 0,
     resists: 0.6,
-    hpRegen: 5,
-    manaRegen: 30,
-    endRegen: 0,
+    hpRegen: 0,
+    manaRegen: 10,
+    endRegen: 2,
     ratio: 0,
     rangedRatio: 0
   }

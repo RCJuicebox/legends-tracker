@@ -354,6 +354,40 @@ export function score(s: ItemStats, w: Weights): number {
   return (Object.keys(w) as (WeightKey | 'shieldAc')[]).reduce((sum, k) => (k === 'shieldAc' ? sum : sum + v[k] * (k === 'ac' ? ac : w[k])), 0)
 }
 
+/**
+ * Worn mana and endurance regen stop at 15 each, however many items carry them (Dan, 2026-12-11): a
+ * set is worth its regen up to the cap and nothing past it, so items are scored without regen and the
+ * set's regen is counted once (as haste is).
+ */
+export const WORN_REGEN_CAP = 15
+
+/** Weights with the set-wide stats (haste, capped regen) left out, for scoring items one by one. */
+export const itemOnlyWeights = <W extends Weights>(w: W): W => ({ ...w, haste: 0, manaRegen: 0, endRegen: 0 })
+
+/** Worn mana and endurance regen added up, as the cap reads them. */
+export interface RegenSum {
+  mana: number
+  end: number
+}
+
+export const regenSum = (stats: readonly (ItemStats | null | undefined)[]): RegenSum => {
+  let mana = 0
+  let end = 0
+  for (const s of stats) {
+    if (!s) continue
+    mana += s.manaRegen
+    end += s.endRegen
+  }
+  return { mana, end }
+}
+
+/** What a set's worn regen is worth: each kind up to the cap. */
+export const regenWorth = (r: RegenSum, w: Weights): number => Math.min(WORN_REGEN_CAP, r.mana) * w.manaRegen + Math.min(WORN_REGEN_CAP, r.end) * w.endRegen
+
+/** What an item's regen adds to a set already wearing `r`, up to the cap. */
+export const regenGain = (r: RegenSum, s: ItemStats | null | undefined, w: Weights): number =>
+  s ? regenWorth({ mana: r.mana + s.manaRegen, end: r.end + s.endRegen }, w) - regenWorth(r, w) : 0
+
 interface Candidate {
   item: CatalogItem
   stats: ItemStats
@@ -501,6 +535,10 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
   const wornHaste = o.worn.map((w) => o.statsOf(w)?.haste ?? 0)
   const hasteNow = Math.max(0, ...wornHaste)
   const hasteWithout = (item?: InvItem) => Math.max(0, ...wornHaste.filter((_, i) => o.worn[i] !== item))
+  // Worn mana and endurance regen stop at the cap: an item's regen is worth what it adds to the rest's.
+  const wornStats = o.worn.map((w) => o.statsOf(w))
+  const regenNow = regenSum(wornStats)
+  const regenWithout = (item?: InvItem) => regenSum(wornStats.filter((_, i) => o.worn[i] !== item))
   // Worn effects count once wherever worn; procs count on weapons in the hands.
   const HANDS = ['Primary', 'Secondary']
   // An offhand proc fires as often as measured against the main hand's, by the main hand's delay.
@@ -548,13 +586,14 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     const forSlot = weightsForSlot(o.weights, slot, archer && slot === 'Secondary' ? { main: o.hands?.main ?? 1, off: 0 } : o.hands)
     // The bow is an archer's weapon: its ratio counts in Range as a main hand's does.
     const shown = archer && slot === 'Range' ? { ...forSlot, rangedRatio: Math.max(forSlot.rangedRatio, weightsForSlot(o.weights, 'Primary', o.hands).ratio) } : forSlot
-    const weights: Weights = { ...shown, haste: 0 }
+    const weights: Weights = itemOnlyWeights(shown)
     const worn = o.worn.filter((w) => w.location === slot)
     const scored = worn.map((item) => {
       const stats = o.statsOf(item)
       const hasteLoss = (hasteNow - hasteWithout(item)) * o.weights.haste
+      const regenLoss = regenWorth(regenNow, o.weights) - regenWorth(regenWithout(item), o.weights)
       const effectLoss = effectsNow - effectsWith(item, null, slot)
-      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + fistsWorn(item), effectLoss }
+      return { item, stats, score: (stats ? score(stats, weights) : 0) + hasteLoss + regenLoss + fistsWorn(item), effectLoss }
     })
     // The one to replace is the one worth least, its worn effects and procs counted. Not its focus: any
     // item's focus can be made into an exaltation, the item kept, and put in what replaces it (Dan,
@@ -564,6 +603,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     const wornKeys = new Set(worn.map((w) => itemKey(w.name)))
     const currentValues = current?.stats ? statValues(current.stats) : null
     const hasteLeft = hasteWithout(current?.item)
+    const regenLeft = regenWithout(current?.item)
     const candidates: Candidate[] = []
     for (const p of parsed) {
       if (hidden.has(p.era)) continue
@@ -588,7 +628,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
             : slot === 'Secondary' && offEmpty
               ? -fistsIn(wornFists, false, true)
               : 0
-      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + handsSwing
+      const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + regenGain(regenLeft, stats, o.weights) + handsSwing
       // Its own focus in place of the worn one's, or the worn one's moved into it as an exaltation: the better.
       const focusGain = o.focus && p.item.focus ? Math.max(0, focusWithout(current?.item, [p.item.focus]) - focusNow) : 0
       const worn = o.effects ? p.worn : ''
@@ -598,8 +638,15 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       const delta = statDelta + focusGain + effectGain
       if (delta <= 0 && !(o.keepStatWinners && statDelta > 0)) continue
       const values = statValues(stats)
+      // Haste and capped regen show what the set gains, not what the two items differ by.
+      const capped = (now: number, left: number, add: number) => Math.min(WORN_REGEN_CAP, left + add) - Math.min(WORN_REGEN_CAP, now)
+      const setChange: Partial<Record<WeightKey, number>> = {
+        haste: hasteChange,
+        manaRegen: capped(regenNow.mana, regenLeft.mana, stats.manaRegen),
+        endRegen: capped(regenNow.end, regenLeft.end, stats.endRegen)
+      }
       const diffs = (Object.keys(values) as WeightKey[])
-        .map((k) => ({ key: k, label: WEIGHT_LABELS[k], delta: Math.round((k === 'haste' ? hasteChange : values[k] - (currentValues?.[k] ?? 0)) * 100) / 100 }))
+        .map((k) => ({ key: k, label: WEIGHT_LABELS[k], delta: Math.round((setChange[k] ?? values[k] - (currentValues?.[k] ?? 0)) * 100) / 100 }))
         .filter((d) => d.delta !== 0 && shown[d.key] !== 0)
         .sort((a, b) => Math.abs(b.delta * shown[b.key]) - Math.abs(a.delta * shown[a.key]))
       candidates.push({
