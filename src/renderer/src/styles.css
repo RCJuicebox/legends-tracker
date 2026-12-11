@@ -2636,6 +2636,60 @@ details:not(.info) > summary::before {
   color: var(--accent-2);
 }
 
+/* ---------- gear: +11 simulator ---------- */
+
+.sim-pick {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sim-pick:hover {
+  background: var(--panel-2);
+}
+.sim-ladder th,
+.sim-ladder td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+/* The levels between from and to, and the two ends. */
+.sim-ladder td.sim-in {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.sim-ladder .sim-from {
+  box-shadow: inset 2px 0 0 var(--line-2);
+}
+.sim-ladder .sim-to {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+  font-weight: 650;
+}
+.sim-ladder th.sim-now::after {
+  content: ' now';
+  font-weight: 400;
+  color: var(--text-3);
+  text-transform: none;
+}
+.sim-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.sim-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sim-steps {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+
 /* ---------- gear: what can go, by where it is ---------- */
 
 .lt-go-section {

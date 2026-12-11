@@ -24,11 +24,12 @@ import { useCharacterRecord, withRecord } from '../character'
 import { readStatsInputs } from '../../../core/statsInputs'
 import type { Go } from '../nav'
 import { GearTotals, ItemPanel } from './GearPanels'
+import { GearSim } from './GearSim'
 import { CHARMS, HANDS, LEFT, MAX_MERGE, MergePips, MergePlus, RIGHT, SLOT_NAMES, augName, bySlot, plainName } from './GearParts'
 
 type Filter = 'all' | 'worn' | 'bags' | 'bank' | 'keyring'
 
-type GearTab = 'sheet' | 'effects' | 'finder' | 'optimize' | 'sweep' | 'pet'
+type GearTab = 'sheet' | 'effects' | 'finder' | 'optimize' | 'sweep' | 'pet' | 'sim'
 
 const TABS: [GearTab, string][] = [
   ['sheet', 'Character sheet'],
@@ -36,7 +37,8 @@ const TABS: [GearTab, string][] = [
   ['finder', 'Upgrade finder'],
   ['optimize', 'Gear optimiser'],
   ['sweep', 'What can go'],
-  ['pet', 'Pet']
+  ['pet', 'Pet'],
+  ['sim', '+11 simulator']
 ]
 
 /** What gear does beyond its stats: the three kinds the Effects tab shows, one at a time. */
@@ -61,11 +63,11 @@ export function Gear({ go, only, onPlan }: { go?: Go; only?: GearMode; onPlan?: 
   const [selected, setSelected] = useState<string | null>(null)
   const [scaled, setScaled] = useRemembered<boolean>('gear.scaled', true)
   const [refreshing, setRefreshing] = useState(false)
-  const [remembered, setTab] = useRemembered<'sheet' | GearMode>('gear.view', 'sheet')
+  const [remembered, setTab] = useRemembered<'sheet' | 'sim' | GearMode>('gear.view', 'sheet')
   const [kind, setKind] = useRemembered<EffectsKind>('gear.effects', 'focus')
   // Focus items and Procs were tabs of their own, now under Effects; Best merge is on the Motes page, and a remembered 'merge' opens the sheet here.
   const tab: GearTab = remembered === 'merge' ? 'sheet' : remembered === 'focus' || remembered === 'procs' ? 'effects' : remembered
-  const mode = only ?? (tab === 'effects' ? kind : tab)
+  const mode = only ?? (tab === 'effects' ? kind : tab === 'sim' ? 'sheet' : tab)
   // Worked out once per inventory and sheet, for the card and the totals both.
   const summary = useMemo(() => (view?.inventory ? wornSummary(view, sheet) : null), [view, sheet])
 
@@ -209,6 +211,14 @@ export function Gear({ go, only, onPlan }: { go?: Go; only?: GearMode; onPlan?: 
       <>
         {top}
         <GearFinder view={view} sheet={sheet} mode={only} onPlan={onPlan} />
+      </>
+    )
+  if (tab === 'sim')
+    return (
+      <>
+        {head}
+        {switcher}
+        <GearSim view={view} sheet={sheet} summary={summary} go={go} />
       </>
     )
   if (mode !== 'sheet')
