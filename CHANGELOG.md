@@ -2,7 +2,9 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.39.0 (2026-12-10)
+
+- **Gear in your collections counts.** Since the 8 December patch auto-loot puts Collections pieces straight into your collections and merges them there, and the inventory export never lists them. Goals › Collections now reads those loot lines, marks each piece collected with its +N, and lets you set the +N of a piece added any other way. The optimiser and the upgrade finder count every piece collected as yours, at that +N ("in your collections, take it out first"), while the Collections module is on. The Loot page shows these drops as Collection, where they were missed or read as a merge into gear in your bags.
 
 - **Celestial Fists swing whatever you hold.** Parses on a training dummy showed the worn epic is what you swing, in both hands, with or without weapons held: the weapons held with it never swung or procced once. The optimiser, the upgrade finder and all-gear mode now count the fists in both hands whatever is in Primary and Secondary, and fill those with what is best for its stats alone, in place of leaving them empty.
 
@@ -11,6 +13,12 @@ What changed in each version. The release workflow publishes a version's section
 - **+11 and amplified gear.** Merging now goes to +11: a full +10 bar and a Void Fragment of the Beyond make the last step, and the merge planner, the sheet's pips and its count of maxed items know it. A +11 item's stats were counted at +10; they now follow the merge formulas at 11. An item holding an Amplification Exaltation counts a tenth more damage, AC and stats, so Celestial Fists +11 reads 50 / 26 as in game.
 
 - **A focus moves with you.** Any item's focus can be made into an exaltation, and the item stays. The optimiser now offers every focus you own as one, so a good focus goes on the best piece of its kind; the plan says which item to make it from. The upgrade finder no longer counts a focus as lost when an item is replaced, and Gear › Focus items says how to move one you own but do not wear.
+
+- **Crawls › Zone XP.** The 10 December patch changed zone experience modifiers across Kunark, and Legends does not publish them. A new tab works each zone's modifier out from your /con'd kills as you play: kills of the same mob level, at the same level, trio and reincarnation, differ only by zone. Zones known to be 1.00 set the scale; kills before the patch and instances are kept apart.
+
+- **Void-Touched Potential in the merge planner.** A +10 item's bar fills with Void-Touched Potential, 512 XP each, and a Void Fragment of the Beyond then makes it +11. The planner's +10 step says how many the bar still takes.
+
+- **Void weekly rewards counted right.** A Fragment of the Void task hands over its fragment with no line of its own, so the boss's last task update in the week now ticks the box; and a week shows no more than its limit (a task finished past it gives nothing).
 
 ## 2.38.0 (2026-12-09)
 
