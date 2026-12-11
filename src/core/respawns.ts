@@ -3,6 +3,7 @@ import { SELF, type CombatEvent } from './combatLines'
 import { displayName, isFriend } from './combatMeter'
 import { parseLoc, type Loc } from './where'
 import type { EntityKind, Trigger } from '../shared/types'
+import { CUSTOM_TIMER, CUSTOM_TRIGGER } from './timers'
 
 // How long mobs take to respawn, measured from the log. A kill opens a watch on that name in that
 // zone; the first line that names the mob again closes it: it hits or is hit, casts, speaks, is
@@ -460,9 +461,11 @@ export function parseClock(text: string): number | null {
 }
 
 /** One trigger per mob name; the id is made from the name so it can be found again. */
+const RESPAWN_PREFIX = 'respawn-'
+
 export function respawnTriggerId(name: string): string {
   return (
-    'respawn-' +
+    RESPAWN_PREFIX +
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -484,6 +487,74 @@ const spoken = (name: string) => name.replace(/[`]/g, '')
 
 const RESPAWN_FOLDER = 'Respawns'
 const RESPAWN_COLOR = '#6cc3ff'
+
+const CUSTOM_COLOR = '#ffb86b'
+const CUSTOM_FOLDER = 'Custom timers'
+
+/** A custom timer's name as a key part: "Coercer T`vala" → "coercer-t-vala". */
+const customSlug = (name: string) => respawnTriggerId(name).slice(RESPAWN_PREFIX.length) || 'timer'
+
+/** The trigger id of a custom timer with a restart phrase. */
+export const customTriggerId = (name: string) => CUSTOM_TRIGGER + customSlug(name)
+
+/** The keys its bar may run under: started by hand, or by its trigger. */
+export function customTimerKeys(name: string): string[] {
+  return [`${CUSTOM_TIMER}${customSlug(name)}`, `trigger:${customTriggerId(name)}|${name.toLowerCase()}`]
+}
+
+/**
+ * A countdown set by hand on Respawns › Custom timer, as the engine starts it: keyed by its name, so
+ * starting one of the same name again starts it afresh, and another name runs beside it.
+ */
+export function customTimer(spec: RespawnTimerSpec) {
+  const say = spoken(spec.name)
+  return {
+    key: customTimerKeys(spec.name)[0],
+    label: spec.name,
+    seconds: spec.seconds,
+    overlay: spec.overlay,
+    color: CUSTOM_COLOR,
+    warnSec: spec.warnSec,
+    warnSpeech: spec.warnSec > 0 ? `${say} in ${spec.warnSec} seconds` : '',
+    endSpeech: spec.announce ? `${say} is up` : ''
+  }
+}
+
+/**
+ * What you say for the phrase to count: "You say, 'Reset Timer'", or the same told to your group,
+ * guild, raid or a channel; never someone else saying it. Case is ignored, as in every phrase.
+ */
+export function customPhrase(phrase: string): string {
+  return `^You [^']+, '${escapeRegex(phrase.trim())}'$`
+}
+
+/** A custom timer with a restart phrase, as a trigger: saying it (a macro) starts the timer again from then. */
+export function customTrigger(spec: RespawnTimerSpec, phrase: string, existing?: Trigger): Trigger {
+  const t = customTimer(spec)
+  return {
+    id: customTriggerId(spec.name),
+    name: `${spec.name} (custom timer)`,
+    folder: existing?.folder ?? CUSTOM_FOLDER,
+    enabled: true,
+    comment: `Made on Respawns › Custom timer. Starts again when you say “${phrase.trim()}”.`,
+    phrases: [{ text: customPhrase(phrase), regex: true }],
+    cooldownSec: 0,
+    actions: [
+      {
+        type: 'timer',
+        name: spec.name,
+        durationSec: spec.seconds,
+        color: CUSTOM_COLOR,
+        overlay: spec.overlay,
+        warnSec: spec.warnSec,
+        warnSpeech: t.warnSpeech,
+        endSpeech: t.endSpeech,
+        restart: 'restart',
+        endEarly: []
+      }
+    ]
+  }
+}
 
 export function respawnTrigger(spec: RespawnTimerSpec, existing?: Trigger): Trigger {
   const say = spoken(spec.name)

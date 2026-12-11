@@ -42,6 +42,7 @@ import { useCommunityMobs } from '../components/Community'
 import { baseZone } from '../../../core/zones'
 import type { MobFacts } from '../../../core/community'
 import { KillCounts } from './KillCounts'
+import { CustomTimers } from './RespawnCustom'
 
 // How long mobs take to come back, measured from the log, and a timer on an overlay for any of them.
 // A timer is an ordinary trigger in the Respawns folder, so the Triggers page can change it too.
@@ -84,10 +85,11 @@ function bySort(sort: Sort<SortKey>) {
   }
 }
 
-type RespawnsTab = 'times' | 'kills'
+type RespawnsTab = 'times' | 'kills' | 'custom'
 const TABS: readonly (readonly [RespawnsTab, string])[] = [
   ['times', 'Respawn times'],
-  ['kills', 'Kill counts']
+  ['kills', 'Kill counts'],
+  ['custom', 'Custom timer']
 ]
 
 export function Respawns() {
@@ -100,6 +102,8 @@ export function Respawns() {
           <div className="lead">
             {tab === 'kills' ? (
               'How many times you have killed each mob, zone by zone, counted over your logs and their archives.'
+            ) : tab === 'custom' ? (
+              'A countdown you set by hand, on an overlay the moment you start it: for a mob with no timer yet, or anything else you want timed.'
             ) : (
               <>
                 How long each mob you kill takes to come back, measured from the log. Once you know, add a timer: it starts at every kill of that mob and counts down on an overlay.{' '}
@@ -112,7 +116,7 @@ export function Respawns() {
       <Tabs className="mb-16" label="Respawns view" value={tab} onChange={setTab} tabs={TABS} />
       {/* The panel's own heading, for heading navigation from "Respawns" (LT-707). */}
       <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
-      {tab === 'kills' ? <KillCounts /> : <RespawnTimes />}
+      {tab === 'kills' ? <KillCounts /> : tab === 'custom' ? <CustomTimers /> : <RespawnTimes />}
     </>
   )
 }

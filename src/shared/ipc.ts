@@ -455,6 +455,15 @@ export interface Invokes {
   'respawns:forget': (key: string) => RespawnView
   'respawns:link': (link: SpawnLink) => RespawnView
   'respawns:unlink': (key: string) => RespawnView
+  /**
+   * A countdown set by hand on Respawns › Custom timer, on its overlay at once; one of the same name starts
+   * again. With a phrase, saying it (as "You say, 'Reset Timer'") starts it again too, kept as a trigger.
+   */
+  'respawns:startCustom': (spec: RespawnTimerSpec & { phrase?: string }) => void
+  /** Ends a custom timer by its key (`TimerView.custom`), saying nothing. */
+  'respawns:stopCustom': (key: string) => void
+  /** Drops a custom timer's restart phrase (its trigger). */
+  'respawns:forgetCustom': (name: string) => void
 
   'trade:recipes': () => RecipeState
   'trade:refresh': () => RecipeState
@@ -565,6 +574,8 @@ export interface Invokes {
   'crawl:cues': (on: boolean) => boolean
   /** Crawls › Runs and XP: a character's runs in instances over all its logs, the experience each brought, and what a kill of each level is worth. */
   'crawl:xp': (character: string) => CrawlXpData
+  /** Crawls › Zone XP: each zone's experience modifier, worked out from a character's /con'd kills, on the scale of the anchor zones taken as 1.00. */
+  'crawl:zoneXp': (character: string, anchor: 'classic' | 'open') => ZoneXpData
   /** What Goals › Epics shows for a character: the epic pieces its logs and inventory export count, the steps ticked off and its corrections. */
   'epics:state': (character: string) => EpicState
   /** Ticks a step off by hand (by its tick key, "class|step"), or unticks it; the state after. */
@@ -574,13 +585,13 @@ export interface Invokes {
   /** Whether the epic pieces wanted in a zone are said on zoning in; turns it on or off when given. */
   'epics:zoneAlert': (on?: boolean) => boolean
   /** What Goals › Collections shows for a character: the books, the Collections lines its logs hold, what is in hand from its inventory export and loot since, the chapters' achievements done, and the slots ticked by hand. */
-  /** Crawls › Zone XP: each zone's experience modifier, worked out from a character's /con'd kills, on the scale of the anchor zones taken as 1.00. */
-  'crawl:zoneXp': (character: string, anchor: 'classic' | 'open') => ZoneXpData
   /** Play › World Map: every zone in play as a block, the zone lines, translocator routes and ports, read from the game folder; with a character, the ports their logs show them casting are marked. */
   'worldmap:map': (character?: string) => WorldMapData
   'collections:state': (character: string) => CollectionState
   /** Ticks a slot ("page:slot") collected or not by hand, or null to go back to what the log and the exports say; the state after. */
   'collections:mark': (character: string, key: string, on: boolean | null) => CollectionState
+  /** The +N of the copy in a slot of the collections, set by hand; null goes back to the log's. */
+  'collections:level': (character: string, key: string, plus: number | null) => CollectionState
   /** The copy of SEQO's community file kept (Community data module), or null before the first download. */
   'community:status': () => CommunityStatus | null
   /** Where other players saw each item drop, the surest place first, up to `limit` places an item (by the name asked). */
@@ -590,8 +601,6 @@ export interface Invokes {
   /** Every mob other players saw move a faction by its kill, the biggest change first. */
   'community:faction': (faction: string) => FactionKill[]
   /** What Goals › Reincarnation shows for a character: each class and race AA's rank, the priority list the plan is made from, which classes are at the cap, the reincarnations made and the tokens held. */
-  /** The +N of the copy in a slot of the collections, set by hand; null goes back to the log's. */
-  'collections:level': (character: string, key: string, plus: number | null) => CollectionState
   'reincarnation:state': (character: string) => ReincState
   /** Sets a Reincarnation AA's rank by hand (`class:shd`, `race:Wood Elf`; 0 to 3), or null to go back to the log's; the state after. */
   'reincarnation:rank': (character: string, key: string, rank: number | null) => ReincState
@@ -812,6 +821,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'respawns:forget': true,
   'respawns:link': true,
   'respawns:unlink': true,
+  'respawns:startCustom': true,
+  'respawns:stopCustom': true,
+  'respawns:forgetCustom': true,
   'trade:recipes': true,
   'trade:refresh': true,
   'trade:craftEras': true,
@@ -880,6 +892,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'crawl:mark': true,
   'crawl:cues': true,
   'crawl:xp': true,
+  'crawl:zoneXp': true,
   'epics:state': true,
   'epics:tick': true,
   'epics:have': true,
@@ -887,12 +900,12 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'worldmap:map': true,
   'collections:state': true,
   'collections:mark': true,
+  'collections:level': true,
   'community:status': true,
   'community:drops': true,
   'community:mobs': true,
   'community:faction': true,
   'reincarnation:state': true,
-  'crawl:zoneXp': true,
   'reincarnation:rank': true,
   'reincarnation:priority': true,
   'reincarnation:capped': true,
@@ -900,7 +913,6 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'reincarnation:mains': true,
   'reincarnation:done': true,
   'reincarnation:levelled': true,
-  'collections:level': true,
   'achievements:track': true,
   'game:location': true,
   'character:exports': true,

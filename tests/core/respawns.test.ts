@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { CombatMeter } from '../../src/core/combatMeter'
 import { parseLogLine } from '../../src/core/logLine'
-import { compilePhrase } from '../../src/core/triggers'
+import { compilePhrase, TriggerEngine } from '../../src/core/triggers'
+import { TimerBoard } from '../../src/core/timers'
 import {
+  customPhrase,
+  customTimer,
+  customTimerKeys,
+  customTrigger,
+  customTriggerId,
   RespawnLog,
   respawnEstimate,
   respawnLength,
@@ -486,5 +492,64 @@ describe('an estimate one stray gap does not set (LT-736)', () => {
     expect(respawnLength({ timer: null, estimate: null, zoneTimer: 420 })).toBe(420)
     expect(respawnLength({ timer: null, estimate: 360, zoneTimer: 420 })).toBe(360)
     expect(respawnLength({ timer: null, estimate: null })).toBeNull()
+  })
+})
+
+describe('custom timers (Respawns › Custom timer)', () => {
+  it('keys a timer by its name, so the same name starts afresh and another runs beside it', () => {
+    const a = customTimer({ name: 'Coercer T`vala', seconds: 206, overlay: 'respawns', warnSec: 20, announce: true })
+    expect(a.key).toBe('custom:coercer-t-vala')
+    expect(customTimer({ name: 'coercer t`vala', seconds: 9, overlay: 'targets', warnSec: 0, announce: false }).key).toBe(a.key)
+    expect(customTimer({ name: 'Other', seconds: 9, overlay: 'respawns', warnSec: 0, announce: false }).key).not.toBe(a.key)
+    expect(customTimer({ name: '!!!', seconds: 9, overlay: 'respawns', warnSec: 0, announce: false }).key).toBe('custom:timer')
+  })
+
+  it('says it as speech reads it, and only what was asked for', () => {
+    const a = customTimer({ name: 'Coercer T`vala', seconds: 206, overlay: 'respawns', warnSec: 20, announce: true })
+    expect(a.warnSpeech).toBe('Coercer Tvala in 20 seconds')
+    expect(a.endSpeech).toBe('Coercer Tvala is up')
+    const quiet = customTimer({ name: 'Timer', seconds: 60, overlay: 'respawns', warnSec: 0, announce: false })
+    expect(quiet.warnSpeech).toBe('')
+    expect(quiet.endSpeech).toBe('')
+  })
+
+  it("hands the page its key on the timer's view, and only for a custom timer", () => {
+    const board = new TimerBoard({ onChange: () => {}, onNotify: () => {} })
+    const base = { target: '', source: 'trigger' as const, color: '#fff', overlay: 'respawns', startedAt: 0, endsAt: 1000, exact: true, warnSec: 0 }
+    const rest = { onWarn: [], onExpire: [], warned: false, graceMs: 0 }
+    board.upsert({ ...base, ...rest, id: 't1', key: 'custom:timer', label: 'Timer' })
+    board.upsert({ ...base, ...rest, id: 't2', key: 'hunter:gynok', label: 'Gynok Moltor' })
+    const views = board.views()
+    expect(views.find((v) => v.id === 't1')?.custom).toBe('custom:timer')
+    expect(views.find((v) => v.id === 't2')?.custom).toBeUndefined()
+  })
+
+  it('restarts on the phrase you say, on any channel, and never on someone else saying it', () => {
+    const re = compilePhrase({ text: customPhrase(' Reset Timer '), regex: true }, 'Kelwyn')
+    expect(re.test("You say, 'Reset Timer'")).toBe(true)
+    expect(re.test("You say, 'reset timer'")).toBe(true)
+    expect(re.test("You tell your party, 'Reset Timer'")).toBe(true)
+    expect(re.test("You tell general:1, 'Reset Timer'")).toBe(true)
+    expect(re.test("Jobarab says, 'Reset Timer'")).toBe(false)
+    expect(re.test("You say, 'Reset Timer now'")).toBe(false)
+    expect(compilePhrase({ text: customPhrase('a.b (c)?'), regex: true }, 'Kelwyn').test("You say, 'a.b (c)?'")).toBe(true)
+  })
+
+  it("its trigger runs the bar under the key the page stops it by, the hand-started one's key apart", () => {
+    const spec = { name: 'Hasten Bootstrutter', seconds: 206, overlay: 'respawns', warnSec: 0, announce: true }
+    const t = customTrigger(spec, 'Reset Timer')
+    expect(t.id).toBe(customTriggerId(spec.name))
+    expect(t.folder).toBe('Custom timers')
+    const board = new TimerBoard({ onChange: () => {}, onNotify: () => {} })
+    const engine = new TriggerEngine(board, { notify: () => {}, feed: () => {} })
+    engine.load([t], 'Kelwyn')
+    engine.handle(parseLogLine("[Wed Dec 09 14:21:35 2026] You say, 'Reset Timer'")!)
+    const [hand, phrase] = customTimerKeys(spec.name)
+    expect(board.get(phrase)?.endsAt).toBe(board.get(phrase)!.startedAt + 206_000)
+    expect(board.views()[0].custom).toBe(phrase)
+    expect(hand).not.toBe(phrase)
+    // Started from the page, it is the same bar the phrase restarts.
+    expect(engine.fireById(t.id, { time: 1, text: '' })).toBe(true)
+    expect(board.list()).toHaveLength(1)
   })
 })

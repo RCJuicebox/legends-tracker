@@ -13,6 +13,13 @@ export interface BoardTimer extends TimerView {
   meta?: Record<string, unknown>
 }
 
+/** The key prefix of a countdown set by hand on Respawns › Custom timer. */
+export const CUSTOM_TIMER = 'custom:'
+/** The id prefix of a custom timer's trigger, one with a phrase that starts it again. */
+export const CUSTOM_TRIGGER = 'custom-'
+/** Whether a timer is one set on Respawns › Custom timer, started by hand or by its phrase. */
+export const isCustomTimer = (key: string) => key.startsWith(CUSTOM_TIMER) || key.startsWith(`trigger:${CUSTOM_TRIGGER}`)
+
 /** A reschedule this much later than the old end counts as a refresh and re-arms the warning. */
 const REARM_MS = 500
 /** The most grace an exact end (a DoT pinned by its ticks) gets. */
@@ -81,6 +88,7 @@ export class TimerBoard {
         ...(t.untilActed ? { untilActed: true as const } : {}),
         ...(t.caster ? { caster: t.caster } : {}),
         ...(t.tickDamage ? { tickDamage: t.tickDamage } : {}),
+        ...(isCustomTimer(t.key) ? { custom: t.key } : {}),
         ...ruleOf(t)
       }))
   }

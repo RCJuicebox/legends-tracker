@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import { basename } from 'node:path'
 import { parseLogLine, type LogLine } from '../../core/logLine'
 import { SpellBook, type RankedSpell, type Spell } from '../../core/spells'
-import { TimerBoard } from '../../core/timers'
+import { CUSTOM_TIMER, CUSTOM_TRIGGER, TimerBoard } from '../../core/timers'
 import { SpellTracker } from '../../core/spellTracker'
 import type { QuickBuffLanding } from '../castHistory'
 import { TriggerEngine } from '../../core/triggers'
@@ -462,8 +462,13 @@ export class Engine {
   private loadTriggers(character: string): void {
     const respawns = moduleOn('respawns', this.settings.modules)
     const all = this.store.triggers.get()
-    this.triggers.load(respawns ? all : all.filter((t) => !t.id.startsWith(RESPAWN_TRIGGER)), character)
-    if (this.respawnsWere && !respawns) this.endTimers(`trigger:${RESPAWN_TRIGGER}`)
+    // Custom timers' restart phrases are the Respawns page's too.
+    this.triggers.load(respawns ? all : all.filter((t) => !t.id.startsWith(RESPAWN_TRIGGER) && !t.id.startsWith(CUSTOM_TRIGGER)), character)
+    if (this.respawnsWere && !respawns) {
+      this.endTimers(`trigger:${RESPAWN_TRIGGER}`)
+      this.endTimers(`trigger:${CUSTOM_TRIGGER}`)
+      this.endTimers(CUSTOM_TIMER)
+    }
     this.respawnsWere = respawns
   }
 

@@ -243,6 +243,8 @@ describe('who calls a module’s channels', () => {
     // The three pages that share the fight reading are the app's own, not a feature folder (FEAT-044).
     'renderer/src/pages/Loot.tsx': ['loot'],
     'renderer/src/pages/Respawns.tsx': ['respawns'],
+    // Respawns › Custom timer: a tab of the Respawns page.
+    'renderer/src/pages/RespawnCustom.tsx': ['respawns'],
     // Damage Meter › Best DPS: a tab of the meter's own page.
     'renderer/src/components/MeterBest.tsx': ['meter'],
     // useLootView asks for the loot list only when told Loot is on (Live's session card asks useModule first).

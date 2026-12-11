@@ -28,6 +28,8 @@ export interface TimerView {
   caster?: string
   /** A DoT's last tick, once one is seen: with its exact end, "3 ticks · 451 a tick" (LT-728). */
   tickDamage?: number
+  /** A countdown set by hand (Respawns › Custom timer): its key, for the page to stop it. */
+  custom?: string
   /** Not a bar: a line under its overlay's bars, as the buffs overlay's "Missing: …" (LT-749). */
   note?: true
 }

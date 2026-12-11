@@ -3,7 +3,9 @@ import { basename } from 'node:path'
 import { handle } from './handle'
 import { log } from '../log'
 import { testTrigger } from '../../core/triggers'
-import { respawnTimerSpec, respawnTrigger, respawnTriggerId, type RespawnTimerSpec } from '../../core/respawns'
+import { customTimer, customTimerKeys, customTrigger, customTriggerId, respawnTimerSpec, respawnTrigger, respawnTriggerId, type RespawnTimerSpec } from '../../core/respawns'
+import { isCustomTimer } from '../../core/timers'
+import { clock } from '../../core/format'
 import { parseJson } from '../../core/json'
 import { sanitizeRespawnTimer, sanitizeSpawnLink, sanitizeTrigger, sanitizeTriggers } from '../../core/validate'
 import type { AppContext } from '../context'
@@ -174,6 +176,35 @@ export function registerTriggerIpc(ctx: AppContext): void {
       ctx.saveTriggers(store.triggers.get().filter((t) => t.id !== id))
     }
     return engine.combat.respawnView()
+  })
+  // A countdown set by hand: on its overlay at once. With a phrase it is also a trigger (Custom timers
+  // folder), so saying the phrase, from a macro, starts it again, today or after the app restarts.
+  handle('respawns:startCustom', (input) => {
+    const spec = sanitizeRespawnTimer(input)
+    if (!spec) throw new Error('The timer needs a name and a length.')
+    const raw = (input as { phrase?: unknown }).phrase
+    const phrase = typeof raw === 'string' ? raw.trim().slice(0, 100) : ''
+    for (const key of customTimerKeys(spec.name)) engine.board.end(key, 'replaced')
+    const id = customTriggerId(spec.name)
+    const list = store.triggers.get()
+    const existing = list.find((t) => t.id === id)
+    if (phrase) {
+      const trigger = customTrigger(spec, phrase, existing)
+      ctx.saveTriggers(existing ? list.map((t) => (t.id === id ? trigger : t)) : [...list, trigger])
+    } else if (existing) ctx.saveTriggers(list.filter((t) => t.id !== id))
+    // Started as its phrase would start it, so a later "Reset Timer" restarts this very bar.
+    if (!phrase || !engine.triggers.fireById(id, { time: Date.now(), text: '' })) engine.startTimer({ ...customTimer(spec), at: Date.now() })
+    engine.pushFeed('timer', `${spec.name}: custom timer started, ${clock(spec.seconds)}${phrase ? ` (say “${phrase}” to start it again)` : ''}`)
+  })
+  handle('respawns:stopCustom', (key) => {
+    if (typeof key !== 'string' || !isCustomTimer(key)) throw new Error('Not a custom timer.')
+    engine.board.end(key, 'cleared')
+  })
+  handle('respawns:forgetCustom', (name) => {
+    if (typeof name !== 'string') throw new Error('Not a name.')
+    const id = customTriggerId(name)
+    const list = store.triggers.get()
+    if (list.some((t) => t.id === id)) ctx.saveTriggers(list.filter((t) => t.id !== id))
   })
   handle('respawns:removeTimer', (name) => {
     if (typeof name !== 'string') throw new Error('Not a name.')
