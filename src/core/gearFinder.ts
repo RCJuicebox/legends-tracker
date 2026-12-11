@@ -190,15 +190,22 @@ export interface Restrictions {
   reqLevel: number
 }
 
+// Some pages list with commas ("Class: WAR, PAL, SHD", the Kunark pages): read as spaces, or the
+// list stopped at the first comma and only its first class could wear the item.
 const RE_WORDS = {
-  Slot: /\bSlot:\s*([A-Z0-9 ]+)/i,
-  Class: /\bClass:\s*([A-Z0-9 ]+)/i,
-  Race: /\bRace:\s*([A-Z0-9 ]+)/i
+  Slot: /\bSlot:\s*([A-Z0-9 ,]+)/i,
+  Class: /\bClass:\s*([A-Z0-9 ,]+)/i,
+  Race: /\bRace:\s*([A-Z0-9 ,]+)/i
 }
 
 export function restrictions(block: string): Restrictions {
   const text = block.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
-  const words = (label: keyof typeof RE_WORDS) => (RE_WORDS[label].exec(text)?.[1] ?? '').trim().toUpperCase().split(/\s+/).filter(Boolean)
+  const words = (label: keyof typeof RE_WORDS) =>
+    (RE_WORDS[label].exec(text)?.[1] ?? '')
+      .trim()
+      .toUpperCase()
+      .split(/[\s,]+/)
+      .filter(Boolean)
   return {
     slots: words('Slot'),
     skill: /\bSkill:\s*([0-9A-Za-z ]+?)(?:\s{2,}|\s*Atk Delay|\s*$|\n)/m.exec(text)?.[1].trim() ?? '',

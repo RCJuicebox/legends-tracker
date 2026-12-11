@@ -33,6 +33,14 @@ describe('who can wear what', () => {
     expect(canWear(r, { ...monk, level: 40 }, 'Primary')).toBe(false)
     expect(canWear(r, { ...monk, race: '' }, 'Primary')).toBe(true)
   })
+
+  it('reads class and race lists written with commas', () => {
+    // As eqlwiki's Kunark pages write them (War-Hardened Legplates): every class counts, not the first.
+    const legs = restrictions('Slot: LEGS<br>\nAC: 40<br>\nClass: WAR, PAL, SHD<br>\nRace: HUM, BAR, IKS<br>')
+    expect(legs.classes).toEqual(['WAR', 'PAL', 'SHD'])
+    expect(legs.races).toEqual(['HUM', 'BAR', 'IKS'])
+    expect(canWear(legs, { classes: ['shd', 'mnk', 'shm'], race: 'IKS', level: 50 }, 'Legs')).toBe(true)
+  })
 })
 
 describe('finding upgrades', () => {

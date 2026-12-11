@@ -249,7 +249,7 @@ export function withRaceFix(item: CatalogItem): CatalogItem {
   const fix = RACE_FIXES.find((f) => f.match.test(item.title))
   if (!fix) return item
   const statsblock = /\bRace:/.test(item.statsblock)
-    ? item.statsblock.replace(/\bRace:\s*[A-Za-z ]*?(?=\s*(?:<br>|\n|$))/, `Race: ${fix.races}`)
+    ? item.statsblock.replace(/\bRace:\s*[A-Za-z ,]*?(?=\s*(?:<br>|\n|$))/, `Race: ${fix.races}`)
     : `${item.statsblock}\nRace: ${fix.races}<br>`
   return { ...item, statsblock }
 }
