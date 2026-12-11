@@ -71,8 +71,8 @@ export function readItemLine(line: LogLine, into: ItemTally, counted: (key: stri
   } else {
     const e = parseLootLine(text)
     // Kept, or put in the depot, the currency tab or the Dragon Hoard: held. Sold as it dropped: never
-    // held. Looted into a merge: one in, one out.
-    if (e?.kind === 'loot' && e.looter === SELF && e.outcome !== 'sold' && e.outcome !== 'merged') count(into, counted, e.item, e.count, 0, line.time)
+    // held. Looted into a merge: one in, one out. Put straight into the collections: never held.
+    if (e?.kind === 'loot' && e.looter === SELF && e.outcome !== 'sold' && e.outcome !== 'merged' && e.outcome !== 'collection') count(into, counted, e.item, e.count, 0, line.time)
   }
   return null
 }

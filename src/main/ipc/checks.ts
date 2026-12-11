@@ -196,6 +196,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'community:status': args(),
   'community:drops': args(strs, num),
   'community:mobs': args(strs),
+  'collections:level': args(str, str, nullable(num)),
   'community:faction': args(str),
   'reincarnation:state': args(str),
   'reincarnation:rank': args(str, str, nullable(num)),

@@ -10,7 +10,17 @@ import { baseName } from '../../core/inventory'
 import { useCharacterChoice } from '../../renderer/src/character'
 import { DropsFrom, useCommunityDrops } from '../../renderer/src/components/Community'
 import type { DropSource } from '../../core/community'
-import { collectionViews, filterViews, type ChapterView, type CollectedBy, type CollectionShow, type CollectionState, type PieceView } from './core'
+import {
+  collectionViews,
+  filterViews,
+  MAX_COLLECTION_LEVEL,
+  type ChapterView,
+  type CollectedBy,
+  type CollectionShow,
+  type CollectionState,
+  type LevelBy,
+  type PieceView
+} from './core'
 
 // Goals › Collections (an optional module, Settings › Modules): the game's Collections, book by book,
 // each page's pieces collected, in hand ready to add, or still to find; a slot ticked by hand where the
@@ -31,6 +41,11 @@ const HOW = (
       <b>Ready to add</b> is a piece in your bags, bank, depot, worn or in Storage by your inventory export (<code>/outputfile inventory</code>), or looted since it. Right-click it
       in game to add it. A copy fills one slot: a page that takes two needs two.
     </div>
+    <div>
+      <b>In your collections</b>, a piece is still gear: the game lets you take it out again. Since the 8 December patch auto-loot puts pieces straight in (“… and stored it in your
+      collections”) and merges them there (“… merged it in your collections to create … +1”), and your log’s line gives the +N. A piece added any other way shows +0 until you set
+      its +N beside it. Gear’s optimiser and upgrade finder count every piece collected as yours, at that +N.
+    </div>
   </>
 )
 
@@ -40,6 +55,7 @@ type Drops = Record<string, DropSource[]> | null
 const BY: Record<CollectedBy, string> = {
   hand: 'ticked by you',
   item: 'your log said it was collected',
+  stored: 'your log saw auto-loot put it in your collections',
   page: 'your log said its page was completed',
   chapter: 'your log said its chapter was completed',
   book: 'your log said its book was completed',
@@ -47,7 +63,22 @@ const BY: Record<CollectedBy, string> = {
 }
 
 /** The same, in a word or two beside the piece. */
-const SHORT: Record<CollectedBy, string> = { hand: 'ticked', item: 'log', page: 'page done', chapter: 'chapter done', book: 'book done', achievement: 'achievement' }
+const SHORT: Record<CollectedBy, string> = {
+  hand: 'ticked',
+  item: 'log',
+  stored: 'looted in',
+  page: 'page done',
+  chapter: 'chapter done',
+  book: 'book done',
+  achievement: 'achievement'
+}
+
+/** What the +N beside a piece collected is from. */
+const LEVEL_BY: Record<LevelBy, string> = {
+  log: 'the +N your log last gave the copy in your collections',
+  hand: 'the +N you set',
+  assumed: 'no line in your log gives its +N, so it counts as +0: set it if the copy in your collections is merged'
+}
 
 const SHOW: readonly { value: CollectionShow; label: string; title: string }[] = [
   { value: 'all', label: 'All', title: 'Every piece' },
@@ -78,6 +109,13 @@ export function Collections() {
   const mark = async (key: string, on: boolean | null) => {
     try {
       q.setData(await api.invoke('collections:mark', character, key, on))
+    } catch (e) {
+      showToast(`Could not save that: ${e instanceof Error ? e.message : String(e)}`, { tone: 'bad' })
+    }
+  }
+  const setLevel = async (key: string, plus: number | null) => {
+    try {
+      q.setData(await api.invoke('collections:level', character, key, plus))
     } catch (e) {
       showToast(`Could not save that: ${e instanceof Error ? e.message : String(e)}`, { tone: 'bad' })
     }
@@ -146,7 +184,7 @@ export function Collections() {
                 </h2>
                 <div className="stack">
                   {b.chapters.map((c) => (
-                    <Chapter key={c.id} c={c} total={views.books.find((x) => x.id === b.id)?.chapters.find((x) => x.id === c.id)} drops={drops} onMark={mark} />
+                    <Chapter key={c.id} c={c} total={views.books.find((x) => x.id === b.id)?.chapters.find((x) => x.id === c.id)} drops={drops} onMark={mark} onLevel={setLevel} />
                   ))}
                 </div>
               </section>
@@ -201,7 +239,9 @@ function Sources({ s }: { s: CollectionState }) {
 }
 
 /** A chapter: its achievement, how far along it is, and its pages. `total` is the chapter unfiltered, for its count. */
-function Chapter({ c, total, drops, onMark }: { c: ChapterView; total?: ChapterView; drops: Drops; onMark: (key: string, on: boolean | null) => void }) {
+type OnLevel = (key: string, plus: number | null) => void
+
+function Chapter({ c, total, drops, onMark, onLevel }: { c: ChapterView; total?: ChapterView; drops: Drops; onMark: (key: string, on: boolean | null) => void; onLevel: OnLevel }) {
   const all = total ?? c
   const pct = all.total ? Math.round((all.collected / all.total) * 100) : 0
   return (
@@ -243,7 +283,7 @@ function Chapter({ c, total, drops, onMark }: { c: ChapterView; total?: ChapterV
               </div>
               <ul className="coll-pieces">
                 {p.pieces.map((x) => (
-                  <Piece key={x.key} x={x} drops={drops} onMark={onMark} />
+                  <Piece key={x.key} x={x} drops={drops} onMark={onMark} onLevel={onLevel} />
                 ))}
               </ul>
             </div>
@@ -254,7 +294,7 @@ function Chapter({ c, total, drops, onMark }: { c: ChapterView; total?: ChapterV
   )
 }
 
-function Piece({ x, drops, onMark }: { x: PieceView; drops: Drops; onMark: (key: string, on: boolean | null) => void }) {
+function Piece({ x, drops, onMark, onLevel }: { x: PieceView; drops: Drops; onMark: (key: string, on: boolean | null) => void; onLevel: OnLevel }) {
   const how = x.by === 'achievement' && x.achievement ? `${x.achievement} is done in your achievements export` : x.by ? BY[x.by] : ''
   const said = x.by ? `${how}${x.at ? `, ${day(x.at)}` : ''}` : ''
   return (
@@ -274,9 +314,29 @@ function Piece({ x, drops, onMark }: { x: PieceView; drops: Drops; onMark: (key:
           In hand
         </Tip>
       ) : x.status === 'collected' ? (
-        <Tip className="faint small" text={said}>
-          {x.by ? SHORT[x.by] : ''}
-        </Tip>
+        <>
+          <Tip className="faint small" text={said}>
+            {x.by ? SHORT[x.by] : ''}
+          </Tip>
+          <select
+            className={`coll-plus${x.plusBy === 'assumed' ? ' faint' : ''}`}
+            value={x.plus ?? 0}
+            aria-label={`${x.name}: its +N in your collections`}
+            title={`In your collections at +${x.plus ?? 0}: ${LEVEL_BY[x.plusBy ?? 'assumed']}. Gear counts it as yours at this +N.`}
+            onChange={(e) => onLevel(x.key, Number(e.target.value))}
+          >
+            {Array.from({ length: MAX_COLLECTION_LEVEL + 1 }, (_, n) => (
+              <option key={n} value={n}>
+                +{n}
+              </option>
+            ))}
+          </select>
+          {x.plusBy === 'hand' && (
+            <button className="btn ghost small" title="Go back to the +N your log gives, or +0" onClick={() => onLevel(x.key, null)}>
+              Undo +N
+            </button>
+          )}
+        </>
       ) : x.held > 0 ? (
         <Tip className="chip" text={`You hold ${x.held} (${x.where.join('; ')}), and each is wanted by a slot before this one.`}>
           Held for another slot

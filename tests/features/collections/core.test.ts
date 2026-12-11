@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COLLECTION_BOOKS, parseCollectionBooks, slotsOfMask } from '../../../src/core/collections'
 import {
+  collectionGear,
   collectionViews,
   emptyCollectionTally,
   filterViews,
@@ -53,6 +54,7 @@ const state = (over: Partial<CollectionState> = {}): CollectionState => ({
   character: 'Kelwyn_neriak',
   books,
   marks: {},
+  levels: {},
   log: emptyCollectionTally(),
   held: {},
   exported: null,
@@ -120,6 +122,22 @@ describe('the log’s Collections lines', () => {
     expect(t.chapters).toEqual({ 'the plane of sky': at(4) })
     expect(t.books).toEqual({ everquest: at(5) })
     expect(t.items).toEqual({ 'wus fist of mastery': at(6), 'apothic robe': at(7) })
+  })
+
+  it('reads the pieces auto-loot put straight into the collections, and their +N there', () => {
+    const t = read([
+      [at(1), 'You looted an Apothic Crown +2 from Reward Chest and stored it in your collections'],
+      [at(2), "You looted an Apothic Crown +4 from a spite golem's corpse and merged it in your collections to create an Apothic Crown +5"],
+      [at(3), "You looted a Celestial Fists from Hangnail's corpse and stored it in your collections"],
+      // Kept in the bags, or a groupmate's: not in the collections.
+      [at(4), "--You have looted an Apothic Robe from a spite golem's corpse.--"],
+      [at(5), 'You looted an Apothic Robe +1 from Reward Chest to create an Apothic Robe +3']
+    ])
+    expect(t.stored).toEqual({ 'apothic crown': { name: 'Apothic Crown +5', at: at(2) }, 'celestial fists': { name: 'Celestial Fists', at: at(3) } })
+    // An older stretch does not undo a newer one's.
+    const older = read([[at(0), 'You looted an Apothic Crown from Reward Chest and stored it in your collections']])
+    expect(joinCollectionTallies([older, t]).stored['apothic crown']).toEqual({ name: 'Apothic Crown +5', at: at(2) })
+    expect(joinCollectionTallies([t, older]).stored['apothic crown']).toEqual({ name: 'Apothic Crown +5', at: at(2) })
   })
 
   it('joins stretches, the latest time for each and every page time once', () => {
@@ -232,6 +250,37 @@ describe('the views', () => {
   })
 })
 
+describe('what is in the collections', () => {
+  const log = { ...emptyCollectionTally(), stored: { 'apothic crown': { name: 'Apothic Crown +5', at: at(2) } } }
+
+  it('counts a piece auto-loot put in as collected, at the +N the log gave it', () => {
+    const v = collectionViews(state({ log }))
+    expect(piece(v, 'Apothic Crown')[0]).toMatchObject({ status: 'collected', by: 'stored', at: at(2), plus: 5, plusBy: 'log' })
+    expect(piece(v, 'Apothic Robe')[0]).toMatchObject({ status: 'missing' })
+    expect(piece(v, 'Apothic Robe')[0].plus).toBeUndefined()
+  })
+
+  it('takes the newer of the log’s +N and the player’s, and +0 when neither says', () => {
+    const marks = { '2:1': true }
+    expect(piece(collectionViews(state({ log, marks, levels: { '2:0': { plus: 7, at: at(3) } } })), 'Apothic Crown')[0]).toMatchObject({ plus: 7, plusBy: 'hand' })
+    expect(piece(collectionViews(state({ log, marks, levels: { '2:0': { plus: 7, at: at(1) } } })), 'Apothic Crown')[0]).toMatchObject({ plus: 5, plusBy: 'log' })
+    expect(piece(collectionViews(state({ log, marks })), 'Apothic Robe')[0]).toMatchObject({ plus: 0, plusBy: 'assumed' })
+    expect(piece(collectionViews(state({ log, marks, levels: { '2:1': { plus: 3, at: 1 } } })), 'Apothic Robe')[0]).toMatchObject({ plus: 3, plusBy: 'hand' })
+    // Unticked by the player: not in the collections, whatever the log says.
+    expect(piece(collectionViews(state({ log, marks: { '2:0': false } })), 'Apothic Crown')[0]).toMatchObject({ status: 'missing' })
+  })
+
+  it('lists every piece collected as a copy at its +N, for the Gear pages', () => {
+    const v = collectionViews(state({ log, marks: { '2:1': true, '64:300': true, '64:301': true }, levels: { '64:301': { plus: 2, at: 1 } } }))
+    expect(collectionGear(v)).toEqual([
+      { name: 'Apothic Crown +5', place: 'EverQuest › The Planes of Hate and Fear › Apothic Armor', plusBy: 'log' },
+      { name: 'Apothic Robe', place: 'EverQuest › The Planes of Hate and Fear › Apothic Armor', plusBy: 'assumed' },
+      { name: 'Claw of the Savage Spirit', place: 'Rulers of Kunark › Class Epic Weapons › Beastlord', plusBy: 'assumed' },
+      { name: 'Claw of the Savage Spirit +2', place: 'Rulers of Kunark › Class Epic Weapons › Beastlord', plusBy: 'hand' }
+    ])
+  })
+})
+
 describe('what is in hand', () => {
   const inv = {
     worn: [{ location: 'Primary', name: "Wu's Fist of Mastery +7", id: 1, count: 1, augs: [] }],
@@ -267,8 +316,14 @@ describe('what is in hand', () => {
 
 describe('what the player keeps', () => {
   it('keeps slot keys and yes or no alone', () => {
-    expect(sanitizeCollectionCharacter({ marks: { '2:0': true, '64:300': false, '../x': true, '2:1': 'yes' } })).toEqual({ marks: { '2:0': true, '64:300': false } })
-    expect(sanitizeCollectionCharacter(null)).toEqual({ marks: {} })
+    expect(sanitizeCollectionCharacter({ marks: { '2:0': true, '64:300': false, '../x': true, '2:1': 'yes' } })).toEqual({ marks: { '2:0': true, '64:300': false }, levels: {} })
+    expect(sanitizeCollectionCharacter(null)).toEqual({ marks: {}, levels: {} })
+    // A +N from 0 to 11, with when it was set.
+    expect(
+      sanitizeCollectionCharacter({
+        levels: { '2:0': { plus: 4, at: 5 }, '2:1': { plus: 12, at: 5 }, '64:300': { plus: 2 }, x: { plus: 1, at: 1 }, '55:164': { plus: 1.5, at: 1 } }
+      })
+    ).toEqual({ marks: {}, levels: { '2:0': { plus: 4, at: 5 } } })
     expect(isPieceKey('2:0')).toBe(true)
     expect(isPieceKey('2')).toBe(false)
   })

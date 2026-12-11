@@ -14,6 +14,7 @@ import { useCatalog } from './useCatalog'
 import { useCharacterWeights, type HandInfo } from './useCharacterWeights'
 import { useCatalogItems } from './useCatalogItems'
 import { useOwnedGear } from './useOwnedGear'
+import { useCollectionGear } from '../../../features/collections/useCollectionGear'
 import { useFocusModel, type FocusCandidate, type OwnedFocus } from './useFocusModel'
 import { useEffectsModel, type GearEffects } from './useEffectsModel'
 import { useCatalogPieces } from './useCatalogPieces'
@@ -118,7 +119,9 @@ export function useGearModel(view: InventoryView, sheet: CharacterSheet | null, 
     return withLootSince(exported, view.looted, isGear)
   }, [view.inventory, view.looted, byKey])
   const inv = lootSince.inventory
-  const { owned, pieces, storedExaltations, exaltations } = useOwnedGear({ view, inv, looted: lootSince.added, pet, byKey, fociOf, effectsOfItem, wearer })
+  // The pieces kept in the Collections (Goals › Collections), which the export never lists.
+  const collection = useCollectionGear(view.character)
+  const { owned, pieces, storedExaltations, exaltations } = useOwnedGear({ view, inv, looted: lootSince.added, collection, pet, byKey, fociOf, effectsOfItem, wearer })
   const { report, days, setDays, lines, idleLines, wanted, setWanted, resetWanted, enough, setEnough, capOf, points, setPoints, available, ownedFoci, worth, valueOf } =
     useFocusModel({ view, items, classes, level, zones, eraStatus, wearer, owned, pieces, fociOf, shownEras })
   const effects = useEffectsModel({ view, items, effectsOfItem, days, sheetStats: stats, pieces, level, weights })

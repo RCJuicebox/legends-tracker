@@ -64,10 +64,12 @@ export const SLOT_LAYOUT = [
 ]
 
 /**
- * Where a piece is now; 'looted' is one the log saw kept on looting since the inventory export, and
- * 'catalog' one the character does not own, from the wiki (the optimizer's all-gear mode).
+ * Where a piece is now; 'looted' is one the log saw kept on looting since the inventory export,
+ * 'collection' one kept in the game's Collections (taken out to be worn; Goals › Collections says which,
+ * the inventory export never lists them), and 'catalog' one the character does not own, from the wiki
+ * (the optimizer's all-gear mode).
  */
-export type PieceSource = 'worn' | 'bags' | 'bank' | 'sharedBank' | 'storage' | 'pet' | 'looted' | 'catalog'
+export type PieceSource = 'worn' | 'bags' | 'bank' | 'sharedBank' | 'storage' | 'pet' | 'looted' | 'collection' | 'catalog'
 
 export interface Piece {
   item: InvItem
@@ -648,14 +650,16 @@ export function archerBow(range: Piece[], primary: Piece[], pieces: Piece[], wea
   return ratio >= melee ? { bow, ratio: Math.round(ratio * 100) / 100, melee: Math.round(melee * 100) / 100 } : null
 }
 
-/** A piece for every item the character has: worn, in bags, in the bank, the shared bank, Storage › Equipment and on the pet. */
+/** A piece for every item the character has: worn, in bags, in the bank, the shared bank, Storage › Equipment, on the pet and in the Collections. */
 export function ownedPieces(
   inv: { worn: InvItem[]; bags: InvItem[]; bank: InvItem[]; sharedBank: InvItem[]; keyRing?: Inventory['keyRing'] },
   describe: (item: InvItem) => { r: Restrictions | null; stats: ItemStats | null; foci: string[]; worn?: string[]; procs?: string[]; procRate?: number; lore: boolean } | null,
   /** What the pet wears, from the log's list of its gear. */
   pet: InvItem[] = [],
   /** Gear kept on looting since the export, from the log. */
-  looted: InvItem[] = []
+  looted: InvItem[] = [],
+  /** Gear kept in the Collections (Goals › Collections). */
+  collection: InvItem[] = []
 ): Piece[] {
   const out: Piece[] = []
   const add = (items: InvItem[], from: PieceSource) => {
@@ -673,5 +677,6 @@ export function ownedPieces(
   if (inv.keyRing) add(storedEquipment({ keyRing: inv.keyRing }), 'storage')
   add(pet, 'pet')
   add(looted, 'looted')
+  add(collection, 'collection')
   return out
 }

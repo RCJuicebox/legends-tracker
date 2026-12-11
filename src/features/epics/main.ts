@@ -237,7 +237,7 @@ export class EpicTracker implements AppFeature {
     if (text.startsWith('--You have looted ') || text.startsWith('You looted ')) {
       const e = parseLootLine(text)
       // Sold as it dropped, or looted into a merge: never held as itself.
-      if (e?.kind !== 'loot' || e.looter !== SELF || e.outcome === 'sold' || e.outcome === 'merged' || !isEpicItem(e.item)) return false
+      if (e?.kind !== 'loot' || e.looter !== SELF || e.outcome === 'sold' || e.outcome === 'merged' || e.outcome === 'collection' || !isEpicItem(e.item)) return false
       this.cue(ctx, async (character) => {
         const s = beforeCopy(await this.state(ctx, character), e.item, e.count, line.time)
         return lootCue(e.item, wantedBy(s, e.item, kinds))

@@ -18,6 +18,7 @@ import {
   emptyCollectionCharacter,
   emptyCollectionTally,
   heldInExport,
+  isCollectionLevel,
   isPieceKey,
   joinCollectionTallies,
   lootCue,
@@ -37,7 +38,8 @@ import {
 // the alert overlay.
 
 const collectionConsumer: HistoryConsumer<CollectionTally> = {
-  version: 1,
+  // 2: the pieces looted straight into the collections (the 2026-12-08 patch).
+  version: 2,
   empty: emptyCollectionTally,
   reader: () => readCollectionLine
 }
@@ -94,15 +96,31 @@ export class CollectionsTracker implements AppFeature {
     // A slot ticked collected, or not, by hand; null goes back to what the log and the exports say.
     handle('collections:mark', async (character, key, on) => {
       const c = check(character)
-      if (!isPieceKey(key)) throw new Error('No such slot.')
+      if (!(await this.isSlot(ctx, key))) throw new Error('No such slot.')
       if (on !== null && typeof on !== 'boolean') throw new Error('Collected, not collected, or null.')
-      const books = await ctx.gameTables.get(COLLECTION_BOOKS)
-      if (!books.some((b) => b.chapters.some((ch) => ch.pages.some((p) => p.pieces.some((x) => `${p.id}:${x.slot}` === key))))) throw new Error('No such slot.')
-      const { [key]: _, ...marks } = this.kept(c).marks
-      this.file.set({ characters: { ...this.file.get().characters, [c]: { marks: on === null ? marks : { ...marks, [key]: on } } } })
+      const kept = this.kept(c)
+      const { [key]: _, ...marks } = kept.marks
+      this.file.set({ characters: { ...this.file.get().characters, [c]: { ...kept, marks: on === null ? marks : { ...marks, [key]: on } } } })
+      return this.state(ctx, c)
+    })
+    // The +N of the copy in a slot, set by hand (a piece added before the log saw it); null goes back to the log's, or +0.
+    handle('collections:level', async (character, key, plus) => {
+      const c = check(character)
+      if (!(await this.isSlot(ctx, key))) throw new Error('No such slot.')
+      if (plus !== null && !isCollectionLevel(plus)) throw new Error('A +N from 0 to 11, or null.')
+      const kept = this.kept(c)
+      const { [key as string]: _, ...levels } = kept.levels
+      this.file.set({ characters: { ...this.file.get().characters, [c]: { ...kept, levels: plus === null ? levels : { ...levels, [key as string]: { plus, at: Date.now() } } } } })
       return this.state(ctx, c)
     })
     ctx.engine.use({ id: 'collections', line: (line) => this.line(ctx, line) }, () => modulesOn(ctx, 'collections'))
+  }
+
+  /** Whether a key is a slot of the game's books. */
+  private async isSlot(ctx: AppContext, key: unknown): Promise<boolean> {
+    if (!isPieceKey(key)) return false
+    const books = await ctx.gameTables.get(COLLECTION_BOOKS)
+    return books.some((b) => b.chapters.some((ch) => ch.pages.some((p) => p.pieces.some((x) => `${p.id}:${x.slot}` === key))))
   }
 
   /** A piece looted that a page still wants is said, for the character being played. */
@@ -110,8 +128,8 @@ export class CollectionsTracker implements AppFeature {
     const text = line.text
     if (!text.startsWith('--You have looted ') && !text.startsWith('You looted ')) return false
     const e = parseLootLine(text)
-    // Sold as it dropped, or looted into a merge: never held as itself.
-    if (e?.kind !== 'loot' || e.looter !== SELF || e.outcome === 'sold' || e.outcome === 'merged') return false
+    // Sold as it dropped, looted into a merge or straight into the collections: never held as itself.
+    if (e?.kind !== 'loot' || e.looter !== SELF || e.outcome === 'sold' || e.outcome === 'merged' || e.outcome === 'collection') return false
     const character = ctx.characterKey()
     if (!isCharacterKey(character)) return false
     this.cued = this.cued
@@ -154,6 +172,7 @@ export class CollectionsTracker implements AppFeature {
       character,
       books,
       marks: this.kept(character).marks,
+      levels: this.kept(character).levels,
       log: joinCollectionTallies(everyStretch(stretches)),
       held,
       exported: inv ? { file: inv.file, modified: inv.modified } : null,

@@ -33,6 +33,7 @@ export function whereText(from: PieceSource, item: InvItem): string {
   if (from === 'storage') return 'in Storage › Equipment'
   if (from === 'pet') return 'on your pet'
   if (from === 'looted') return 'looted since your inventory export'
+  if (from === 'collection') return 'in your collections (take it out first)'
   if (from === 'catalog') return 'to get'
   return 'in the shared bank'
 }

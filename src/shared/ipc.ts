@@ -590,6 +590,8 @@ export interface Invokes {
   /** Every mob other players saw move a faction by its kill, the biggest change first. */
   'community:faction': (faction: string) => FactionKill[]
   /** What Goals › Reincarnation shows for a character: each class and race AA's rank, the priority list the plan is made from, which classes are at the cap, the reincarnations made and the tokens held. */
+  /** The +N of the copy in a slot of the collections, set by hand; null goes back to the log's. */
+  'collections:level': (character: string, key: string, plus: number | null) => CollectionState
   'reincarnation:state': (character: string) => ReincState
   /** Sets a Reincarnation AA's rank by hand (`class:shd`, `race:Wood Elf`; 0 to 3), or null to go back to the log's; the state after. */
   'reincarnation:rank': (character: string, key: string, rank: number | null) => ReincState
@@ -898,6 +900,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'reincarnation:mains': true,
   'reincarnation:done': true,
   'reincarnation:levelled': true,
+  'collections:level': true,
   'achievements:track': true,
   'game:location': true,
   'character:exports': true,

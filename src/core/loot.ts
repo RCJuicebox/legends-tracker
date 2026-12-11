@@ -15,11 +15,14 @@ import type { InvItem, Inventory, ItemInfo, Segment } from '../shared/types'
 //   You looted a Mote of Major Potential from a loathling lich's corpse and stored it in your currency
 //   You looted an Apothic Crown +4 from a spite golem's corpse and stored it in your Dragon Hoard
 //   You looted an Indicolite Bracer +4 from Reward Chest to create an Indicolite Bracer +6
+//   You looted a Deepwater Vambraces +4 from Reward Chest and stored it in your collections
+//   You looted an Elder Spiritist's Gauntlets from Hangnail's corpse and merged it in your collections to create an Elder Spiritist's Gauntlets +1
 //   You receive 4 platinum, 2 gold, 9 silver and 8 copper from the corpse.
 //   You receive 6 gold from Zok Zribb.                                      (a sale)
 //   You receive 2 gold and 3 silver as your split.     (EQEmu's group split; none in months of EQL group play)
 
-export type LootOutcome = 'kept' | 'sold' | 'depot' | 'currency' | 'hoard' | 'merged'
+/** 'collection': a Collections piece, put straight into the character's collections (or merged into the copy there, `into`) since the 2026-12-08 patch; never in the bags. */
+export type LootOutcome = 'kept' | 'sold' | 'depot' | 'currency' | 'hoard' | 'merged' | 'collection'
 
 export interface LootEvent {
   kind: 'loot'
@@ -33,7 +36,7 @@ export interface LootEvent {
   outcome: LootOutcome
   /** What it sold for, in copper. */
   copper: number
-  /** What it was merged into. */
+  /** What it was merged into (in the collections, for 'collection'). */
   into?: string
 }
 
@@ -47,6 +50,8 @@ export interface CoinEvent {
 }
 
 const RE_AUTO = /^You looted (a|an|\d+) (.+?) from (.+?) and (?:sold it for (.+?)\.|stored it in your (tradeskill depot|currency|Dragon Hoard)\.?)$/
+/** Read before RE_MERGE, which would take "Hangnail's corpse and merged it in your collections" for the corpse. */
+const RE_COLLECTION = /^You looted (a|an|\d+) (.+?) from (.+?) and (?:stored it in your collections|merged it in your collections to create (?:a|an) (.+?))\.?$/
 const RE_MERGE = /^You looted (a|an|\d+) (.+?) from (.+?) to create (?:a|an) (.+?)\.?$/
 const RE_KEPT = /^--(You have|(.+?) has) looted (a|an|\d+) (.+?) from (.+?)\.--$/
 const RE_COIN_CORPSE = /^You receive (.+?) from the corpse\.$/
@@ -102,6 +107,8 @@ const count = (word: string) => (word === 'a' || word === 'an' ? 1 : Number(word
 export function parseLootLine(text: string): LootEvent | CoinEvent | null {
   let m: RegExpExecArray | null
   if (text.startsWith('You looted ')) {
+    if ((m = RE_COLLECTION.exec(text)))
+      return { kind: 'loot', looter: SELF, item: m[2], count: count(m[1]), source: sourceName(m[3]), outcome: 'collection', copper: 0, ...(m[4] ? { into: m[4] } : {}) }
     if ((m = RE_AUTO.exec(text))) {
       const outcome: LootOutcome = m[5] === 'tradeskill depot' ? 'depot' : m[5] === 'currency' ? 'currency' : m[5] === 'Dragon Hoard' ? 'hoard' : 'sold'
       return { kind: 'loot', looter: SELF, item: m[2], count: count(m[1]), source: sourceName(m[3]), outcome, copper: m[4] && m[4] !== 'free' ? parseCoin(m[4]) : 0 }

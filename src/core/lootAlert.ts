@@ -31,6 +31,8 @@ function outcome(e: LootEvent): string {
       return ' and stored it in your Dragon Hoard'
     case 'merged':
       return e.into ? ` to make ${discordEscape(e.into)}` : ''
+    case 'collection':
+      return e.into ? ` and merged it in your collections to make ${discordEscape(e.into)}` : ' and stored it in your collections'
   }
 }
 

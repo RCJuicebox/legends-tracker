@@ -1,4 +1,6 @@
-import { itemKey, placeLabel, storedEquipment } from '../../core/inventory'
+import { baseName, itemKey, mergeLevel, placeLabel, storedEquipment } from '../../core/inventory'
+import { parseLootLine } from '../../core/loot'
+import { SELF } from '../../core/combatLines'
 import { slotsOfMask, type CollectionBook, type CollectionPage, type CollectionPiece } from '../../core/collections'
 import type { LogLine } from '../../core/logLine'
 import type { Inventory } from '../../shared/character'
@@ -14,12 +16,21 @@ import type { Inventory } from '../../shared/character'
 //       You have completed the collection book EverQuest.            every chapter of it
 //       You have already finished collecting Apothic Crown.          that item, wherever it goes
 //     and, a guess no log has shown yet, "You have collected Apothic Crown!" (eqstr 537, an old string);
+//   - since the 2026-12-08 patch, the loot lines of pieces auto-loot puts straight in (src/core/loot.ts):
+//       You looted a Deepwater Vambraces +4 from Reward Chest and stored it in your collections
+//       You looted an Elder Spiritist's Gauntlets from Hangnail's corpse and merged it in your collections to create an Elder Spiritist's Gauntlets +1
+//     which also say the +N of the copy in the collections (pieces merge in there);
 //   - the achievements export: each page, chapter and book is an achievement ("Collections: Apothic
 //     Armor", "Collections: The Plane of Sky", "Collections: EverQuest"; pages and books since the
 //     2026-12-08 patch);
 //   - the player's own ticks, which win over all of these (a page title the log cannot place, or a piece
 //     added before the log began).
 // What is in hand comes from the inventory export and what the log saw looted since it.
+//
+// What is in the collections is gear too: the game lets a piece be taken out again ("Items can only be
+// taken out of collection books you own.", eqstr 15880), and the inventory export never lists it. Every
+// slot collected is one copy there, at the +N the log last gave it or the player set (the newer wins), +0
+// when neither says (collectionGear); the Gear pages count those copies as owned.
 
 // ---- The log ----
 
@@ -32,9 +43,11 @@ export interface CollectionTally {
   /** Chapters and books the log said were completed, by title key: when. */
   chapters: Record<string, number>
   books: Record<string, number>
+  /** Pieces looted straight into the collections, by the key of the item's name without its +N: the copy there as last said ("Deepwater Vambraces +4"), and when. */
+  stored: Record<string, { name: string; at: number }>
 }
 
-export const emptyCollectionTally = (): CollectionTally => ({ items: {}, pages: {}, chapters: {}, books: {} })
+export const emptyCollectionTally = (): CollectionTally => ({ items: {}, pages: {}, chapters: {}, books: {}, stored: {} })
 
 const PAGE_DONE = /^You have completed the collection page (.+)\.$/
 const CHAPTER_DONE = /^You have completed the collection chapter (.+)\.$/
@@ -49,6 +62,15 @@ export const titleKey = (title: string): string => itemKey(title)
 /** Reads one line into a stretch's tally. */
 export function readCollectionLine(line: LogLine, into: CollectionTally): void {
   const text = line.text
+  if (text.startsWith('You looted ')) {
+    const e = parseLootLine(text)
+    if (e?.kind !== 'loot' || e.looter !== SELF || e.outcome !== 'collection') return
+    const name = e.into ?? e.item
+    const k = itemKey(baseName(name))
+    const had = (into.stored ??= {})[k]
+    if (!had || had.at <= line.time) into.stored[k] = { name, at: line.time }
+    return
+  }
   if (!text.startsWith('You have ')) return
   let m: RegExpExecArray | null
   if ((m = PAGE_DONE.exec(text))) {
@@ -70,6 +92,7 @@ export function joinCollectionTallies(stretches: readonly CollectionTally[]): Co
     latest(out.items, s.items)
     latest(out.chapters, s.chapters)
     latest(out.books, s.books)
+    for (const [k, v] of Object.entries(s.stored ?? {})) if (!out.stored[k] || out.stored[k].at <= v.at) out.stored[k] = v
     for (const [k, times] of Object.entries(s.pages ?? {})) out.pages[k] = [...new Set([...(out.pages[k] ?? []), ...times])].sort((a, b) => a - b)
   }
   return out
@@ -85,19 +108,38 @@ const PIECE_KEY = /^\d{1,6}:\d{1,6}$/
 /** Whether a tick's key is one a slot could have. */
 export const isPieceKey = (key: unknown): key is string => typeof key === 'string' && PIECE_KEY.test(key)
 
-/** Per character: the slots the player says are collected (true) or not (false), whatever the log and the export say. */
-export interface CollectionCharacter {
-  marks: Record<string, boolean>
+/** The highest +N a piece can reach (a full +10 bar and a Void Fragment of the Beyond). */
+export const MAX_COLLECTION_LEVEL = 11
+
+/** A +N the player set for the copy in a slot, and when: a log line after it says better. */
+export interface SetLevel {
+  plus: number
+  at: number
 }
 
-export const emptyCollectionCharacter = (): CollectionCharacter => ({ marks: {} })
+/** Whether a +N is one a piece can have. */
+export const isCollectionLevel = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_COLLECTION_LEVEL
 
-/** A character's ticks as read from the file: what is not a slot's key or a yes/no is dropped. */
+/** Per character: the slots the player says are collected (true) or not (false), whatever the log and the export say, and the +N they set for a copy there. */
+export interface CollectionCharacter {
+  marks: Record<string, boolean>
+  levels: Record<string, SetLevel>
+}
+
+export const emptyCollectionCharacter = (): CollectionCharacter => ({ marks: {}, levels: {} })
+
+/** A character's ticks and levels as read from the file: what is not a slot's key, a yes/no or a +N is dropped. */
 export function sanitizeCollectionCharacter(v: unknown): CollectionCharacter {
   const marks: Record<string, boolean> = {}
-  const raw = v && typeof v === 'object' ? (v as { marks?: unknown }).marks : null
-  if (raw && typeof raw === 'object') for (const [k, on] of Object.entries(raw)) if (isPieceKey(k) && typeof on === 'boolean') marks[k] = on
-  return { marks }
+  const levels: Record<string, SetLevel> = {}
+  const o = v && typeof v === 'object' ? (v as { marks?: unknown; levels?: unknown }) : {}
+  if (o.marks && typeof o.marks === 'object') for (const [k, on] of Object.entries(o.marks)) if (isPieceKey(k) && typeof on === 'boolean') marks[k] = on
+  if (o.levels && typeof o.levels === 'object')
+    for (const [k, l] of Object.entries(o.levels)) {
+      const { plus, at } = (l && typeof l === 'object' ? l : {}) as { plus?: unknown; at?: unknown }
+      if (isPieceKey(k) && isCollectionLevel(plus) && typeof at === 'number' && Number.isFinite(at)) levels[k] = { plus, at }
+    }
+  return { marks, levels }
 }
 
 // ---- What is in hand ----
@@ -150,6 +192,8 @@ export interface CollectionState {
   character: string
   books: CollectionBook[]
   marks: Record<string, boolean>
+  /** The +N set by hand per slot. */
+  levels: Record<string, SetLevel>
   log: CollectionTally
   /** By item key. */
   held: Record<string, Held>
@@ -162,7 +206,10 @@ export interface CollectionState {
 export type PieceStatus = 'collected' | 'ready' | 'missing'
 
 /** What says a piece is collected: the player's tick, the log (the item, its page, chapter or book), or its page's, chapter's or book's achievement. */
-export type CollectedBy = 'hand' | 'item' | 'page' | 'chapter' | 'book' | 'achievement'
+export type CollectedBy = 'hand' | 'item' | 'stored' | 'page' | 'chapter' | 'book' | 'achievement'
+
+/** Where the +N of a copy in the collections comes from: the log's loot line, the player, or neither (+0). */
+export type LevelBy = 'log' | 'hand' | 'assumed'
 
 export interface PieceView {
   key: string
@@ -177,6 +224,9 @@ export interface PieceView {
   achievement?: string
   /** Whether the player's tick decides it (either way). */
   marked: boolean
+  /** For a piece collected: the copy's +N in the collections, and what says so. */
+  plus?: number
+  plusBy?: LevelBy
   /** Copies held, and where; a copy goes to one slot only, the first that wants it. */
   held: number
   where: string[]
@@ -241,7 +291,8 @@ export interface CollectionViews {
  * otherwise it is listed as unplaced for the player to tick. A copy in hand goes to the first open slot
  * that takes it, in book order, so one Claw of the Savage Spirit fills one of the Beastlord's two.
  */
-export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'log' | 'held' | 'achievements'>): CollectionViews {
+export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'log' | 'held' | 'achievements'> & Partial<Pick<CollectionState, 'levels'>>): CollectionViews {
+  const stored = s.log.stored ?? {}
   const done = new Set(s.achievements?.done ?? [])
   const achieved = (name: string) => name !== '' && done.has(name)
   type Place = { book: CollectionBook; chapterTitle: string; page: CollectionPage; by?: CollectedBy; at?: number; achievement?: string }
@@ -285,9 +336,19 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
       const key = pieceKey(p.page, piece)
       const k = itemKey(piece.name)
       const itemAt = s.log.items[k]
+      const put = stored[itemKey(baseName(piece.name))]
       const mark = s.marks[key]
-      const by: CollectedBy | undefined = mark === true ? 'hand' : mark === false ? undefined : (p.by ?? (itemAt ? 'item' : undefined))
-      const at = by === 'item' ? itemAt : by && by !== 'hand' ? p.at : undefined
+      const by: CollectedBy | undefined = mark === true ? 'hand' : mark === false ? undefined : (p.by ?? (itemAt ? 'item' : put ? 'stored' : undefined))
+      const at = by === 'item' ? itemAt : by === 'stored' ? put?.at : by && by !== 'hand' ? p.at : undefined
+      // The copy's +N: the newer of the log's loot line and the player's own, else +0.
+      const set = s.levels?.[key]
+      const level: { plus: number; plusBy: LevelBy } | null = !by
+        ? null
+        : set && (!put || set.at >= put.at)
+          ? { plus: set.plus, plusBy: 'hand' }
+          : put
+            ? { plus: mergeLevel(put.name), plusBy: 'log' }
+            : { plus: 0, plusBy: 'assumed' }
       const achievement = by === 'achievement' ? p.achievement : undefined
       const h = s.held[k]
       let status: PieceStatus = by ? 'collected' : 'missing'
@@ -304,6 +365,7 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
         ...(at ? { at } : {}),
         ...(achievement ? { achievement } : {}),
         marked: mark !== undefined,
+        ...(level ?? {}),
         held: h?.count ?? 0,
         where: h?.where ?? []
       }
@@ -339,6 +401,31 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
     return { id: book.id, title: book.title, achievement: book.achievement, achievementDone: achieved(book.achievement), chapters, ...sum(chapters, (c) => c.total) }
   })
   return { books, ...sum(books, (b) => b.total), unplaced }
+}
+
+/** A copy kept in the collections, as the Gear pages count what is owned: the item's name with its +N. */
+export interface CollectionCopy {
+  name: string
+  /** "Rulers of Kunark › Class Epic Weapons › Monk". */
+  place: string
+  plusBy: LevelBy
+}
+
+/** Every slot collected as a copy in the collections, book order, at its +N ("Deepwater Vambraces +4"). */
+export function collectionGear(v: CollectionViews): CollectionCopy[] {
+  return v.books.flatMap((b) =>
+    b.chapters.flatMap((c) =>
+      c.pages.flatMap((p) =>
+        p.pieces
+          .filter((x) => x.status === 'collected')
+          .map((x) => ({
+            name: x.plus ? `${baseName(x.name)} +${x.plus}` : baseName(x.name),
+            place: `${b.title} › ${c.title} › ${p.title}`,
+            plusBy: x.plusBy ?? 'assumed'
+          }))
+      )
+    )
+  )
 }
 
 /** Where a piece goes: "The Planes of Hate and Fear › Apothic Armor", each place still open, from the views. */

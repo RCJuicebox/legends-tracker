@@ -66,6 +66,29 @@ describe('loot lines', () => {
       into: 'Indicolite Bracer +6'
     })
   })
+  it('reads a piece auto-loot put straight into the collections, or merged into the copy there (the 2026-12-08 patch)', () => {
+    expect(p('You looted a Deepwater Vambraces +4 from Reward Chest and stored it in your collections')).toEqual({
+      kind: 'loot',
+      looter: 'You',
+      item: 'Deepwater Vambraces +4',
+      count: 1,
+      source: 'Reward Chest',
+      outcome: 'collection',
+      copper: 0
+    })
+    expect(p("You looted an Elder Spiritist's Gauntlets from Hangnail's corpse and merged it in your collections to create an Elder Spiritist's Gauntlets +1")).toEqual({
+      kind: 'loot',
+      looter: 'You',
+      item: "Elder Spiritist's Gauntlets",
+      count: 1,
+      source: 'Hangnail',
+      outcome: 'collection',
+      copper: 0,
+      into: "Elder Spiritist's Gauntlets +1"
+    })
+    // The chest the crawls leave has two spaces before "and".
+    expect(p('You looted a Deepwater Greaves +1 from Chest  and stored it in your collections')).toMatchObject({ outcome: 'collection', item: 'Deepwater Greaves +1' })
+  })
   it("reads what was kept, yours and a group-mate's", () => {
     expect(p("--You have looted a Star Ruby from a fetid fiend's corpse.--")).toEqual({
       kind: 'loot',
@@ -147,10 +170,12 @@ describe('gear looted since the inventory export', () => {
       [Thu Oct 22 20:03:00 2026] You looted an Apothic Crown +4 from a spite golem's corpse and stored it in your Dragon Hoard
       [Thu Oct 22 20:04:00 2026] --Kelwyn has looted a Bone Mask from a putrid skeleton's corpse.--
       [Thu Oct 22 20:05:00 2026] --You have looted a Shadow Rage Helm +4 from Cleric of Innoruuk's corpse.--
-      [Thu Oct 22 20:06:00 2026] You looted an Indicolite Bracer +4 from Reward Chest to create an Indicolite Bracer +6`
+      [Thu Oct 22 20:06:00 2026] You looted an Indicolite Bracer +4 from Reward Chest to create an Indicolite Bracer +6
+      [Thu Oct 22 20:07:00 2026] You looted a Deepwater Helm +4 from Reward Chest and stored it in your collections
+      [Thu Oct 22 20:08:00 2026] You looted a Deepwater Helm +4 from Reward Chest and merged it in your collections to create a Deepwater Helm +5`
     )
-    // The line stamped in the export's own second is in the export.
-    expect(changed).toEqual([false, true, false, false, false, true, true])
+    // The line stamped in the export's own second is in the export; what went into the collections is not in the bags.
+    expect(changed).toEqual([false, true, false, false, false, true, true, false, false])
     expect(view.kept).toEqual([{ name: 'Shadow Rage Helm +4', count: 2, at: new Date(2026, 9, 22, 20, 5).getTime() }])
     expect(view.merged).toEqual([{ name: 'Indicolite Bracer +6', at: new Date(2026, 9, 22, 20, 6).getTime() }])
   })

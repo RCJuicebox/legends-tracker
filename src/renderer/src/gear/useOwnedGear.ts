@@ -8,13 +8,15 @@ import type { CatalogItem } from '../../../core/wikiItem'
 import type { Inventory, InventoryView } from '../../../shared/types'
 import type { usePet } from './usePet'
 
-// What the character owns, the pet's gear and the gear looted since the export included: item names
+// What the character owns, the pet's gear, the gear looted since the export and the pieces kept in the
+// Collections included: item names
 // for the finder's "owned" marks, the pieces the optimiser arranges, and the exaltations kept in Storage.
 
 export function useOwnedGear({
   view,
   inv,
   looted,
+  collection,
   pet,
   byKey,
   fociOf,
@@ -26,6 +28,8 @@ export function useOwnedGear({
   inv: Inventory
   /** Gear kept on looting since the export. */
   looted: InvItem[]
+  /** Pieces kept in the Collections, one item a copy at its +N. */
+  collection: InvItem[]
   pet: ReturnType<typeof usePet>
   byKey: Map<string, CatalogItem>
   fociOf: (item: InvItem) => { name: string; via: string }[]
@@ -38,12 +42,12 @@ export function useOwnedGear({
   const owned = useMemo(
     () =>
       new Set(
-        [...inv.worn, ...inv.bags, ...inv.bank, ...inv.sharedBank, ...storedEquipment(inv), ...petItems, ...looted].flatMap((i) => [
+        [...inv.worn, ...inv.bags, ...inv.bank, ...inv.sharedBank, ...storedEquipment(inv), ...petItems, ...looted, ...collection].flatMap((i) => [
           itemKey(i.name),
           ...i.augs.map((a) => itemKey(a.name))
         ])
       ),
-    [inv, petItems, looted]
+    [inv, petItems, looted, collection]
   )
 
   const pieces = useMemo(
@@ -66,9 +70,10 @@ export function useOwnedGear({
           }
         },
         petItems,
-        looted
+        looted,
+        collection
       ),
-    [inv, byKey, view.items, fociOf, petItems, looted, effectsOfItem]
+    [inv, byKey, view.items, fociOf, petItems, looted, collection, effectsOfItem]
   )
   // Exaltations kept in Storage › Exaltations that bring a focus and the character may use, with what
   // the item each was made from allows: the slot kind it goes in, and its classes, race and level.

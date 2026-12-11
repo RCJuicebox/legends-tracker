@@ -36,6 +36,7 @@ const PICK_GROUPS: [PieceSource, string][] = [
   ['storage', 'Storage › Equipment'],
   ['pet', 'On your pet'],
   ['looted', 'Looted since the export'],
+  ['collection', 'In your collections'],
   ['catalog', 'To get']
 ]
 

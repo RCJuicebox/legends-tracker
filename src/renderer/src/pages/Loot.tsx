@@ -20,6 +20,7 @@ import { LootAlertCard } from '../components/LootAlertCard'
 const OUTCOMES: { key: LootOutcome; label: string; hint: string }[] = [
   { key: 'kept', label: 'Kept', hint: 'Put in your bags' },
   { key: 'merged', label: 'Merged', hint: 'Merged into an item you own, raising its +N' },
+  { key: 'collection', label: 'Collection', hint: 'Stored in your collections, or merged into the copy there' },
   { key: 'sold', label: 'Sold', hint: 'Auto-loot sold it on the spot' },
   { key: 'depot', label: 'Depot', hint: 'Stored in your tradeskill depot' },
   { key: 'hoard', label: 'Hoard', hint: 'Stored in your Dragon Hoard' },
@@ -455,7 +456,7 @@ function Row({
         <span className={`chip ${e.outcome}`} title={o.hint}>
           {o.label}
           {e.outcome === 'sold' && e.copper > 0 ? ` · ${fmtCoin(e.copper)}` : ''}
-          {e.outcome === 'merged' && e.into ? ` → ${e.into}` : ''}
+          {(e.outcome === 'merged' || e.outcome === 'collection') && e.into ? ` → ${e.into}` : ''}
         </span>
         {e.looter !== 'You' && <span className="chip">{e.looter}</span>}
         {wanted?.length ? (

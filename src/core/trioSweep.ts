@@ -358,7 +358,8 @@ const GO_PLACES: { label: string; hint: string; from: string; box: string | null
   { label: 'Shared bank', hint: 'at a banker, shared slot by slot', from: 'sharedBank', box: 'Shared bank slot' },
   { label: 'Storage', hint: 'Inventory window › Storage › Equipment, A to Z as the game lists it', from: 'storage', box: null },
   { label: 'On your pet', hint: 'as /pet inventory check last saw it', from: 'pet', box: null },
-  { label: 'Looted since the export', hint: 'not placed yet: /outputfile inventory places it', from: 'looted', box: null }
+  { label: 'Looted since the export', hint: 'not placed yet: /outputfile inventory places it', from: 'looted', box: null },
+  { label: 'In your collections', hint: 'Collections window, page by page', from: 'collection', box: null }
 ]
 
 /** A location's bag (or bank slot) and slot: "General 3-Slot5" -> [3, 5]; [3, 0] for a piece in the slot itself. */
