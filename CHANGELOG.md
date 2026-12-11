@@ -2,11 +2,17 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.39.1 (2026-12-10)
+
+- **Celestial Fists swing only in empty hands.** 2.39.0 had them swing whatever you hold, from Arena parses earlier that day. Fights out in the world after the day's server restart show the worn epic swings in a hand left empty, and a weapon or shield held takes its hand from it, however much better the epic's ratio. The optimiser now weighs each hand on its own: empty for the fists, or holding something worth more than their blows there, and the Optimize page says which. The upgrade finder counts the fists only in your empty hands, and charges a weapon or shield taken into an empty hand the blows it takes from them. Held weapons' procs count again with the fists worn.
+
+- **Optimize summary counts the fists.** Its Stats figure added up each piece's own stats and left out Celestial Fists' blows, so a plan that empties your hands for them read as a loss ("+−1,531"). The fists' blows in the empty hands now count, and a total that falls no longer shows a plus sign.
+
 ## 2.39.0 (2026-12-10)
 
 - **Gear in your collections counts.** Since the 8 December patch auto-loot puts Collections pieces straight into your collections and merges them there, and the inventory export never lists them. Goals › Collections now reads those loot lines, marks each piece collected with its +N, and lets you set the +N of a piece added any other way. The optimiser and the upgrade finder count every piece collected as yours, at that +N ("in your collections, take it out first"), while the Collections module is on. The Loot page shows these drops as Collection, where they were missed or read as a merge into gear in your bags.
 
-- **Celestial Fists swing in each empty hand.** Fights after the 10 December restart showed the worn epic swings in a hand left empty, and a weapon or shield held takes its hand from it, however much better the epic's ratio. The optimiser now weighs each hand on its own: empty for the fists, or holding something worth more than their blows there, and the Optimize page says which. The upgrade finder counts the fists only in your empty hands, and charges a weapon or shield taken into an empty hand the blows it takes from them. Held weapons' procs count again with the fists worn.
+- **Celestial Fists swing whatever you hold.** Parses on a training dummy showed the worn epic is what you swing, in both hands, with or without weapons held: the weapons held with it never swung or procced once. The optimiser, the upgrade finder and all-gear mode now count the fists in both hands whatever is in Primary and Secondary, and fill those with what is best for its stats alone, in place of leaving them empty.
 
 - **Pets swing the better weapon.** A pet given Celestial Fists and weapons swings, hand by hand, whichever has the higher ratio. Gear › Pet now plans that way and says when the fists win a hand.
 
