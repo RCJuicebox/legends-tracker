@@ -2,6 +2,22 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.40.0 (2026-12-11)
+
+- **Worn regen stops at 15.** Mana and endurance regen from worn gear are capped at 15 each. The optimiser, the upgrade finder and all-gear mode now count a set's regen once, up to the cap, so regen past it is worth nothing and a piece carrying it is judged on its other stats. The upgrade finder's stat changes show the regen a piece would actually add.
+
+- **Regen weighed lower.** The roles valued a point of regen at 15 to 30 ticks of its pool, which kept a 12-regen neck above pieces with far more stats. HP / mana / endurance regen now weigh Balanced 4 / 5 / 5, Tank 6 / 4 / 4, Melee 2 / 4 / 8 and Caster 0 / 10 / 2. Custom weights you set yourself are kept.
+
+- **Kunark gear for every class it lists.** Some eqlwiki pages, most of Kunark's, write their classes with commas ("WAR, PAL, SHD"), and only the first class was read, so 47 items looked wearable by one class alone: War-Hardened Legplates never reached a Shadow Knight's optimiser or upgrade finder. Class, race and slot lists now read the same with or without commas.
+
+- **Gear › +11 simulator.** A new tab shows any item at every merge level from +0 to +11, with or without an Amplification Exaltation, what getting it there takes in motes, Void-Touched Potential and the Void Fragment of the Beyond, and what your whole worn set would add up to with every piece brought to one level.
+
+- **Goals › Quests.** Spell Quests is now Quests, with a Spell Quests tab and a new Gear Quests tab. Gear Quests walks the Spirit Wracked Cord chain (Di'Zok Signet of Service, Regal Band of Bathezid, Spirit Wracked Cord) step by step from your log and inventory export, with where you stand with the Brood of Di`Zok, about how many hand-ins are left and whether the skins and salts you hold cover them. The chain is not in game yet, so the gear tools do not offer its rewards.
+
+- **Respawns › Custom timer.** Start a countdown by hand, for a mob with no timer yet or a spawn you are timing by eye; it goes on the respawn overlay at once. Give it a phrase and saying it (a macro with `/say Reset Timer`, say) starts it again, even after the app restarts.
+
+- **Share your logs with SEQO (opt-in).** The Community data module has a new Share part, off until you switch it on. It adds what your logs saw to SEQO's community file, made by SEQO's own code the way SEQO makes it: kills, drops, faction hits, quest hand-ins, tasks, finished crawls and what NPCs said, with players' names taken out. No character, account or Windows names, chat or file paths are sent; just a random ID.
+
 ## 2.39.1 (2026-12-10)
 
 - **Celestial Fists swing only in empty hands.** 2.39.0 had them swing whatever you hold, from Arena parses earlier that day. Fights out in the world after the day's server restart show the worn epic swings in a hand left empty, and a weapon or shield held takes its hand from it, however much better the epic's ratio. The optimiser now weighs each hand on its own: empty for the fists, or holding something worth more than their blows there, and the Optimize page says which. The upgrade finder counts the fists only in your empty hands, and charges a weapon or shield taken into an empty hand the blows it takes from them. Held weapons' procs count again with the fists worn.
