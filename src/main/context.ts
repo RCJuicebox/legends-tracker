@@ -30,6 +30,7 @@ import { GameTables } from './stats'
 import { WikiCatalog } from './wikiCatalog'
 import { ToolsCatalog } from './toolsCatalog'
 import { CommunityData } from './communityData'
+import { SeqoShare } from './seqoShareControl'
 import { CastHistory, castCounter, dayConsumer, resistCounter, spellMergeCounter } from './castHistory'
 import { meleeCounter } from '../core/meleeTally'
 import { RecipeBook } from './recipes'
@@ -102,6 +103,8 @@ export interface AppContext {
   toolsCatalog: ToolsCatalog
   /** What other players' logs saw, from SEQO's community file (the Community data module). */
   community: CommunityData
+  /** Sharing the player's logs with SEQO, when they said yes (the Community data module's Share part). */
+  seqoShare: SeqoShare
   /** Every consumer's counts over each character's log history, in one cache file (log-history.json). */
   logHistory: LogHistory
   /** Other PCs' Logs folders (Settings › Game and logs), and whether each answers. */
@@ -434,6 +437,7 @@ export function createContext(): AppContext {
   // It reads the standings and the log as they settle, so its engine feature goes after everything the
   // engine has of its own (registered with the features, below), and after the features whose parts
   // of the track it reads and publishes (LT-623).
+  ctx.seqoShare = new SeqoShare(ctx)
   ctx.liveAchievements = new LiveAchievements(ctx)
   ctx.hunter = features.hunter
   ctx.slayer = features.slayer
@@ -668,6 +672,12 @@ function registerSources(ctx: AppContext): void {
     what: "What other players' logs saw: drops, kills, the gap between kills, faction hits and hand-ins, added up hourly by SEQO from its players who share (github.com/RealMaeel/seqo). Downloaded daily while the Community data module is on; rough numbers, shown with how many kills and players they rest on.",
     refresh: () => ctx.community.refresh()
   })
+  sources.add('seqoShare', {
+    label: 'Sharing your logs (SEQO)',
+    kind: 'players',
+    what: "Your logs' kills, drops, faction hits, hand-ins and NPC dialog, made into SEQO's community records by SEQO's own code and sent to its server every ten minutes, only while you have said yes (Settings › Modules › Community data). Refresh reads and sends now.",
+    refresh: () => ctx.seqoShare.run()
+  })
   sources.add('recipes', {
     label: 'Recipes',
     kind: 'wiki',
@@ -708,6 +718,8 @@ function registerSources(ctx: AppContext): void {
   setTimeout(() => {
     if (modulesOn(ctx, 'community')) void ctx.community.refreshIfDue()
   }, 30_000).unref()
+  // Sharing with SEQO: nothing at all until the player switches it on.
+  ctx.seqoShare.start()
   // Screen pictures a crash or a shutdown mid-read left behind.
   void sweepScreenCaptures()
   void ctx.recipeBook.stored()

@@ -287,6 +287,11 @@ export interface AppSettings {
   /** What is done when a Legends server comes up after a patch (Live's Servers card). */
   serverAlerts: ServerAlertSettings
   /**
+   * Whether the player's logs are shared with SEQO's community data (the Community data module's Share
+   * part, src/main/seqoShareControl.ts). Off until they switch it on.
+   */
+  seqoShare: boolean
+  /**
    * The game-start commands UI skins offer (src/core/skinBuild.ts) that the player has switched on, each
    * kept exactly as it was shown (startKey): a skin whose file names another command runs nothing.
    */

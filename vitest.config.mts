@@ -14,6 +14,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/core/**', 'src/main/**', 'src/shared/**', 'src/features/**/*.ts', 'src/renderer/src/**/*.ts'],
+      // SEQO's own files, kept as SEQO has them (src/main/seqo/README.md): not this app's code to measure.
+      exclude: ['**/*.d.ts', 'src/main/seqo/**'],
       reporter: ['text-summary', 'html'],
       reportsDirectory: 'coverage',
       // Where coverage stood when these were last set (2026-10-18, LT-629; before that 2026-09-30), a point under: a change that drops a

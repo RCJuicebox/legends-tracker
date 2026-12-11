@@ -78,6 +78,7 @@ function fakeContext(o: { engine?: Engine; flushAll?: () => Promise<unknown>; up
     petStore: { flush: async () => undefined },
     bestDps: { flush: async () => undefined },
     achievementHistory: { flush: async () => undefined },
+    seqoShare: { flush: async () => undefined },
     installUpdate: async () => {}
   }
   return ctx as unknown as typeof ctx & AppContext

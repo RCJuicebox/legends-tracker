@@ -57,6 +57,7 @@ export function defaultSettings(): AppSettings {
     hunterToasts: true,
     lootAlerts: { enabled: false, discordWebhook: '', items: [] },
     serverAlerts: { toast: true, say: true, discord: true, server: '' },
+    seqoShare: false,
     skinStartCommands: [],
     liveModels: false,
     modules: {},

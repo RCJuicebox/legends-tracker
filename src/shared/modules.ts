@@ -153,7 +153,17 @@ export const MODULES = [
     channels: ['community:'],
     summary:
       'What other players’ logs saw, beside your own: where an item drops and how often, the gap between kills of a mob, its level and faction hits. From SEQO’s community file, which its players who share add to every hour; rough numbers, shown with the kills and players behind them.',
-    stops: 'The daily download, and the other players’ figures on those pages. The copy already downloaded stays.'
+    stops: 'The daily download, sharing your logs if you said yes, and the other players’ figures on those pages. The copy already downloaded stays.',
+    parts: [
+      {
+        id: 'seqoShare',
+        label: 'Share my logs with SEQO',
+        summary:
+          'Off until you switch it on. Adds what your logs saw to the community file, made by SEQO’s own code the way SEQO makes it: kills, drops, faction hits, quest hand-ins and rewards, tasks, finished crawls, and what NPCs said with players’ names taken out. Your old logs and other PCs’ go too, then every ten minutes what is new. Nothing about you is sent: no character, account or Windows names, no chat, no file paths; just a random ID (Legends Tracker’s, not SEQO’s), which the server keeps without your IP address.',
+        on: (s) => s.seqoShare,
+        set: (s, on) => ({ ...s, seqoShare: on })
+      }
+    ]
   },
   {
     id: 'tradeskills',

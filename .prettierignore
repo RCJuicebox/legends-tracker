@@ -13,3 +13,5 @@ src/shared/game/takpFoci.json
 src/shared/game/skyQuests.json
 src/shared/game/epicItems.json
 src/shared/game/crawlRoutes.json
+# SEQO's own files, kept exactly as SEQO has them (src/main/seqo/README.md).
+src/main/seqo/*.js

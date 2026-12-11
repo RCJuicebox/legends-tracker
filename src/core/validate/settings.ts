@@ -464,6 +464,7 @@ export function sanitizeSettings(v: unknown, fb: AppSettings): AppSettings | nul
     hunterToasts: bool(v.hunterToasts, fb.hunterToasts ?? true),
     lootAlerts: lootAlerts(v.lootAlerts, fb.lootAlerts),
     serverAlerts: serverAlerts(v.serverAlerts, fb.serverAlerts),
+    seqoShare: bool(v.seqoShare, fb.seqoShare ?? false),
     skinStartCommands: Array.isArray(v.skinStartCommands) ? stringsArg(v.skinStartCommands, 20, 24000) : (fb.skinStartCommands ?? []),
     liveModels: bool(v.liveModels, fb.liveModels ?? false),
     modules: modules(v.modules, fb.modules),

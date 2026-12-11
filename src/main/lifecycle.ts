@@ -185,6 +185,7 @@ async function stopAndSave(ctx: AppContext, limitMs = 3000): Promise<void> {
       ctx.petStore.flush(),
       ctx.bestDps.flush(),
       ctx.achievementHistory.flush(),
+      ctx.seqoShare.flush(),
       ...ctx.features.map((f) => f.flush?.())
     ]),
     limit
