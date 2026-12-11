@@ -3539,6 +3539,10 @@ button.tree-item {
   background: color-mix(in srgb, var(--violet) 16%, transparent);
   color: var(--violet-text);
 }
+.chip.collection {
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+  color: var(--teal-text);
+}
 /* Goals › Epics and Spell Quests: the classes to show, ticked; the character's own stand out. */
 .epic-classes {
   display: grid;
@@ -3593,10 +3597,6 @@ button.tree-item {
 .toggle-chip small {
   color: var(--text-3);
   margin-left: 3px;
-.chip.collection {
-  background: color-mix(in srgb, var(--teal) 16%, transparent);
-  color: var(--teal-text);
-}
 }
 /* An achievement done: ticked green, still there to turn off (LT-664). */
 .toggle-chip.done {
@@ -5093,6 +5093,17 @@ input[aria-invalid='true'] {
 .coll-piece.collected > a:visited {
   color: var(--muted);
 }
+/* The +N of a piece's copy in the collections: small, beside its "log" or "ticked". */
+.coll-piece select.coll-plus {
+  padding: 0 4px;
+  min-height: 0;
+  height: 20px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+.coll-piece select.coll-plus.faint {
+  opacity: 0.6;
+}
 /* The steps as a tree: each row indented by its depth, its parts listed under it. */
 .epic-steps {
   list-style: none;
@@ -5147,17 +5158,6 @@ input[aria-invalid='true'] {
 .rc-row {
   display: grid;
   grid-template-columns: 112px 136px 116px minmax(0, 1fr) auto;
-/* The +N of a piece's copy in the collections: small, beside its "log" or "ticked". */
-.coll-piece select.coll-plus {
-  padding: 0 4px;
-  min-height: 0;
-  height: 20px;
-  font-size: 11px;
-  font-family: var(--font-mono);
-}
-.coll-piece select.coll-plus.faint {
-  opacity: 0.6;
-}
   align-items: center;
   column-gap: 12px;
 }
