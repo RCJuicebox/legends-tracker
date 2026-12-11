@@ -259,6 +259,19 @@ export function isHandsWeapon(p: Piece | null | undefined): boolean {
   return handsWeaponRatio(p?.r, p?.stats) > 0
 }
 
+/**
+ * Where a hands weapon worn in set `a` (laid out as `slots`) strikes: its ratio and the hands left
+ * empty, a two-hander filling both. Null with none worn, or no hand empty for it.
+ */
+export function fistsHands(a: readonly (Piece | null)[], slots: readonly string[] = SLOT_LAYOUT): { ratio: number; main: boolean; off: boolean } | null {
+  const hands = a[slots.indexOf('Hands')]
+  const ratio = handsWeaponRatio(hands?.r, hands?.stats)
+  if (!ratio) return null
+  const main = a[slots.indexOf('Primary')]
+  const e = { main: !main, off: !a[slots.indexOf('Secondary')] && !(main?.r && isTwoHanded(main.r)) }
+  return e.main || e.off ? { ratio, ...e } : null
+}
+
 export function optimizeGear(o: OptimizeOptions): Plan {
   const slots = SLOT_LAYOUT
   const pieces = withExalted(o.pieces, o.exaltations ?? [], o)
@@ -389,15 +402,9 @@ export function optimizeGear(o: OptimizeOptions): Plan {
   // A weapon on the hands strikes in each hand left empty (a two-hander fills both): its ratio, weighed
   // as that hand weighs a weapon's, goes with the Hands slot's score. What is held swings and procs as
   // ever. Not for an archer, whose bow is the weapon.
-  const fistsRatio = (p: Piece | null) => handsWeaponRatio(p?.r, p?.stats)
-  const emptyHands = (a: (Piece | null)[]): { main: boolean; off: boolean } => {
-    const main = a[primary]
-    return { main: !main, off: !a[secondary] && !(main?.r && isTwoHanded(main.r)) }
-  }
   const fistsOf = (a: (Piece | null)[]): number => {
-    if (!fistsWorn(a)) return 0
-    const e = emptyHands(a)
-    return fistsRatio(a[handsSlot]) * ((e.main ? slotWeights[primary].ratio : 0) + (e.off ? slotWeights[secondary].ratio : 0))
+    const f = archer ? null : fistsHands(a, slots)
+    return f ? f.ratio * ((f.main ? slotWeights[primary].ratio : 0) + (f.off ? slotWeights[secondary].ratio : 0)) : 0
   }
   const scoreIn = (a: (Piece | null)[], i: number): number => slotScore(a[i], i) + (i === handsSlot ? fistsOf(a) : 0)
   const statsOf = (a: (Piece | null)[]): number => {
@@ -618,12 +625,10 @@ export function optimizeGear(o: OptimizeOptions): Plan {
     effectsAfter: effectsOf(a),
     locked: [...lockedAt.keys()].sort((x, y) => x - y),
     ...(archer ? { archer: { bow: archer.bow.item.name, ratio: archer.ratio, melee: archer.melee } } : {}),
-    ...(fistsOf(a) > 0
-      ? (() => {
-          const e = emptyHands(a)
-          return { fists: { item: a[handsSlot]!.item.name, ratio: fistsRatio(a[handsSlot]), hands: e.main && e.off ? 'both' : e.main ? 'main' : 'off' } as const }
-        })()
-      : {})
+    ...(() => {
+      const f = archer ? null : fistsHands(a, slots)
+      return f ? { fists: { item: a[handsSlot]!.item.name, ratio: f.ratio, hands: f.main && f.off ? ('both' as const) : f.main ? ('main' as const) : ('off' as const) } } : {}
+    })()
   }
 }
 

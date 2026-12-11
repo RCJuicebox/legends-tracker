@@ -3,7 +3,7 @@ import { remember, useRemembered } from '../remember'
 import { OPTIMIZED_KEY } from '../gear/optimized'
 import { baseName, slotLabel } from '../../../core/inventory'
 import { canWear, score, weightsForSlot } from '../../../core/gearFinder'
-import { pieceName, SLOT_LAYOUT, type GearLock, type Piece, type PieceSource, type Plan } from '../../../core/gearOptimizer'
+import { fistsHands, pieceName, SLOT_LAYOUT, type GearLock, type Piece, type PieceSource, type Plan } from '../../../core/gearOptimizer'
 import type { GearInput } from '../../../core/gearWork'
 import { useGearPlan } from '../gear/useGearPlan'
 import { itemPageUrl, type CatalogItem } from '../../../core/wikiItem'
@@ -110,9 +110,15 @@ export function OptimizeTab({ m }: { m: GearModel }) {
   const toGet = plan.after.filter((p) => p?.from === 'catalog').length
   // Stats as shown: at the weights' own worth. With weapons by ratio first the plan weighs the hands'
   // weapon ratio far above the rest to choose them; the numbers shown keep it at its own weight.
-  const shownScore = (p: Piece | null, i: number) => (p?.stats ? score(p.stats, { ...weightsForSlot(m.weights, plan.slots[i], m.hands), haste: 0 }) : 0)
-  const shownBefore = plan.before.map(shownScore)
-  const shownAfter = plan.after.map(shownScore)
+  // A hands weapon's blows in the empty hands go with the Hands slot, as the plan counts them.
+  const handRatio = (slot: string) => weightsForSlot(m.weights, slot, m.hands).ratio
+  const shownIn = (set: (Piece | null)[]) => {
+    const f = plan.archer ? null : fistsHands(set, plan.slots)
+    const fists = f ? f.ratio * ((f.main ? handRatio('Primary') : 0) + (f.off ? handRatio('Secondary') : 0)) : 0
+    return set.map((p, i) => (p?.stats ? score(p.stats, { ...weightsForSlot(m.weights, plan.slots[i], m.hands), haste: 0 }) : 0) + (plan.slots[i] === 'Hands' ? fists : 0))
+  }
+  const shownBefore = shownIn(plan.before)
+  const shownAfter = shownIn(plan.after)
   const changes = plan.slots.map((slot, i) => ({ slot, i, before: plan.before[i], after: plan.after[i] })).filter((c) => c.before !== c.after)
   // Changes that are one move: a piece leaving one slot for another ties the two slots together, and
   // a slot's own stats may fall for the set to gain (a new weapon in Primary, the old one to Secondary).
@@ -203,7 +209,10 @@ export function OptimizeTab({ m }: { m: GearModel }) {
                 {num(effectsGain)}
               </span>
             )}
-            <span className="lt-gain">+{num(statGain + focusGain + effectsGain)}</span>
+            <span className="lt-gain">
+              {statGain + focusGain + effectsGain >= 0 ? '+' : ''}
+              {num(statGain + focusGain + effectsGain)}
+            </span>
           </div>
         ) : (
           <p style={{ margin: '4px 0 0' }}>

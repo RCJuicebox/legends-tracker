@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { planTotal } from '../../src/core/finderRound'
-import { isHandsWeapon, optimizeGear, ownedPieces, pieceName, SLOT_LAYOUT } from '../../src/core/gearOptimizer'
+import { fistsHands, isHandsWeapon, optimizeGear, ownedPieces, pieceName, SLOT_LAYOUT, type Piece } from '../../src/core/gearOptimizer'
 import { mergeLevel, parseInventory, parseStatsBlock, scaledStats } from '../../src/core/inventory'
 import { rawWeights, ROLE_PRESETS, type Conversions } from '../../src/core/statValue'
 import { handWeights, isLore, restrictions, score, weightsForSlot, type Weights } from '../../src/core/gearFinder'
@@ -586,6 +586,18 @@ describe('a weapon worn on the hands', () => {
     const plan = optimizeGear({ ...opts, pieces, effects, locks: [{ slot: SLOT_LAYOUT.indexOf('Primary'), piece: pieces.find((p) => p.item.name === 'Stone Fist')! }] })
     expect(plan.fists).toMatchObject({ hands: 'off' })
     expect([plan.effectsBefore, plan.effectsAfter]).toEqual([1000, 1000])
+  })
+
+  it('says where a hands weapon strikes: the hands left empty, none past a two-hander', () => {
+    const [stone, , gloves, sky] = piecesOf(owned)
+    const set = (hands: Piece | null, main: Piece | null, off: Piece | null) =>
+      SLOT_LAYOUT.map((s) => (s === 'Hands' ? hands : s === 'Primary' ? main : s === 'Secondary' ? off : null))
+    const twoHander = { ...stone, r: { ...stone.r!, skill: '2H Blunt' } }
+    expect(fistsHands(set(sky, null, null))).toEqual({ ratio: 1.5, main: true, off: true })
+    expect(fistsHands(set(sky, stone, null))).toEqual({ ratio: 1.5, main: false, off: true })
+    expect(fistsHands(set(sky, stone, stone))).toBeNull()
+    expect(fistsHands(set(sky, twoHander, null))).toBeNull()
+    expect(fistsHands(set(gloves, null, null))).toBeNull()
   })
 
   it('counts a merged hands weapon at its merge level, emptying the hands for it', () => {
