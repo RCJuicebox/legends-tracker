@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.43.0 (2026-12-12)
+
+- **Pick the roles What can go judges by.** Chips on Gear › What can go choose the roles each trio is weighed under: Balanced, Tank, Melee, Caster and Custom, the weights you set on the Gear optimiser. The four presets start on and Custom off; at least one stays on. If you change them after a check, a notice asks you to check again, and What stays counts by the roles the check used.
+
 ## 2.42.0 (2026-12-12)
 
 - **Gear › What stays.** A new tab beside What can go lists every item you own that the trio check keeps, most-worn first. Each row says how many trio-and-role combinations' best sets wear the item (of 2,240) and how many trios (of 560), where your copies are, and why it stays. An item kept for another reason (a pet, a quest, a focus, a modifier, a ranged weapon, the Collections or your Keep) shows no count. Run the check again on What can go to fill in the counts.
