@@ -94,6 +94,7 @@ export const SKILL_NAMES: Record<number, string> = {
 export const skillName = (id: number) => SKILL_NAMES[id] ?? `Skill ${id}`
 
 export const OFFENSE = 33
+export const DODGE = 19
 export const DOUBLE_ATTACK = 20
 export const DUAL_WIELD = 22
 export const TRIPLE_ATTACK = 76

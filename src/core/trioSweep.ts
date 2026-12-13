@@ -2,7 +2,7 @@ import { CLASS_TABLE } from '../shared/game/classes'
 import { ANY_SLOT, canWear, handWeights, isTwoHanded, score, type HandWeights, type Restrictions, type Wearer, type Weights } from './gearFinder'
 import { DOUBLE_ATTACK, DUAL_WIELD, doubleAttackChance, dualWieldChance, handSwings, TRIPLE_ATTACK, tripleAttackChance, TRIPLE_CLASSES } from './combatModel'
 import { optimizeGear, type Piece, type Plan } from './gearOptimizer'
-import { scaledStats, type ItemStats } from './inventory'
+import { scaledStats, skillModsOf, type ItemStats } from './inventory'
 import { optionsOf, type GearInput } from './gearWork'
 import { optimizePetGear, petMelee, PET_ROLE_PRESETS, petWeights, type PetPiece, type PetProfile } from './pets'
 import type { ClassFactors } from './statValue'
@@ -461,16 +461,6 @@ export function goByPlace(copies: { name: string; from: string; location: string
     }
     out.push({ label: pl.label, hint: pl.hint, count: mine.length, boxes })
   }
-  return out
-}
-
-/**
- * A stats block's skill modifiers, by skill: "Skill Mod: Baking 5%" (eqlegendstools), "Skill Mod: Fishing +5%"
- * and "Skill Mod: [[Pick Lock]] +10%" (eqlwiki) -> { Baking: 5, Fishing: 5, "Pick Lock": 10 }.
- */
-export function skillModsOf(statsblock: string): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const m of statsblock.matchAll(/Skill Mod:\s*(?:\[\[)?([A-Za-z' ]+?)(?:\]\])?\s*\+?(\d+)\s*%/gi)) out[m[1].trim()] = Math.max(out[m[1].trim()] ?? 0, Number(m[2]))
   return out
 }
 

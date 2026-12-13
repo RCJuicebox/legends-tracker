@@ -206,6 +206,22 @@ export interface ItemStats {
   damage: number
   delay: number
   skill: string
+  /** Skill modifiers by skill ("Offense": 5 for "Skill Mod: Offense +5%"), when it has any. */
+  skillMods?: Record<string, number>
+}
+
+/**
+ * A stats block's skill modifiers, by skill, in every wording the item pages use: "Skill Mod: Baking 5%"
+ * (eqlegendstools), "Skill Mod: Fishing +5%" and "Skill Mod: [[Pick Lock]] +10%" (eqlwiki), and "Skill Mod
+ * Block: 3%" -> { Baking: 5, Fishing: 5, "Pick Lock": 10, Block: 3 }. A "(7 Max)" after it is not kept.
+ */
+export function skillModsOf(statsblock: string): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const m of statsblock.matchAll(/Skill Mod\s*:?\s*(?:\[\[)?([A-Za-z' ]+?)(?:\]\])?\s*:?\s*\+?(\d+)\s*%/gi)) {
+    const k = m[1].trim()
+    out[k] = Math.max(out[k] ?? 0, Number(m[2]))
+  }
+  return out
 }
 
 // Built once: the upgrade finder parses every catalog item's block. None is global, so none carries lastIndex.
@@ -255,6 +271,8 @@ export function parseStatsBlock(block: string): ItemStats {
     const v = num(RE_SAVE[k])
     if (v) out.saves[k] = v
   }
+  const mods = skillModsOf(text)
+  if (Object.keys(mods).length) out.skillMods = mods
   return out
 }
 

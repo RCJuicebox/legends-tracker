@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { conversions, derivedMelee, meleeSlopes, rawWeights, ROLE_PRESETS, statSlope } from '../../src/core/statValue'
-import { isTwoHanded, restrictions } from '../../src/core/gearFinder'
+import { conversions, derivedMelee, meleeSlopes, offenseModDamagePct, rawWeights, ROLE_PRESETS, statSlope } from '../../src/core/statValue'
+import { isTwoHanded, restrictions, score, statValues } from '../../src/core/gearFinder'
+import { hitChance } from '../../src/core/combatModel'
+import { parseStatsBlock } from '../../src/core/inventory'
 
 // Shadowknight / Monk / Shaman at 50, as basedata.txt has them.
 const factors = { shd: { hp: 4.8, mana: 4.5, end: 3.25 }, mnk: { hp: 4.25, mana: 0, end: 4.5 }, shm: { hp: 4.25, mana: 4.5, end: 3.25 } }
@@ -27,6 +29,45 @@ describe('what a point of a stat is worth', () => {
     const w = rawWeights(ROLE_PRESETS.Tank, c)
     expect(w.sta).toBeGreaterThan(10 * w.hp)
     expect(w.cha).toBe(0)
+  })
+})
+
+describe('skill mods', () => {
+  const stats = { STR: 234, STA: 250, AGI: 180, DEX: 162, WIS: 238, INT: 223 }
+  const skills = { offense: 210, dodge: 200, accuracy: 516, avoidance: 502, targetAvoidance: 467 }
+
+  it('values Offense skill mod as the hits the Accuracy it adds lands', () => {
+    // 1% of a 210 Offense skill is 2.1 skill, 2.541 Accuracy: the hit chance's rise is the damage's.
+    const now = hitChance(516, 467)
+    const after = 1 - 467 / (2 * (516 + 2.541))
+    expect(offenseModDamagePct(skills)).toBeCloseTo(((after - now) / now) * 100, 2)
+    expect(offenseModDamagePct({ ...skills, offense: 0 })).toBe(0)
+  })
+
+  it('values Dodge skill mod as the avoidance that takes as many swings off', () => {
+    // 1% of 200 Dodge is 2 skill, 2/45 % of swings dodged; at about half the swings landing, that many of 502 avoidance.
+    const c = conversions({ ...base, stats, skills })
+    expect(c.avoidancePerDodgeMod).toBeCloseTo((2 / 45 / 100) * 502, 5)
+    expect(conversions({ ...base, stats, skills: { ...skills, dodge: 0 } }).avoidancePerDodgeMod).toBe(0)
+  })
+
+  it('weighs them by the role: weapon damage for Offense, avoidance for Dodge, nothing without the skills', () => {
+    const c = conversions({ ...base, stats, skills })
+    const w = rawWeights(ROLE_PRESETS.Balanced, c)
+    expect(w.offenseMod).toBeCloseTo(ROLE_PRESETS.Balanced.ratio * offenseModDamagePct(skills), 5)
+    expect(w.dodgeMod).toBeCloseTo(ROLE_PRESETS.Balanced.avoidance * c.avoidancePerDodgeMod, 5)
+    expect(rawWeights(ROLE_PRESETS.Caster, c).offenseMod).toBe(0)
+    const none = rawWeights(ROLE_PRESETS.Balanced, conversions({ ...base, stats }))
+    expect([none.offenseMod, none.dodgeMod]).toEqual([0, 0])
+  })
+
+  it("counts an item's skill mod in its score (Pawbusting Gloves)", () => {
+    const gloves = parseStatsBlock('Slot: HANDS<br>Skill Mod: Offense +5%<br>AC: 11<br>STR: +10  DEX: +10<br>')
+    expect(gloves.skillMods).toEqual({ Offense: 5 })
+    expect(statValues(gloves).offenseMod).toBe(5)
+    const w = rawWeights(ROLE_PRESETS.Balanced, conversions({ ...base, stats, skills }))
+    const without = parseStatsBlock('Slot: HANDS<br>AC: 11<br>STR: +10  DEX: +10<br>')
+    expect(score(gloves, w) - score(without, w)).toBeCloseTo(5 * w.offenseMod, 5)
   })
 })
 

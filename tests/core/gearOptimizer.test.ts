@@ -244,6 +244,8 @@ describe('weapon ratio against stats', () => {
     manaPerInt: 0,
     endPer: { STR: 10, STA: 10, AGI: 10, DEX: 10 },
     offensePerStr: 2 / 3,
+    damagePctPerOffenseMod: 0,
+    avoidancePerDodgeMod: 0,
     avoidancePerAgi: 0.22,
     acPerAgi: 0.04,
     notes: []

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { restrictions } from '../../src/core/gearFinder'
-import { parseStatsBlock } from '../../src/core/inventory'
+import { parseStatsBlock, skillModsOf } from '../../src/core/inventory'
 import { PRESETS } from '../helpers'
 import type { Exaltation, Piece, PieceSource } from '../../src/core/gearOptimizer'
 import type { GearInput } from '../../src/core/gearWork'
@@ -9,7 +9,6 @@ import {
   instrumentModsOf,
   modifierKeeps,
   rangedKeeps,
-  skillModsOf,
   goByPlace,
   epicKeeps,
   CHOSEN_WHY,
@@ -362,6 +361,8 @@ describe('modifierKeeps', () => {
   it('reads skill and instrument modifiers as either site writes them', () => {
     expect(skillModsOf('Slot: PRIMARY<br>Skill Mod: Baking 5%<br>')).toEqual({ Baking: 5 })
     expect(skillModsOf('Skill Mod: [[Pick Lock]] +10%<br>Skill Mod: Fishing +5%  (75 Max)')).toEqual({ 'Pick Lock': 10, Fishing: 5 })
+    // Some eqlwiki pages put the skill before the colon (Chardoki Golem Frame, Boots of Concentration).
+    expect(skillModsOf('Skill Mod Block: 3%<br>Skill Mod Channeling: 3% (7 Max)<br>Skill Mod: ?')).toEqual({ Block: 3, Channeling: 3 })
     expect(instrumentModsOf('Wind Resonance: 12 | STR: +8')).toEqual({ Wind: 12 })
     expect(instrumentModsOf('Stringed Instrument: 9<br>Brass Instruments: 4')).toEqual({ String: 9, Brass: 4 })
   })

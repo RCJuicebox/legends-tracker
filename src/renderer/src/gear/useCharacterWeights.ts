@@ -10,9 +10,12 @@ import { conversions, derivedMelee, meleeSlopes, rawWeights, ROLE_PRESETS, type 
 import type { SweepRole } from '../../../core/trioSweep'
 import { aaTotal } from '../../../core/aa'
 import {
+  baseAccuracy,
+  DODGE,
   DOUBLE_ATTACK,
   DUAL_WIELD,
   TRIPLE_ATTACK,
+  OFFENSE,
   TRIPLE_CLASSES,
   WEAPON_SKILLS,
   doubleAttackChance,
@@ -103,22 +106,6 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
       evasionPct: sheetStats.overrides.evasion ?? aaTotal(sheetStats.aa, 'avoidance_pct')
     }
   }, [sheetStats])
-  const conv = useMemo(() => conversions({ classes: sheetStats.classes.filter(Boolean), factors, ...convInputs }), [sheetStats, factors, convInputs])
-  // Another trio's weights under a role, for the every-trio sweep (core/trioSweep.ts): this character's
-  // stats and melee with that trio's classes (`factors` for every class), AC as if under the soft cap.
-  const weightsFor = useCallback(
-    (trio: string[], preset: SweepRole, allFactors: Record<string, ClassFactors>): Weights => {
-      const r =
-        preset === 'Custom'
-          ? { ...ROLE_PRESETS.Balanced, ...custom }
-          : preset === 'Melee'
-            ? derivedMelee(ROLE_PRESETS.Melee, meleeSlopes({ monk: trio.includes('mnk'), ...slopeInputs }))
-            : ROLE_PRESETS[preset]
-      const w = rawWeights(r, conversions({ classes: trio, factors: allFactors, ...convInputs }))
-      return { ...w, shieldAc: w.ac }
-    },
-    [slopeInputs, convInputs, custom]
-  )
   // Over the soft cap or not: the game's own Stats window when it has been read (mitigation above
   // the soft cap means over), else the AC calculator.
   const acIn = useMemo(() => (acCaps ? characterAcInputs(sheetStats, acCaps, view.inventory ? wornSummary(view, sheet) : null) : null), [sheetStats, acCaps, view, sheet])
@@ -129,6 +116,36 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
     const r = computeAc(acIn)
     return { over: r.over, mitigation: r.mitigation, cap: r.effCap, from: 'the AC calculator' }
   }, [sheetStats, acIn])
+  // What skill mods work on (Offense through Accuracy, Dodge as avoidance): the Skills and Stats
+  // windows' numbers, the AC calculator's avoidance when the Stats window has not been read.
+  const skillMods = useMemo(() => {
+    const w = sheetStats.window?.values ?? {}
+    const offense = sheetStats.skills[OFFENSE] ?? 0
+    const bestWeapon = Math.max(0, ...WEAPON_SKILLS.map(([id]) => sheetStats.skills[id] ?? 0))
+    return {
+      offense,
+      dodge: sheetStats.skills[DODGE] ?? 0,
+      accuracy: w.Attack?.[1] ?? baseAccuracy(offense, bestWeapon),
+      avoidance: w.AC?.[2] ?? (acIn ? computeAc(acIn).avoidance : 0),
+      targetAvoidance: sheetStats.targetAvoidance
+    }
+  }, [sheetStats, acIn])
+  const conv = useMemo(() => conversions({ classes: sheetStats.classes.filter(Boolean), factors, ...convInputs, skills: skillMods }), [sheetStats, factors, convInputs, skillMods])
+  // Another trio's weights under a role, for the every-trio sweep (core/trioSweep.ts): this character's
+  // stats and melee with that trio's classes (`factors` for every class), AC as if under the soft cap.
+  const weightsFor = useCallback(
+    (trio: string[], preset: SweepRole, allFactors: Record<string, ClassFactors>): Weights => {
+      const r =
+        preset === 'Custom'
+          ? { ...ROLE_PRESETS.Balanced, ...custom }
+          : preset === 'Melee'
+            ? derivedMelee(ROLE_PRESETS.Melee, meleeSlopes({ monk: trio.includes('mnk'), ...slopeInputs }))
+            : ROLE_PRESETS[preset]
+      const w = rawWeights(r, conversions({ classes: trio, factors: allFactors, ...convInputs, skills: skillMods }))
+      return { ...w, shieldAc: w.ac }
+    },
+    [slopeInputs, convInputs, skillMods, custom]
+  )
   const overCap = capMode === 'auto' ? !!acState?.over : capMode === 'over'
   // What a point of gear AC and of shield AC is worth, from the AC model with every truncation (LT-737):
   // 1 under the cap, the class's post-cap multiplier over it, and a shield's lifting the cap too.

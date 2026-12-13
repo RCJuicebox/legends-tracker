@@ -133,7 +133,9 @@ export const PRESETS: Record<string, Weights> = {
     manaRegen: 2,
     endRegen: 1,
     ratio: 0,
-    rangedRatio: 0
+    rangedRatio: 0,
+    offenseMod: 0,
+    dodgeMod: 0
   },
   Tank: {
     ac: 4,
@@ -154,7 +156,9 @@ export const PRESETS: Record<string, Weights> = {
     manaRegen: 0,
     endRegen: 1,
     ratio: 40,
-    rangedRatio: 0
+    rangedRatio: 0,
+    offenseMod: 0,
+    dodgeMod: 0
   },
   Melee: {
     ac: 1,
@@ -175,7 +179,9 @@ export const PRESETS: Record<string, Weights> = {
     manaRegen: 0,
     endRegen: 2,
     ratio: 40,
-    rangedRatio: 0
+    rangedRatio: 0,
+    offenseMod: 0,
+    dodgeMod: 0
   },
   Caster: {
     ac: 0.8,
@@ -196,7 +202,9 @@ export const PRESETS: Record<string, Weights> = {
     manaRegen: 4,
     endRegen: 0,
     ratio: 0,
-    rangedRatio: 0
+    rangedRatio: 0,
+    offenseMod: 0,
+    dodgeMod: 0
   }
 }
 

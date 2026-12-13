@@ -272,7 +272,9 @@ describe('pet gear optimizer', () => {
     manaRegen: 0,
     endRegen: 0,
     ratio: 10,
-    rangedRatio: 0
+    rangedRatio: 0,
+    offenseMod: 0,
+    dodgeMod: 0
   }
   const wearer = { classes: ['shd', 'mnk', 'shm', 'bst', 'war'], race: '', level: 36 }
   const wolf: PetMelee = { damage: 20, delay: 28, bonus: 11, dualWield: 0.55 }

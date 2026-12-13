@@ -301,6 +301,8 @@ export type WeightKey =
   | 'endRegen'
   | 'ratio'
   | 'rangedRatio'
+  | 'offenseMod'
+  | 'dodgeMod'
 
 /** What a point of each item stat is worth; `shieldAc`, set for the secondary hand, is a shield's AC (LT-737). */
 export type Weights = Record<WeightKey, number> & { shieldAc?: number }
@@ -324,7 +326,9 @@ export const WEIGHT_LABELS: Record<WeightKey, string> = {
   manaRegen: 'Mana regen',
   endRegen: 'End regen',
   ratio: 'Weapon ratio',
-  rangedRatio: 'Ranged ratio'
+  rangedRatio: 'Ranged ratio',
+  offenseMod: 'Offense skill %',
+  dodgeMod: 'Dodge skill %'
 }
 
 /** An item's stats as the weights read them. */
@@ -350,7 +354,10 @@ export function statValues(s: ItemStats): Record<WeightKey, number> {
     manaRegen: s.manaRegen,
     endRegen: s.endRegen,
     ratio,
-    rangedRatio: ratio
+    rangedRatio: ratio,
+    // Skill mods as the % they add to the skill (a "(N Max)" on one is not held to).
+    offenseMod: s.skillMods?.Offense ?? 0,
+    dodgeMod: s.skillMods?.Dodge ?? 0
   }
 }
 

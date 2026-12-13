@@ -9,9 +9,15 @@
 //   end per STR/STA/DEX/AGI  the two best endurance factors × the slope ÷ 4 (it averages the four)
 //   offense per STR   ⅔ above 75
 //   avoidance per AGI 8000/36000, raised by melee-avoidance AAs; and AC sum +1 per 20 AGI
+//   Offense skill mod each % adds that share of the Offense skill, and Accuracy is (Offense skill +
+//                     weapon skill + 17) × 1.21: worth the melee damage the hits it adds bring, against
+//                     the target avoidance the Stats page holds (EQEmu's CheckHitChance)
+//   Dodge skill mod   each % adds that share of the Dodge skill, and a dodge is (Dodge skill + 100) / 45 %
+//                     of swings (EQEmu's AvoidDamage): in avoidance, what takes as many swings off, with
+//                     the mob's accuracy taken as about your avoidance (hit about half the time)
 
 import type { Weights } from './gearFinder'
-import { damageBonusPct } from './combatModel'
+import { damageBonusPct, hitChance } from './combatModel'
 
 /** Per class, from the game's Resources/basedata.txt at the character's level. */
 export interface ClassFactors {
@@ -41,6 +47,10 @@ export interface Conversions {
   avoidancePerAgi: number
   /** In gear-AC terms: AGI adds to the AC sum at 1/20, gear AC at 4/3. */
   acPerAgi: number
+  /** Melee damage, %, each % of Offense skill mod adds through Accuracy; 0 without the skills to tell. */
+  damagePctPerOffenseMod: number
+  /** Avoidance each % of Dodge skill mod is worth; 0 without a Dodge skill. */
+  avoidancePerDodgeMod: number
   /** Plain-language notes on what shaped the numbers, for the page to show. */
   notes: string[]
 }
@@ -58,6 +68,8 @@ export function conversions(o: {
   hpBonusPct: number
   /** Melee-avoidance AAs (SPA 172), %. */
   evasionPct: number
+  /** What skill mods work on: the Offense and Dodge skills, Accuracy and your avoidance (the Stats window's), the target's avoidance. */
+  skills?: SkillModInputs
 }): Conversions {
   const f = o.classes.map((c) => ({ c, ...(o.factors[c] ?? { hp: 0, mana: 0, end: 0 }) }))
   const topTwo = (key: 'hp' | 'end') =>
@@ -84,6 +96,11 @@ export function conversions(o: {
     AGI: endFactor * statSlope(o.stats.AGI),
     DEX: endFactor * statSlope(o.stats.DEX)
   }
+  const k = o.skills
+  const damagePctPerOffenseMod = k ? offenseModDamagePct(k) : 0
+  const avoidancePerDodgeMod = k && k.dodge > 0 && k.avoidance > 0 ? ((k.dodge / 100 / 45) * k.avoidance) / 100 : 0
+  if (damagePctPerOffenseMod) notes.push(`+1% Offense skill mod ≈ ${damagePctPerOffenseMod.toFixed(2)}% more melee damage (Accuracy)`)
+  if (avoidancePerDodgeMod) notes.push(`+1% Dodge skill mod ≈ ${avoidancePerDodgeMod.toFixed(2)} avoidance`)
   return {
     hpPerSta,
     manaPerWis,
@@ -92,8 +109,33 @@ export function conversions(o: {
     offensePerStr: o.stats.STR >= 75 ? 2 / 3 : 0,
     avoidancePerAgi: (8000 / 36000) * (1 + o.evasionPct / 100),
     acPerAgi: 1 / 20 / (4 / 3),
+    damagePctPerOffenseMod,
+    avoidancePerDodgeMod,
     notes
   }
+}
+
+export interface SkillModInputs {
+  offense: number
+  dodge: number
+  /** The Attack line's Accuracy. */
+  accuracy: number
+  /** Your own avoidance, the AC line's third number. */
+  avoidance: number
+  targetAvoidance: number
+}
+
+/**
+ * Melee damage, %, that 1% of Offense skill mod adds: the Offense skill points it gives (1% of the skill)
+ * raise Accuracy by 1.21 each, and damage goes as the hit chance, so it is the hit chance's own rise.
+ */
+export function offenseModDamagePct(k: Pick<SkillModInputs, 'offense' | 'accuracy' | 'targetAvoidance'>): number {
+  if (!(k.offense > 0 && k.accuracy > 0 && k.targetAvoidance > 0)) return 0
+  const added = (k.offense / 100) * 1.21
+  const now = hitChance(k.accuracy, k.targetAvoidance)
+  // The closed form's slope, not two truncating rolls a point apart.
+  const slope = k.accuracy >= k.targetAvoidance ? k.targetAvoidance / (2 * k.accuracy * k.accuracy) : 1 / (2 * k.targetAvoidance)
+  return now > 0 ? ((slope * added) / now) * 100 : 0
 }
 
 export type RoleKey =
@@ -244,6 +286,9 @@ export function rawWeights(role: RoleWeights, c: Conversions): Weights {
     manaRegen: role.manaRegen,
     endRegen: role.endRegen,
     ratio: role.ratio,
-    rangedRatio: role.rangedRatio
+    rangedRatio: role.rangedRatio,
+    // Melee damage in the unit weapon ratio weighs it (per 1%); dodges as avoidance.
+    offenseMod: role.ratio * c.damagePctPerOffenseMod,
+    dodgeMod: role.avoidance * c.avoidancePerDodgeMod
   }
 }
