@@ -11,10 +11,11 @@
 //     damage, and the 10-22 patch made pets choose by it too. One with a better ratio than the pet's
 //     own is used outright (damage, delay and bonus damage); one with a worse ratio changes nothing.
 //     The game's new damage maths is unpublished: the swing and bonus here are still EQEmu's.
-//   - A weapon worn on the hands (Celestial Fists) is a weapon for both hands, and a pet swings the
-//     higher ratio (Dan, 2026-12-10: "pets always use the highest ratio"): a pet given the epic and Wu's
-//     Fist x2 hit to Wu's cap (177, the epic's 167) and procced Wu's Lifedraw. Taken here hand by hand:
-//     each hand swings the better of what it holds and the fists.
+//   - A weapon worn on the hands (Celestial Fists) strikes in each hand left empty, as a player's does
+//     since the 2026-12-10 restart: a weapon or shield held takes its hand from it, whatever the
+//     ratios. A pet given the epic holds nothing in Primary or Secondary (Dan, 2026-12-11). The
+//     Arena rule before the restart ("pets always use the highest ratio", Wu's Fist x2 with the epic)
+//     is obsolete.
 //   - Since the 10-22 patch a summoned pet's HP depends on its STA, and its mana on WIS and INT both.
 //     How much is unpublished: a point is taken to buy what it would for a player of the pet's classes.
 // The game shows what a pet wears with `/pet inventory check`; the inventory export does not list it.
@@ -416,21 +417,22 @@ const weaponOf = (p: PetPiece | undefined): PetWeapon | null =>
 /** A weapon worn on the hands (Celestial Fists), as what each empty hand swings with. */
 const fistsOf = (p: PetPiece | undefined): PetWeapon | null => (p && handsWeaponRatio(p.r, p.stats) > 0 ? { damage: p.stats.damage, delay: p.stats.delay, twoHanded: false } : null)
 
-const ratioOf = (w: PetWeapon | null) => (w ? w.damage / w.delay : 0)
-
 /**
- * What each hand swings: the weapon it holds or a weapon worn on the hands, whichever has the higher
- * ratio (a two-hander against the fists in both). `fists` is the hands piece when it wins either hand.
+ * What each hand swings: what it holds, or a weapon worn on the hands in a hand left empty (a
+ * two-hander fills both). Something held takes its hand, a shield included. `fists` is the hands
+ * piece when it strikes in either hand.
  */
 function handWeapons(chosen: PetChoice[]): { main: PetWeapon | null; off: PetWeapon | null; fists?: PetPiece } {
-  const main = weaponOf(chosen.find((c) => c.slot === 'Primary')?.piece)
-  const off = weaponOf(chosen.find((c) => c.slot === 'Secondary')?.piece)
+  const mainPiece = chosen.find((c) => c.slot === 'Primary')?.piece
+  const offPiece = chosen.find((c) => c.slot === 'Secondary')?.piece
+  const main = weaponOf(mainPiece)
+  const off = weaponOf(offPiece)
   const hands = chosen.find((c) => c.slot === 'Hands')?.piece
   const f = fistsOf(hands)
   if (!f) return { main, off }
-  if (main?.twoHanded) return ratioOf(f) > ratioOf(main) ? { main: f, off: f, fists: hands } : { main, off: null }
-  const useMain = ratioOf(f) > ratioOf(main)
-  const useOff = ratioOf(f) > ratioOf(off)
+  if (main?.twoHanded) return { main, off: null }
+  const useMain = !mainPiece
+  const useOff = !offPiece
   return { main: useMain ? f : main, off: useOff ? f : off, ...(useMain || useOff ? { fists: hands } : {}) }
 }
 
@@ -484,7 +486,11 @@ function fits(chosen: PetChoice[], c: PetChoice, capacity: number): boolean {
   const pri = c.slot === 'Primary' ? c.piece : chosen.find((x) => x.slot === 'Primary')?.piece
   const hasSec = c.slot === 'Secondary' || chosen.some((x) => x.slot === 'Secondary')
   const hasShield = isShield(c.piece) || chosen.some((x) => isShield(x.piece))
-  return !(pri && isTwoHanded(pri.r) && (hasSec || hasShield))
+  if (pri && isTwoHanded(pri.r) && (hasSec || hasShield)) return false
+  // A pet wearing a weapon on its hands (Celestial Fists) holds nothing in Primary or Secondary (Dan, 2026-12-11).
+  const all = [...chosen, c]
+  const fistsOn = all.some((x) => x.slot === 'Hands' && fistsOf(x.piece))
+  return !(fistsOn && all.some((x) => x.slot === 'Primary' || x.slot === 'Secondary'))
 }
 
 /**
