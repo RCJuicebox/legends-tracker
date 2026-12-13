@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conversions, derivedMelee, meleeSlopes, offenseModDamagePct, rawWeights, ROLE_PRESETS, statSlope } from '../../src/core/statValue'
+import { atOffense, conversions, derivedMelee, meleeSlopes, offenseModDamagePct, rawWeights, ROLE_PRESETS, statSlope } from '../../src/core/statValue'
 import { isTwoHanded, restrictions, score, statValues } from '../../src/core/gearFinder'
 import { hitChance } from '../../src/core/combatModel'
 import { parseStatsBlock } from '../../src/core/inventory'
@@ -42,6 +42,19 @@ describe('skill mods', () => {
     const after = 1 - 467 / (2 * (516 + 2.541))
     expect(offenseModDamagePct(skills)).toBeCloseTo(((after - now) / now) * 100, 2)
     expect(offenseModDamagePct({ ...skills, offense: 0 })).toBe(0)
+  })
+
+  it("takes Offense at the trio's cap, Accuracy moving with it", () => {
+    // 210 now, 252 the cap: 42 more skill is 50.82 more Accuracy.
+    const at = atOffense(skills, 252)
+    expect(at.offense).toBe(252)
+    expect(at.accuracy).toBeCloseTo(516 + 42 * 1.21, 5)
+    // 1% is 2.52 skill now, on a higher Accuracy whose next hits are worth less: a little lower here.
+    const acc = 516 + 42 * 1.21
+    const now = 1 - 467 / (2 * acc)
+    expect(offenseModDamagePct(at)).toBeCloseTo(((1 - 467 / (2 * (acc + 2.52 * 1.21)) - now) / now) * 100, 2)
+    // No cap known: the skill as it is.
+    expect(atOffense(skills, 0)).toBe(skills)
   })
 
   it('values Dodge skill mod as the avoidance that takes as many swings off', () => {

@@ -17,7 +17,7 @@
 //                     the mob's accuracy taken as about your avoidance (hit about half the time)
 
 import type { Weights } from './gearFinder'
-import { damageBonusPct, hitChance } from './combatModel'
+import { damageBonusPct } from './combatModel'
 
 /** Per class, from the game's Resources/basedata.txt at the character's level. */
 export interface ClassFactors {
@@ -126,16 +126,26 @@ export interface SkillModInputs {
 }
 
 /**
+ * The skill-mod inputs at another Offense skill (the trio's cap): Accuracy moves with it, 1.21 a point,
+ * from what the Stats window read at the skill the character has now.
+ */
+export function atOffense(k: SkillModInputs, offense: number): SkillModInputs {
+  return offense > 0 ? { ...k, offense, accuracy: k.accuracy + (offense - k.offense) * 1.21 } : k
+}
+
+/**
  * Melee damage, %, that 1% of Offense skill mod adds: the Offense skill points it gives (1% of the skill)
  * raise Accuracy by 1.21 each, and damage goes as the hit chance, so it is the hit chance's own rise.
  */
 export function offenseModDamagePct(k: Pick<SkillModInputs, 'offense' | 'accuracy' | 'targetAvoidance'>): number {
   if (!(k.offense > 0 && k.accuracy > 0 && k.targetAvoidance > 0)) return 0
   const added = (k.offense / 100) * 1.21
-  const now = hitChance(k.accuracy, k.targetAvoidance)
-  // The closed form's slope, not two truncating rolls a point apart.
-  const slope = k.accuracy >= k.targetAvoidance ? k.targetAvoidance / (2 * k.accuracy * k.accuracy) : 1 / (2 * k.targetAvoidance)
-  return now > 0 ? ((slope * added) / now) * 100 : 0
+  // hitChance's closed form, unrounded (Accuracy here is a share of a point, not a roll) with its slope.
+  const A = k.accuracy
+  const D = k.targetAvoidance
+  const now = A >= D ? 1 - D / (2 * A) : A / (2 * D)
+  const slope = A >= D ? D / (2 * A * A) : 1 / (2 * D)
+  return ((slope * added) / now) * 100
 }
 
 export type RoleKey =

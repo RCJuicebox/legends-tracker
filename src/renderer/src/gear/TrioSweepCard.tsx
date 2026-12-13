@@ -4,6 +4,7 @@ import { useInvoke } from '../hooks'
 import { remember, useRemembered } from '../remember'
 import { CLASS_TABLE } from '../../../shared/game/classes'
 import { num } from '../../../core/format'
+import { OFFENSE } from '../../../core/combatModel'
 import { itemKey, parseStatsBlock } from '../../../core/inventory'
 import { isShownItem } from '../../../core/shownItems'
 import { isMergeSpare, storageMarksOf } from '../../../core/storageMarks'
@@ -176,15 +177,18 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
     // Each class's swing skills, for how much each hand's weapon counts per trio; Ambidexterity is the
     // character's own, and "best ratio first" as Gear's page has it.
     const swing: Record<string, SwingCaps> = {}
+    // Each class's Offense cap: a trio's skill mods are weighed at the best of its three.
+    const offense: Record<string, number> = {}
     for (const c of CLASS_TABLE) {
       const own = await act('stats:caps', [c.id], SWEEP_LEVEL)
       if (!own) return
       swing[c.id] = swingCapsOf(own.skills)
+      offense[c.id] = own.skills.find((k) => k.id === OFFENSE)?.cap ?? 0
     }
     const scale = (m.weaponHands?.main ?? 1) / (m.hands?.main ?? 1)
     const base: SweepJob[] = allTrios().flatMap((trio) => {
       const hands = trioHands(trio, swing, m.hands?.ambidexterity ?? 0, scale)
-      return roles.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors), hands }))
+      return roles.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors, Math.max(0, ...trio.map((c) => offense[c] ?? 0))), hands }))
     })
     const fullJobs = base.map((j) => ({ ...j, merge: SWEEP_PASSES.full }))
     const nowJobs = base.map((j) => ({ ...j, merge: SWEEP_PASSES.now }))
