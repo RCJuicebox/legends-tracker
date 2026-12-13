@@ -30,6 +30,7 @@ import {
   type EpicState,
   type EpicTally
 } from './core'
+import { arteReader, arteViews, emptyArteTally, joinArteTallies, type ArteTally, type ArteView } from './artes'
 import { beforeCopy, dropsOf, killCue, lootCue, slainMob, wantedBy } from './cue'
 import { hereCue, wantedHere } from './here'
 
@@ -53,6 +54,14 @@ const epicConsumer: HistoryConsumer<EpicTally> = {
 
 const EPIC_KEY = 'epicItems'
 
+/** Each stretch of log's Arte task lines (Goals › Quests › Artes). */
+const arteConsumer: HistoryConsumer<ArteTally> = {
+  version: 1,
+  empty: emptyArteTally,
+  reader: arteReader
+}
+const ARTE_KEY = 'arteRuns'
+
 /** The module each kind of list is, by its page id: Goals › Epics, and Goals › Quests (the spell and gear quests; its id is still 'spellquests'). */
 const MODULE_KINDS: readonly (readonly ['epics' | 'spellquests', EpicList['kind']])[] = [
   ['epics', 'epic'],
@@ -74,7 +83,7 @@ type HereRows = NonNullable<AchievementTrack['epics']>['rows']
 export class EpicTracker implements AppFeature {
   readonly id = 'epics'
   readonly modules = ['epics', 'spellquests'] as const
-  static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = { [EPIC_KEY]: epicConsumer }
+  static readonly consumers: Readonly<Record<string, HistoryConsumer<unknown>>> = { [EPIC_KEY]: epicConsumer, [ARTE_KEY]: arteConsumer }
   /** By character key. */
   private readonly file: JsonFile<EpicsFile>
   /** The drop cues in hand, one after another as their lines came. */
@@ -134,6 +143,7 @@ export class EpicTracker implements AppFeature {
       return character
     }
     handle('epics:state', async (character) => this.pageState(ctx, check(character)))
+    handle('epics:artes', async (character) => this.artes(ctx, check(character)))
     // A step ticked off by hand (handed in, made, or had before the log began), or not.
     handle('epics:tick', async (character, key, on) => {
       const c = check(character)
@@ -281,6 +291,11 @@ export class EpicTracker implements AppFeature {
    */
   cuesSaid(): Promise<void> {
     return this.cued
+  }
+
+  /** Goals › Quests › Artes: each Arte's steps, with what the character's logs say is done. */
+  private async artes(ctx: AppContext, character: string): Promise<ArteView[]> {
+    return arteViews(joinArteTallies(everyStretch(await this.history.get<ArteTally>(ARTE_KEY, ctx.historyOf(character)))))
   }
 
   private async tally(ctx: AppContext, character: string): Promise<EpicTally> {

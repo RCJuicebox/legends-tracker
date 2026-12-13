@@ -20,6 +20,7 @@ import type { SlayerMap, SlayerMark } from '../features/slayer/spawns'
 import type { HunterPlanData } from '../features/hunter/core'
 import type { SkyState } from '../features/sky/core'
 import type { EpicState } from '../features/epics/core'
+import type { ArteView } from '../features/epics/artes'
 import type { CollectionState } from '../features/collections/core'
 import type { WorldMapData } from '../features/worldmap/core'
 import type { CrawlData } from '../features/crawl/core'
@@ -578,6 +579,8 @@ export interface Invokes {
   'crawl:zoneXp': (character: string, anchor: 'classic' | 'open') => ZoneXpData
   /** What Goals › Epics shows for a character: the epic pieces its logs and inventory export count, the steps ticked off and its corrections. */
   'epics:state': (character: string) => EpicState
+  /** Goals › Quests › Artes: each Arte task's kills in order, with those the character's logs show done. */
+  'epics:artes': (character: string) => ArteView[]
   /** Ticks a step off by hand (by its tick key, "class|step"), or unticks it; the state after. */
   'epics:tick': (character: string, key: string, on: boolean) => EpicState
   /** Says how many of an item the character holds: kept as a correction to the log's count; the state after. */
@@ -894,6 +897,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'crawl:xp': true,
   'crawl:zoneXp': true,
   'epics:state': true,
+  'epics:artes': true,
   'epics:tick': true,
   'epics:have': true,
   'epics:zoneAlert': true,

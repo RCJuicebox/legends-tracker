@@ -2,13 +2,15 @@ import { Tabs } from '../../renderer/src/components/ui'
 import { useRemembered } from '../../renderer/src/remember'
 import { GEAR_QUESTS, SPELL_QUESTS } from './core'
 import { ChecklistPage, checklistParts, type ChecklistPageConfig } from './page'
+import { Artes } from './artePage'
 
 // Goals › Quests (an optional module of its own, Settings › Modules; its id is still 'spellquests', so
 // the switch and the choices kept before it was renamed carry over): a tab each for the quests that
 // give a class spell and those that give gear, each list a checklist like an epic's, from the counts
 // and ticks the Epics module keeps. Spell Quests are the five class spells a quest gives (Tashania,
 // Ice Comet, Divine Might, Life Leech, Call of Flame); it opens on every class's, and the class pick
-// narrows them to the character's. Gear Quests are for every class, so they have no class pick.
+// narrows them to the character's. Gear Quests are for every class, so they have no class pick. Artes
+// are Kunark's three Arte tasks, with a route through them (artePage.tsx).
 
 /** The classes a spell quest is for, as a sentence ends: "an Enchanter, a Wizard, … and a Ranger". */
 const SPELL_CLASSES = SPELL_QUESTS.map((q) => `${/^[AEIOU]/.test(q.cls) ? 'an' : 'a'} ${q.cls}`)
@@ -64,11 +66,12 @@ const GEAR: ChecklistPageConfig = {
   empty: () => (GEAR_QUESTS.length ? 'No gear quest matches.' : 'No gear quest yet.')
 }
 
-type QuestTab = 'spell' | 'gear'
+type QuestTab = 'spell' | 'gear' | 'artes'
 
 const TABS: [QuestTab, string][] = [
   ['spell', 'Spell Quests'],
-  ['gear', 'Gear Quests']
+  ['gear', 'Gear Quests'],
+  ['artes', 'Artes']
 ]
 
 export function Quests() {
@@ -81,6 +84,7 @@ export function Quests() {
       <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>
     </>
   )
+  if (tab === 'artes') return <Artes tabs={tabs} />
   // Each tab its own page state: its view, filter and count source are kept apart.
   return <ChecklistPage key={tab} config={tab === 'gear' ? GEAR : SPELLS} tabs={tabs} />
 }
