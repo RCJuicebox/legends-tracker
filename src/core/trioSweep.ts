@@ -290,6 +290,12 @@ export interface SweepResult {
   judged: string[]
   /** Names that stay, and why: the first trio and role whose set wears them, a pet's, or a best focus. */
   keep: Record<string, string>
+  /** How many trio-and-role combinations' best sets wear each name, in either pass (none: not worn by any); missing from a check run before 2026-12-12. */
+  combos?: Record<string, number>
+  /** How many trios wear each name, under any role. */
+  trios?: Record<string, number>
+  /** The trio-and-role combinations searched (each in both passes). */
+  combosTotal?: number
   /** The pets dressed, by summoning spell (none when their pages could not be read). */
   pets?: string[]
 }
@@ -310,14 +316,60 @@ export function sweepResult(
   moreSearches = 0
 ): SweepResult {
   const keep: Record<string, string> = {}
+  // Per name, the trio-and-role combinations and the trios whose sets wear it: a combination counts once, whichever pass wears it.
+  const combosOf = new Map<string, Set<string>>()
+  const triosOf = new Map<string, Set<string>>()
+  const worn = (name: string, trio: string, combo: string) => {
+    combosOf.set(name, (combosOf.get(name) ?? new Set()).add(combo))
+    triosOf.set(name, (triosOf.get(name) ?? new Set()).add(trio))
+  }
   uses.forEach((u, k) => {
     const why = `${trioName(jobs[k].trio)}'s best set wears it (${[jobs[k].role, jobs[k].merge].filter(Boolean).join(', ')})`
-    for (const i of u.pieces) keep[input.pieces[i].item.name] ??= why
-    for (const i of u.exaltations) keep[input.exaltations[i].item.name] ??= why
+    const trio = jobs[k].trio.join(',')
+    const combo = `${trio}|${jobs[k].role}`
+    for (const i of u.pieces) {
+      keep[input.pieces[i].item.name] ??= why
+      worn(input.pieces[i].item.name, trio, combo)
+    }
+    for (const i of u.exaltations) {
+      keep[input.exaltations[i].item.name] ??= why
+      worn(input.exaltations[i].item.name, trio, combo)
+    }
   })
   for (const m of keepers) for (const [name, k] of m) keep[name] ??= k.why
   const judged = [...new Set([...input.pieces.map((p) => p.item.name), ...input.exaltations.map((e) => e.item.name)])].sort()
-  return { version: 1, at, fingerprint: sweepFingerprint(input), searches: jobs.length + moreSearches, judged, keep }
+  const count = (m: Map<string, Set<string>>) => Object.fromEntries([...m].map(([name, set]) => [name, set.size]))
+  const combosTotal = new Set(jobs.map((j) => `${j.trio.join(',')}|${j.role}`)).size
+  return {
+    version: 1,
+    at,
+    fingerprint: sweepFingerprint(input),
+    searches: jobs.length + moreSearches,
+    judged,
+    keep,
+    combos: count(combosOf),
+    trios: count(triosOf),
+    combosTotal
+  }
+}
+
+/** A row of Gear › What stays: a kept item, how many combinations and trios wear it, and why it stays. */
+export interface StayRow {
+  name: string
+  combos: number
+  trios: number
+  why: string
+}
+
+/** Every kept item of `owned`, most-worn first (by combinations, then trios, then name); one row a name. */
+export function stayRows(sweep: SweepResult, owned: Iterable<string>): StayRow[] {
+  const rows = new Map<string, StayRow>()
+  for (const name of owned) {
+    const why = sweep.keep[name]
+    if (why === undefined || rows.has(name)) continue
+    rows.set(name, { name, combos: sweep.combos?.[name] ?? 0, trios: sweep.trios?.[name] ?? 0, why })
+  }
+  return [...rows.values()].sort((a, b) => b.combos - a.combos || b.trios - a.trios || a.name.localeCompare(b.name))
 }
 
 /** What an epic, class spell or gear quest takes or gives stays (Dan, 2026-12-07: "exclude items that are used in Epic quests"); `usesOf` names the quests. */

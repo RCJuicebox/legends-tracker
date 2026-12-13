@@ -26,6 +26,7 @@ import {
   runSweepJobs,
   sweepFingerprint,
   sweepResult,
+  stayRows,
   swingCapsOf,
   trioHands,
   trioName,
@@ -93,6 +94,24 @@ describe('runSweepJobs and sweepResult', () => {
     expect(r2.fingerprint).toBe(sweepFingerprint(input))
     expect(readSweep(JSON.parse(JSON.stringify(r2)))).toEqual(r2)
     expect(readSweep({ version: 2 })).toBeNull()
+  })
+
+  it('counts the combinations and trios whose sets wear each item, a combination once over both passes', () => {
+    const uses = runSweepJobs(input, jobs)
+    // The same three searched again as a second pass: no combination counts twice.
+    const twice = [...jobs, ...jobs.map((j) => ({ ...j, merge: 'as merged now' }))]
+    const r = sweepResult(input, twice, [...uses, ...uses], [new Map([['Old Ring', { why: 'a pet wears it' }]])], 5)
+    expect(r.combosTotal).toBe(3)
+    expect(r.combos).toEqual({ 'Charm A': 3, 'Charm B': 3, 'Warrior Belt': 1, 'Wizard Belt': 1, 'Weak Belt': 1 })
+    expect(r.trios?.['Charm A']).toBe(3)
+    // What stays: owned names only, most-worn first, a name once; one kept for another reason counts none.
+    expect(stayRows(r, ['Weak Belt', 'Charm B', 'Old Ring', 'Charm B', 'Warrior Belt', 'Unjudged']).map((x) => [x.name, x.combos, x.trios])).toEqual([
+      ['Charm B', 3, 3],
+      ['Warrior Belt', 1, 1],
+      ['Weak Belt', 1, 1],
+      ['Old Ring', 0, 0]
+    ])
+    expect(stayRows(r, ['Old Ring'])[0].why).toBe('a pet wears it')
   })
 })
 

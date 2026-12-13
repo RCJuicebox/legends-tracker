@@ -29,7 +29,7 @@ import { CHARMS, HANDS, LEFT, MAX_MERGE, MergePips, MergePlus, RIGHT, SLOT_NAMES
 
 type Filter = 'all' | 'worn' | 'bags' | 'bank' | 'keyring'
 
-type GearTab = 'sheet' | 'effects' | 'finder' | 'optimize' | 'sweep' | 'pet' | 'sim'
+type GearTab = 'sheet' | 'effects' | 'finder' | 'optimize' | 'sweep' | 'kept' | 'pet' | 'sim'
 
 const TABS: [GearTab, string][] = [
   ['sheet', 'Character sheet'],
@@ -37,6 +37,7 @@ const TABS: [GearTab, string][] = [
   ['finder', 'Upgrade finder'],
   ['optimize', 'Gear optimiser'],
   ['sweep', 'What can go'],
+  ['kept', 'What stays'],
   ['pet', 'Pet'],
   ['sim', '+11 simulator']
 ]
