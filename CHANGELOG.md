@@ -2,6 +2,11 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.44.0 (2026-12-13)
+
+- **Goals › Quests › Artes.** A new tab lists the six kills of Arte of the Summoner, Arte of the Triumvirate and Arte of the Unyielding in order, with each kill's zone and where it is known from. Your logs tick off the steps you have done. A step nobody has listed yet is filled in with the zone and mob your log saw. For your current step, type in the zone your task window shows. A route over the Artes you pick visits the fewest zones that finish them all, each in its own order: where two Artes need the same zone next, one visit does both. Triumvirate's last four kills are not known yet.
+- **Gear weighs Offense and Dodge skill mods.** An item's "Skill Mod" line now counts in its score. Offense is valued through the extra hits its Accuracy gives, and Dodge through the swings it avoids, each taken at the trio's skill cap for the level. Gear › What can go and What stays use each trio's own caps.
+
 ## 2.43.0 (2026-12-12)
 
 - **Pick the roles What can go judges by.** Chips on Gear › What can go choose the roles each trio is weighed under: Balanced, Tank, Melee, Caster and Custom, the weights you set on the Gear optimiser. The four presets start on and Custom off; at least one stays on. If you change them after a check, a notice asks you to check again, and What stays counts by the roles the check used.
