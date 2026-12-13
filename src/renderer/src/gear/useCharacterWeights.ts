@@ -6,7 +6,7 @@ import { acWorth, characterAcInputs } from '../../../core/statsModel'
 import { computeAc } from '../../../core/acModel'
 import { wornSummary } from '../../../core/wornGear'
 import { handWeights, type HandWeights, type Wearer, type Weights } from '../../../core/gearFinder'
-import { atOffense, conversions, derivedMelee, meleeSlopes, rawWeights, ROLE_PRESETS, type ClassFactors, type RoleWeights, type SkillModInputs } from '../../../core/statValue'
+import { atCaps, conversions, derivedMelee, meleeSlopes, rawWeights, ROLE_PRESETS, type ClassFactors, type RoleWeights, type SkillModInputs } from '../../../core/statValue'
 import type { SweepRole } from '../../../core/trioSweep'
 import { aaTotal } from '../../../core/aa'
 import {
@@ -118,8 +118,10 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
   }, [sheetStats, acIn])
   // What skill mods work on (Offense through Accuracy, Dodge as avoidance): the Skills and Stats
   // windows' numbers, the AC calculator's avoidance when the Stats window has not been read. Offense
-  // is taken at the trio's cap for the level (Dan, 2026-12-12), Accuracy with it.
-  const offenseCap = capsQ.data?.skills.find((k) => k.id === OFFENSE)?.cap ?? 0
+  // and Dodge are taken at the trio's caps for the level (Dan, 2026-12-12), Accuracy with Offense.
+  const capOf = (id: number) => capsQ.data?.skills.find((k) => k.id === id)?.cap ?? 0
+  const offenseCap = capOf(OFFENSE)
+  const dodgeCap = capOf(DODGE)
   const skillsNow = useMemo<SkillModInputs>(() => {
     const w = sheetStats.window?.values ?? {}
     const offense = sheetStats.skills[OFFENSE] ?? 0
@@ -132,20 +134,20 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
       targetAvoidance: sheetStats.targetAvoidance
     }
   }, [sheetStats, acIn])
-  const skillMods = useMemo(() => atOffense(skillsNow, offenseCap), [skillsNow, offenseCap])
+  const skillMods = useMemo(() => atCaps(skillsNow, { offense: offenseCap, dodge: dodgeCap }), [skillsNow, offenseCap, dodgeCap])
   const conv = useMemo(() => conversions({ classes: sheetStats.classes.filter(Boolean), factors, ...convInputs, skills: skillMods }), [sheetStats, factors, convInputs, skillMods])
   // Another trio's weights under a role, for the every-trio sweep (core/trioSweep.ts): this character's
   // stats and melee with that trio's classes (`factors` for every class), AC as if under the soft cap,
-  // Offense at that trio's cap.
+  // Offense and Dodge at that trio's caps.
   const weightsFor = useCallback(
-    (trio: string[], preset: SweepRole, allFactors: Record<string, ClassFactors>, trioOffenseCap = 0): Weights => {
+    (trio: string[], preset: SweepRole, allFactors: Record<string, ClassFactors>, trioCaps = { offense: 0, dodge: 0 }): Weights => {
       const r =
         preset === 'Custom'
           ? { ...ROLE_PRESETS.Balanced, ...custom }
           : preset === 'Melee'
             ? derivedMelee(ROLE_PRESETS.Melee, meleeSlopes({ monk: trio.includes('mnk'), ...slopeInputs }))
             : ROLE_PRESETS[preset]
-      const w = rawWeights(r, conversions({ classes: trio, factors: allFactors, ...convInputs, skills: atOffense(skillsNow, trioOffenseCap) }))
+      const w = rawWeights(r, conversions({ classes: trio, factors: allFactors, ...convInputs, skills: atCaps(skillsNow, trioCaps) }))
       return { ...w, shieldAc: w.ac }
     },
     [slopeInputs, convInputs, skillsNow, custom]

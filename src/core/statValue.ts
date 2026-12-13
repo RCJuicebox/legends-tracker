@@ -126,11 +126,14 @@ export interface SkillModInputs {
 }
 
 /**
- * The skill-mod inputs at another Offense skill (the trio's cap): Accuracy moves with it, 1.21 a point,
- * from what the Stats window read at the skill the character has now.
+ * The skill-mod inputs at the trio's caps (Dan, 2026-12-12): Offense and Dodge each at its cap when
+ * known, Accuracy moving with Offense at 1.21 a point from what the Stats window read at the skill the
+ * character has now.
  */
-export function atOffense(k: SkillModInputs, offense: number): SkillModInputs {
-  return offense > 0 ? { ...k, offense, accuracy: k.accuracy + (offense - k.offense) * 1.21 } : k
+export function atCaps(k: SkillModInputs, caps: { offense: number; dodge: number }): SkillModInputs {
+  const offense = caps.offense > 0 ? { offense: caps.offense, accuracy: k.accuracy + (caps.offense - k.offense) * 1.21 } : {}
+  const dodge = caps.dodge > 0 ? { dodge: caps.dodge } : {}
+  return caps.offense > 0 || caps.dodge > 0 ? { ...k, ...offense, ...dodge } : k
 }
 
 /**
