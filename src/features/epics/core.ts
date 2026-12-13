@@ -4,7 +4,7 @@ import { addItemTally, emptyItemTally, readItemLine, type ItemTally } from '../.
 import type { LogLine } from '../../core/logLine'
 import type { Inventory } from '../../shared/character'
 import { SPELL_QUEST_DATA } from './spellQuests'
-import { GEAR_QUEST_DATA, walkName, walkTree } from './gearQuests'
+import { GEAR_QUEST_DATA, walkName, walkTree, type GearQuestData } from './gearQuests'
 
 // Goals › Epics (an optional module): what to keep for every class's epic quest, pre-Kunark, as the
 // eqlwiki's "Epic Items To Keep" checklist by Manlaan lists it (scripts/epic-items.mjs builds
@@ -121,8 +121,8 @@ export const SPELL_QUESTS: readonly EpicList[] = SPELL_QUEST_DATA.map((q) => ({
   steps: q.steps
 }))
 
-/** The gear quests, a list each, for every class. */
-export const GEAR_QUESTS: readonly EpicList[] = GEAR_QUEST_DATA.map((q) => ({
+/** A gear quest as a list, for every class. */
+export const gearQuestList = (q: GearQuestData): EpicList => ({
   cls: ANY_CLASS,
   key: q.reward,
   kind: 'gear',
@@ -130,7 +130,10 @@ export const GEAR_QUESTS: readonly EpicList[] = GEAR_QUEST_DATA.map((q) => ({
   gear: { name: q.reward },
   walk: q.parts.map((p) => ({ page: p.page, level: p.level, intro: p.intro, steps: p.steps.map(walkName) })),
   steps: walkTree(q.parts)
-}))
+})
+
+/** The gear quests, a list each. */
+export const GEAR_QUESTS: readonly EpicList[] = GEAR_QUEST_DATA.map(gearQuestList)
 
 /** Every list: the epics, then the spell quests, then the gear quests. */
 export const EPIC_LISTS: readonly EpicList[] = [...EPIC_CLASSES, ...SPELL_QUESTS, ...GEAR_QUESTS]
@@ -155,7 +158,7 @@ export const EPIC_KEYS: ReadonlySet<string> = new Set(
 /** Whether an item is one a step takes or gives: the only ones a correction is kept for. */
 export const isEpicItem = (name: string): boolean => EPIC_KEYS.has(itemKey(name))
 
-/** Each item's lists, by item key: "the Monk epic", "the Shaman spell quest (Cannibalize II)", "the Spirit Wracked Cord quest". */
+/** Each item's lists, by item key: "the Monk epic", "the Shaman spell quest (Cannibalize II)", "the Spirit Wracked Cord quest" (a gear quest). */
 const USES: ReadonlyMap<string, string[]> = (() => {
   const out = new Map<string, string[]>()
   for (const c of EPIC_LISTS) {

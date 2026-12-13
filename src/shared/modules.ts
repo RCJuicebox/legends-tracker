@@ -287,7 +287,7 @@ export const MODULES = [
     defaultOn: false,
     channels: ['epics:'],
     summary:
-      'Quests, a tab for each kind: Spell Quests, the five class spells a quest gives (Tashania, Ice Comet, Divine Might, Life Leech, Call of Flame), every class’s by default; Gear Quests, the quest chains that give gear any class may wear (the Spirit Wracked Cord). Every step of each with how many of each piece you hold from your log and inventory export; Targets says where to hunt for the rest.',
+      'Quests, a tab for each kind: Spell Quests, the five class spells a quest gives (Tashania, Ice Comet, Divine Might, Life Leech, Call of Flame), every class’s by default; Gear Quests, the quest chains that give gear any class may wear (none in game yet). Every step of each with how many of each piece you hold from your log and inventory export; Targets says where to hunt for the rest.',
     stops: 'Its page, the drop and zone cues, and “Wanted here” on the achievements overlay. The pieces stop being counted once Epics is off too.'
   },
   {

@@ -231,12 +231,14 @@ export function withWeaponFix(item: CatalogItem): CatalogItem {
  * tags or not. Each with who says so; take one off once it is seen in game (a drop, a link, a log line).
  */
 const NOT_IN_GAME: { match: RegExp; source: string }[] = [
-  // The Spirit Wracked Cord chain, all three rewards. Its quest pages went from Chardok Revamp Era to
-  // Kunark Era on 2026-12-10, but none of it is live: no log line (this PC's or the others'), and no
-  // eqlegendstools or SEQO record of the items, Warlord Skargus or the quest givers' hand-ins.
-  { match: /^Spirit Wracked Cord$/i, source: 'Dan, 2026-12-11: the quest is not in game' },
+  // The Spirit Wracked Cord chain's first two rewards. Its quest pages went from Chardok Revamp Era to
+  // Kunark Era on 2026-12-10, but the quests are not live: no log line, eqlegendstools or SEQO record of
+  // the hand-ins. The Cord itself is in game, dropped by Grand Lorekeeper Kino Shai`din (Dan, 12-11).
   { match: /^Regal Band of Bathezid$/i, source: 'Dan, 2026-12-11: part 2 of the chain, not in game' },
-  { match: /^Di'Zok Signet of Service$/i, source: 'Dan, 2026-12-11: part 1 of the chain, not in game' }
+  { match: /^Di'Zok Signet of Service$/i, source: 'Dan, 2026-12-11: part 1 of the chain, not in game' },
+  // A Kunark quest reward on eqlwiki (Range, no drop source); no eqlegendstools or SEQO record, and no
+  // log line or inventory export of this PC's has it.
+  { match: /^Essence Lens$/i, source: 'Dan, 2026-12-11: not in game' }
 ]
 
 /** Whether the game has the item, as far as NOT_IN_GAME knows. */

@@ -167,8 +167,9 @@ describe('race lines the wiki has wrong', () => {
 })
 
 describe('items not in game', () => {
-  it("leaves out the Spirit Wracked Cord chain's three rewards, not its pieces", () => {
-    for (const title of ['Spirit Wracked Cord', 'Regal Band of Bathezid', "Di'Zok Signet of Service"]) expect(inGame({ title })).toBe(false)
+  it('leaves out the Cord chain quest rewards the game does not have, not the Cord (a drop) or its pieces', () => {
+    for (const title of ['Regal Band of Bathezid', "Di'Zok Signet of Service", 'Essence Lens']) expect(inGame({ title })).toBe(false)
+    expect(inGame({ title: 'Spirit Wracked Cord' })).toBe(true)
     for (const title of ['Spirit Wracked Urn', 'Undead Dragon Sinew', 'Green Goblin Skin']) expect(inGame({ title })).toBe(true)
   })
 })

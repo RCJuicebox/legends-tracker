@@ -6,18 +6,20 @@ import {
   epicUsesOf,
   everyStep,
   GEAR_QUESTS,
+  gearQuestList,
   isEpicItem,
-  isTick,
   stepName,
-  tickKey,
   type EpicState
 } from '../../../src/features/epics/core'
 import { classViews, everyView, itemRows, listName, pickClasses, targets, type StepView } from '../../../src/features/epics/views'
 import { dropsOf, lootCue, wantedBy } from '../../../src/features/epics/cue'
 import { wantedHere } from '../../../src/features/epics/here'
+import { CORD_CHAIN } from './cordChain'
 
 // Goals › Quests' gear quests: a quest chain that gives a piece of gear any class may wear, as a list
 // like an epic's, counted, ticked, wanted and cued the same way, whatever the character's classes.
+// There are none in game for now; the Spirit Wracked Cord chain they had (cordChain.ts) walks the
+// machinery through.
 
 const state = (p: Partial<EpicState> = {}): EpicState => ({
   character: 'Kelwyn_neriak',
@@ -28,15 +30,27 @@ const state = (p: Partial<EpicState> = {}): EpicState => ({
   exported: null,
   ...p
 })
-const cord = GEAR_QUESTS.find((q) => q.key === 'Spirit Wracked Cord')!
+const cord = gearQuestList(CORD_CHAIN)
 const find = (views: readonly StepView[], name: string): StepView => everyView(views).find((v) => v.name === name)!
 
 describe('the gear quests', () => {
+  it('has none in game: the Spirit Wracked Cord chain came off (its quests are not in game, the Cord drops)', () => {
+    expect(GEAR_QUESTS).toEqual([])
+    expect(EPIC_LISTS.some((c) => c.kind === 'gear')).toBe(false)
+    expect(pickClasses({ cls: 'all' }, [], 'gear')).toEqual([])
+    expect(itemRows('gear')).toEqual([])
+    // Nothing of the chain is counted, wanted, cued or kept for it.
+    for (const item of ['Regal Band of Bathezid', "Drogan Warlord's Insignia", 'Green Goblin Skin', 'Spirit Wracked Cord']) expect(isEpicItem(item)).toBe(false)
+    expect(epicUsesOf('Regal Band of Bathezid')).toEqual([])
+    expect(wantedBy(state(), 'Spirit Wracked Urn')).toEqual([])
+    expect(dropsOf('Warlord Skargus')).toEqual([])
+    expect(wantedHere(state(), 'The Ruins of Old Sebilis', ['gear'])).toEqual([])
+  })
+
   it('are lists for every class, the gear what finishes each, its chain of pages in order', () => {
     expect(cord).toMatchObject({ kind: 'gear', cls: ANY_CLASS, epic: ['Spirit Wracked Cord'] })
     expect(cord.walk?.map((p) => p.page)).toEqual(["Di'Zok Signet of Service Quest", 'Regal Band of Bathezid Quest', 'Spirit Wracked Cord Quest'])
     expect(cord.steps[0].item).toBe('Spirit Wracked Cord')
-    expect(new Set(EPIC_LISTS.map((c) => c.key)).size).toBe(EPIC_LISTS.length)
     const names = everyStep(cord.steps).map(stepName)
     expect(new Set(names).size).toBe(names.length)
     expect(everyStep(cord.steps).every((s) => s.how && s.qty >= 1)).toBe(true)
@@ -82,25 +96,10 @@ describe('the gear quests', () => {
       reached: false
     })
     expect(v.done).toBe(false)
-    expect(isEpicItem('Green Goblin Skin')).toBe(true)
-    expect(wantedBy(s, 'Green Goblin Skin', ['gear'])).toEqual([])
-    expect(itemRows('gear').find((r) => r.name === 'Mt. Death Mineral Salts')?.how).toBe('Hand in for Warmly with the Brood of Di`Zok')
   })
 
-  it('counts its pieces and ticks, and names its uses', () => {
-    expect(isEpicItem('Regal Band of Bathezid')).toBe(true)
-    expect(isEpicItem("Drogan Warlord's Insignia")).toBe(true)
-    expect(isTick(tickKey('Spirit Wracked Cord', cord.steps[0].parts[1]))).toBe(true)
-    expect(epicUsesOf('Regal Band of Bathezid')).toEqual(['the Spirit Wracked Cord quest'])
+  it('is named by its reward', () => {
     expect(listName(cord)).toBe('Spirit Wracked Cord')
-  })
-
-  it('is picked whatever classes are ticked or the character has', () => {
-    expect(pickClasses({ cls: 'mine' }, ['Shadow Knight'], 'gear')).toEqual([cord])
-    expect(pickClasses({ cls: [] }, [], 'gear')).toEqual([cord])
-    expect(pickClasses({ cls: 'Wizard' }, [], 'gear')).toEqual([cord])
-    // Nor does it come into the epics or the spell quests.
-    expect(pickClasses({ cls: 'all' }, [], 'epic').some((c) => c.kind === 'gear')).toBe(false)
   })
 
   it('reads where you stand with the faction: hand-ins left to the con, and done once it is there', () => {
@@ -137,23 +136,10 @@ describe('the gear quests', () => {
   it('sends you where the pieces are, by the game’s zone names', () => {
     const t = targets(classViews([cord], state(), 'log'))
     expect(t.map((z) => z.zone)).toEqual(expect.arrayContaining(['Ruins of Old Sebilis', 'The Howling Stones', 'Temple of Droga']))
-    expect(wantedHere(state(), 'The Ruins of Old Sebilis', ['gear']).map((r) => r.name)).toEqual(['Undead Dragon Sinew'])
-    expect(wantedHere(state(), 'The Ruins of Old Sebilis', ['epic', 'spell'])).toEqual([])
   })
 
-  it('cues its pieces for any class, by its reward', () => {
-    expect(dropsOf('Trakanon')).toContain('Undead Dragon Sinew')
-    expect(dropsOf('Warlord Skargus')).toEqual(['Head of Skargus'])
-    // A common mob's death never cues: its loot does.
-    expect(dropsOf('a Drogan goblin')).toEqual([])
-    const w = wantedBy(state({ classes: ['Wizard'] }), 'Spirit Wracked Urn', ['gear'])
+  it('cues a piece by its reward', () => {
+    const w = [{ cls: ANY_CLASS, gear: 'Spirit Wracked Cord', forWhat: 'Spirit Wracked Cord', epic: false }]
     expect(lootCue('Spirit Wracked Urn', w)).toBe('Spirit Wracked Urn dropped: Spirit Wracked Cord quest, for the Spirit Wracked Cord')
-    expect(wantedBy(state(), 'Spirit Wracked Urn', ['epic', 'spell'])).toEqual([])
-  })
-
-  it('lists its items, the reward last', () => {
-    const rows = itemRows('gear')
-    expect(rows.at(-1)).toMatchObject({ name: 'Spirit Wracked Cord', kind: 'gear', classes: ['Spirit Wracked Cord'] })
-    expect(rows.map((r) => r.name)).toContain("Traitor's note")
   })
 })

@@ -48,18 +48,17 @@ const GEAR: ChecklistPageConfig = {
   how: (
     <>
       <div>
-        <b>The quests</b> give a piece of gear any class may wear, each as its walkthrough from the eqlwiki quest pages: a chain of several quests in the order they are done (the
-        Spirit Wracked Cord takes the Regal Band of Bathezid, which takes the Di’Zok Signet of Service), each step numbered with what it gives. A step is done when you hold what it
-        gives, tick it off, or hold what a later step made of it: the band in hand covers the signet, the head and the notes. What a hand-in hands back (the signet the goblin
-        traitor looks at, the band the Queen returns) is still yours. A faction step reads where you stand from your factions export (/outputfile faction) and the log since, with
-        your race, class and deity modifiers: done once the con is there, with about how many hand-ins are left at the wiki’s +3 each, and how many the skins and salts you hold
-        make.
+        <b>The quests</b> give a piece of gear any class may wear, each as its walkthrough from the eqlwiki quest pages: a chain of several quests in the order they are done, each
+        step numbered with what it gives. A step is done when you hold what it gives, tick it off, or hold what a later step made of it. What a hand-in hands back is still yours. A
+        faction step reads where you stand from your factions export (/outputfile faction) and the log since, with your race, class and deity modifiers: done once the con is there,
+        with about how many hand-ins are left and how many the items you hold make. None is in game for now: the Spirit Wracked Cord chain came off when its quests proved not in
+        game (the Cord drops from Grand Lorekeeper Kino Shai`din).
       </div>
       {checklistParts.WHAT_YOU_HOLD}
       {checklistParts.TICK_OFF}
     </>
   ),
-  credit: <>Gear quests from their eqlwiki quest pages (the wiki moved the Chardok quests into the Kunark era on 10 December 2026).</>,
+  credit: <>Gear quests from their eqlwiki quest pages.</>,
   cls: 'all',
   classes: [],
   empty: () => (GEAR_QUESTS.length ? 'No gear quest matches.' : 'No gear quest yet.')

@@ -63,7 +63,7 @@ export function wantedBy(s: Counts, item: string, kinds: readonly EpicList['kind
 /**
  * Who wants it, as the cue says: "Shadow Knight epic, for the Corrupted Ghoulbane; Paladin epic, for
  * the Fiery Avenger"; a spell quest by its spell, "Ranger's Call of Flame quest, for the Poacher's Head"
- * (its scroll, at the top, goes unsaid); a gear quest by its reward, "Spirit Wracked Cord quest, for
+ * (its scroll, at the top, goes unsaid); a gear quest by its reward, as the Cord chain's was: "Spirit Wracked Cord quest, for
  * the Regal Band of Bathezid".
  */
 const forText = (wanted: readonly WantedBy[]): string =>
