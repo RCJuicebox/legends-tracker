@@ -38,8 +38,13 @@ const HOW = (
       log began needs a tick, or its page, chapter or book done in your log or your achievements export.
     </div>
     <div>
-      <b>Ready to add</b> is a piece in your bags, bank, depot, worn or in Storage by your inventory export (<code>/outputfile inventory</code>), or looted since it. Right-click it
-      in game to add it. A copy fills one slot: a page that takes two needs two.
+      <b>Ready to add</b> is a piece in your bags, bank, depot or worn by your inventory export (<code>/outputfile inventory</code>), or looted since it. Right-click it in game to
+      add it. A copy fills one slot: a page that takes two needs two.
+    </div>
+    <div>
+      <b>Storage</b>: a piece in Storage › Equipment by your inventory export counts as collected, and stays gear where it is. Adding pieces prints no names in your log, so one
+      that a later export no longer has in Storage (and that has not turned up in your bags, bank or worn instead) counts as added, at the +N it had. Untick a piece you took out of
+      your collections.
     </div>
     <div>
       <b>In your collections</b>, a piece is still gear: the game lets you take it out again. Since the 8 December patch auto-loot puts pieces straight in (“… and stored it in your
@@ -59,7 +64,8 @@ const BY: Record<CollectedBy, string> = {
   page: 'your log said its page was completed',
   chapter: 'your log said its chapter was completed',
   book: 'your log said its book was completed',
-  achievement: 'its achievement is done in your achievements export'
+  achievement: 'its achievement is done in your achievements export',
+  storage: 'your inventory export had it in Storage'
 }
 
 /** The same, in a word or two beside the piece. */
@@ -70,13 +76,15 @@ const SHORT: Record<CollectedBy, string> = {
   page: 'page done',
   chapter: 'chapter done',
   book: 'book done',
-  achievement: 'achievement'
+  achievement: 'achievement',
+  storage: 'Storage'
 }
 
 /** What the +N beside a piece collected is from. */
 const LEVEL_BY: Record<LevelBy, string> = {
   log: 'the +N your log last gave the copy in your collections',
   hand: 'the +N you set',
+  storage: 'the +N it had in Storage by your inventory export',
   assumed: 'no line in your log gives its +N, so it counts as +0: set it if the copy in your collections is merged'
 }
 
@@ -295,7 +303,14 @@ function Chapter({ c, total, drops, onMark, onLevel }: { c: ChapterView; total?:
 }
 
 function Piece({ x, drops, onMark, onLevel }: { x: PieceView; drops: Drops; onMark: (key: string, on: boolean | null) => void; onLevel: OnLevel }) {
-  const how = x.by === 'achievement' && x.achievement ? `${x.achievement} is done in your achievements export` : x.by ? BY[x.by] : ''
+  const how =
+    x.by === 'achievement' && x.achievement
+      ? `${x.achievement} is done in your achievements export`
+      : x.by === 'storage' && !x.inStorage
+        ? 'your inventory export had it in Storage, and a later one no longer does, so it counts as added'
+        : x.by
+          ? BY[x.by]
+          : ''
   const said = x.by ? `${how}${x.at ? `, ${day(x.at)}` : ''}` : ''
   return (
     <li className={`coll-piece ${x.status}`}>
@@ -316,7 +331,7 @@ function Piece({ x, drops, onMark, onLevel }: { x: PieceView; drops: Drops; onMa
       ) : x.status === 'collected' ? (
         <>
           <Tip className="faint small" text={said}>
-            {x.by ? SHORT[x.by] : ''}
+            {x.by === 'storage' && !x.inStorage ? 'from Storage' : x.by ? SHORT[x.by] : ''}
           </Tip>
           <select
             className={`coll-plus${x.plusBy === 'assumed' ? ' faint' : ''}`}

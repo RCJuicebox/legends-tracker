@@ -35,10 +35,26 @@ export class InventoryFiles {
   /** The read of each character's log under way: one at a time, or two would count the same lines. */
   private readonly sinceReads = new Map<string, Promise<boolean>>()
 
+  /** Told each export read with a new time too, as onExport is: what a feature module listens with (Goals › Collections keeps the Storage pieces). */
+  private readonly exportListeners = new Set<(character: string, inventory: Inventory, modified: number) => void>()
+
+  /** Listens for each export read with a new time; returns the call that stops it. */
+  onEachExport(fn: (character: string, inventory: Inventory, modified: number) => void): () => void {
+    this.exportListeners.add(fn)
+    return () => this.exportListeners.delete(fn)
+  }
+
   private exportRead(character: string, inventory: Inventory, modified: number): void {
     if (this.exportSeen.get(character) === modified) return
     this.exportSeen.set(character, modified)
     this.onExport(character, inventory, modified)
+    for (const fn of this.exportListeners) {
+      try {
+        fn(character, inventory, modified)
+      } catch (e) {
+        log.warn('An inventory export listener failed', e)
+      }
+    }
   }
 
   private readonly watch: ExportWatch

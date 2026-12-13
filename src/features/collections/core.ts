@@ -23,9 +23,11 @@ import type { Inventory } from '../../shared/character'
 //   - the achievements export: each page, chapter and book is an achievement ("Collections: Apothic
 //     Armor", "Collections: The Plane of Sky", "Collections: EverQuest"; pages and books since the
 //     2026-12-08 patch);
+//   - the pieces the inventory export has in Storage › Equipment, and those it had there that a later
+//     export no longer does (noteStorage): taken as added, since adding them prints no names;
 //   - the player's own ticks, which win over all of these (a page title the log cannot place, or a piece
 //     added before the log began).
-// What is in hand comes from the inventory export and what the log saw looted since it.
+// What is in hand comes from the inventory export (but Storage › Equipment) and what the log saw looted since it.
 //
 // What is in the collections is gear too: the game lets a piece be taken out again ("Items can only be
 // taken out of collection books you own.", eqstr 15880), and the inventory export never lists it. Every
@@ -120,26 +122,123 @@ export interface SetLevel {
 /** Whether a +N is one a piece can have. */
 export const isCollectionLevel = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_COLLECTION_LEVEL
 
-/** Per character: the slots the player says are collected (true) or not (false), whatever the log and the export say, and the +N they set for a copy there. */
+/** Per character: the slots the player says are collected (true) or not (false), whatever the log and the export say, the +N they set for a copy there, and the pieces seen in Storage. */
 export interface CollectionCharacter {
   marks: Record<string, boolean>
   levels: Record<string, SetLevel>
+  /** By item key. */
+  storage: Record<string, StorageRecord>
 }
 
-export const emptyCollectionCharacter = (): CollectionCharacter => ({ marks: {}, levels: {} })
+export const emptyCollectionCharacter = (): CollectionCharacter => ({ marks: {}, levels: {}, storage: {} })
 
-/** A character's ticks and levels as read from the file: what is not a slot's key, a yes/no or a +N is dropped. */
+const isTime = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+
+/** A character's ticks, levels and Storage copies as read from the file: what is not a slot's key, a yes/no, a +N or a copy is dropped. */
 export function sanitizeCollectionCharacter(v: unknown): CollectionCharacter {
   const marks: Record<string, boolean> = {}
   const levels: Record<string, SetLevel> = {}
-  const o = v && typeof v === 'object' ? (v as { marks?: unknown; levels?: unknown }) : {}
+  const storage: Record<string, StorageRecord> = {}
+  const o = v && typeof v === 'object' ? (v as { marks?: unknown; levels?: unknown; storage?: unknown }) : {}
   if (o.marks && typeof o.marks === 'object') for (const [k, on] of Object.entries(o.marks)) if (isPieceKey(k) && typeof on === 'boolean') marks[k] = on
   if (o.levels && typeof o.levels === 'object')
     for (const [k, l] of Object.entries(o.levels)) {
       const { plus, at } = (l && typeof l === 'object' ? l : {}) as { plus?: unknown; at?: unknown }
-      if (isPieceKey(k) && isCollectionLevel(plus) && typeof at === 'number' && Number.isFinite(at)) levels[k] = { plus, at }
+      if (isPieceKey(k) && isCollectionLevel(plus) && isTime(at)) levels[k] = { plus, at }
     }
-  return { marks, levels }
+  if (o.storage && typeof o.storage === 'object')
+    for (const [k, r] of Object.entries(o.storage)) {
+      const { copies, elsewhere, at } = (r && typeof r === 'object' ? r : {}) as { copies?: unknown; elsewhere?: unknown; at?: unknown }
+      if (!k || k.length > 200 || k !== itemKey(k) || !Array.isArray(copies) || !isTime(at)) continue
+      const kept = copies.flatMap((c): StorageCopy[] => {
+        const { name, inStorage } = (c && typeof c === 'object' ? c : {}) as { name?: unknown; inStorage?: unknown }
+        return typeof name === 'string' && name.length <= 200 && itemKey(name) === k && typeof inStorage === 'boolean' ? [{ name, inStorage }] : []
+      })
+      if (kept.length) storage[k] = { copies: kept.slice(0, 20), elsewhere: Number.isInteger(elsewhere) && (elsewhere as number) >= 0 ? (elsewhere as number) : 0, at }
+    }
+  return { marks, levels, storage }
+}
+
+// ---- What sits in Storage ----
+//
+// A piece in Storage › Equipment counts as collected: Storage is where pieces wait to go in, and the game
+// says nothing in the log when the player adds them (Add All prints "Added N items to your collections.",
+// no names). So each export's Storage pieces are kept per character, and a copy that a later export no
+// longer has in Storage, and that has not turned up in the bags, bank or worn instead, is taken as added to
+// the collections. A copy still in Storage stays gear from the export; one gone in is gear from here, at
+// the +N it last had in Storage.
+
+/** A copy of a piece seen in the export's Storage: its name with its +N, and whether the newest export still has it there. */
+export interface StorageCopy {
+  name: string
+  inStorage: boolean
+}
+
+/** A piece's copies seen in Storage, as of the export written at `at`; `elsewhere` is how many that export held anywhere else. */
+export interface StorageRecord {
+  copies: StorageCopy[]
+  elsewhere: number
+  at: number
+}
+
+/** The export's Storage pieces by item key (names with +N), and how many of each it holds anywhere else (bags, bank, shared bank, depot, worn). */
+export function storageInExport(
+  inv: Pick<Inventory, 'worn' | 'bags' | 'bank' | 'sharedBank' | 'depot' | 'keyRing'>,
+  wanted: ReadonlySet<string>
+): { stored: Record<string, string[]>; elsewhere: Record<string, number> } {
+  const stored: Record<string, string[]> = {}
+  const elsewhere: Record<string, number> = {}
+  for (const it of storedEquipment(inv)) if (wanted.has(itemKey(it.name))) (stored[itemKey(it.name)] ??= []).push(it.name)
+  for (const it of [...inv.worn, ...inv.bags, ...inv.bank, ...inv.sharedBank, ...inv.depot]) {
+    const k = itemKey(it.name)
+    if (wanted.has(k)) elsewhere[k] = (elsewhere[k] ?? 0) + (it.count || 1)
+  }
+  return { stored, elsewhere }
+}
+
+/**
+ * The Storage copies kept, brought up to an export written at `modified`; null when nothing changes (a
+ * piece already brought up to this export or a newer one is left as it is). A copy gone from Storage is
+ * taken as added to the collections, unless the export holds that many more of it elsewhere than the last
+ * one did (taken out to wear or bank). A copy once taken as added stays so: one taken out of the
+ * collections again needs the player's tick off.
+ */
+export function noteStorage(
+  prev: Readonly<Record<string, StorageRecord>>,
+  inv: Pick<Inventory, 'worn' | 'bags' | 'bank' | 'sharedBank' | 'depot' | 'keyRing'>,
+  wanted: ReadonlySet<string>,
+  modified: number
+): Record<string, StorageRecord> | null {
+  const { stored, elsewhere } = storageInExport(inv, wanted)
+  const out = { ...prev }
+  let changed = false
+  for (const k of new Set([...Object.keys(stored), ...Object.keys(prev)])) {
+    const rec = prev[k]
+    if (rec && rec.at >= modified) continue
+    const now = stored[k] ?? []
+    const there = elsewhere[k] ?? 0
+    if (!rec) {
+      if (!now.length) continue
+      out[k] = { copies: now.map((name) => ({ name, inStorage: true })), elsewhere: there, at: modified }
+      changed = true
+      continue
+    }
+    const wasIn = rec.copies.filter((c) => c.inStorage).map((c) => c.name)
+    let added = rec.copies.filter((c) => !c.inStorage).map((c) => c.name)
+    // The copies gone from Storage, by name: one that is still there (the same name) is not gone.
+    const left = [...wasIn]
+    for (const name of now) {
+      const i = left.indexOf(name)
+      if (i >= 0) left.splice(i, 1)
+    }
+    const goneIn = Math.max(0, wasIn.length - now.length - Math.max(0, there - rec.elsewhere))
+    added = [...added, ...left.slice(0, goneIn)]
+    const copies = [...added.map((name) => ({ name, inStorage: false })), ...now.map((name) => ({ name, inStorage: true }))]
+    if (copies.length) out[k] = { copies, elsewhere: there, at: modified }
+    else delete out[k]
+    changed = true
+  }
+  return changed ? out : null
 }
 
 // ---- What is in hand ----
@@ -151,7 +250,11 @@ export interface Held {
   where: string[]
 }
 
-/** The pieces an inventory export holds, by item key: bags, bank, shared bank, depot, worn and Storage; not what is socketed in another item. */
+/**
+ * The pieces an inventory export holds, by item key: bags, bank, shared bank, depot, worn and Storage's
+ * other tabs; not what is socketed in another item. Pieces in Storage › Equipment count as collected
+ * instead (noteStorage).
+ */
 export function heldInExport(inv: Pick<Inventory, 'worn' | 'bags' | 'bank' | 'sharedBank' | 'depot' | 'keyRing'>, wanted: ReadonlySet<string>): Record<string, Held> {
   const out: Record<string, Held> = {}
   const add = (name: string, n: number, where: string) => {
@@ -164,7 +267,6 @@ export function heldInExport(inv: Pick<Inventory, 'worn' | 'bags' | 'bank' | 'sh
   for (const it of inv.worn) add(it.name, it.count || 1, `Worn (${placeLabel(it.location)})`)
   for (const it of [...inv.bags, ...inv.bank, ...inv.sharedBank]) add(it.name, it.count || 1, placeLabel(it.location))
   for (const it of inv.depot) add(it.name, it.count || 1, 'Depot')
-  for (const it of storedEquipment(inv)) add(it.name, 1, 'Storage')
   for (const k of inv.keyRing) if (k.kind !== 'Equipment') add(k.name, 1, `Storage (${k.kind})`)
   return out
 }
@@ -194,6 +296,8 @@ export interface CollectionState {
   marks: Record<string, boolean>
   /** The +N set by hand per slot. */
   levels: Record<string, SetLevel>
+  /** The pieces seen in Storage, by item key (noteStorage). */
+  storage: Record<string, StorageRecord>
   log: CollectionTally
   /** By item key. */
   held: Record<string, Held>
@@ -205,11 +309,11 @@ export interface CollectionState {
 
 export type PieceStatus = 'collected' | 'ready' | 'missing'
 
-/** What says a piece is collected: the player's tick, the log (the item, its page, chapter or book), or its page's, chapter's or book's achievement. */
-export type CollectedBy = 'hand' | 'item' | 'stored' | 'page' | 'chapter' | 'book' | 'achievement'
+/** What says a piece is collected: the player's tick, the log (the item, its page, chapter or book), its page's, chapter's or book's achievement, or a copy seen in Storage. */
+export type CollectedBy = 'hand' | 'item' | 'stored' | 'page' | 'chapter' | 'book' | 'achievement' | 'storage'
 
-/** Where the +N of a copy in the collections comes from: the log's loot line, the player, or neither (+0). */
-export type LevelBy = 'log' | 'hand' | 'assumed'
+/** Where the +N of a copy in the collections comes from: the log's loot line, the player, the copy seen in Storage, or none of these (+0). */
+export type LevelBy = 'log' | 'hand' | 'storage' | 'assumed'
 
 export interface PieceView {
   key: string
@@ -227,6 +331,8 @@ export interface PieceView {
   /** For a piece collected: the copy's +N in the collections, and what says so. */
   plus?: number
   plusBy?: LevelBy
+  /** Collected by a copy the newest inventory export still has in Storage: the Gear pages count it from the export, not as a copy in the collections. */
+  inStorage?: true
   /** Copies held, and where; a copy goes to one slot only, the first that wants it. */
   held: number
   where: string[]
@@ -291,8 +397,14 @@ export interface CollectionViews {
  * otherwise it is listed as unplaced for the player to tick. A copy in hand goes to the first open slot
  * that takes it, in book order, so one Claw of the Savage Spirit fills one of the Beastlord's two.
  */
-export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'log' | 'held' | 'achievements'> & Partial<Pick<CollectionState, 'levels'>>): CollectionViews {
+export function collectionViews(
+  s: Pick<CollectionState, 'books' | 'marks' | 'log' | 'held' | 'achievements'> & Partial<Pick<CollectionState, 'levels' | 'storage'>>
+): CollectionViews {
   const stored = s.log.stored ?? {}
+  // Copies seen in Storage, handed out in book order to the slots nothing else says are collected; still there first.
+  const shelf = new Map(
+    Object.entries(s.storage ?? {}).map(([k, r]) => [k, [...r.copies].sort((a, b) => Number(b.inStorage) - Number(a.inStorage)).map((c) => ({ ...c, at: r.at }))])
+  )
   const done = new Set(s.achievements?.done ?? [])
   const achieved = (name: string) => name !== '' && done.has(name)
   type Place = { book: CollectionBook; chapterTitle: string; page: CollectionPage; by?: CollectedBy; at?: number; achievement?: string }
@@ -338,16 +450,19 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
       const itemAt = s.log.items[k]
       const put = stored[itemKey(baseName(piece.name))]
       const mark = s.marks[key]
-      const by: CollectedBy | undefined = mark === true ? 'hand' : mark === false ? undefined : (p.by ?? (itemAt ? 'item' : put ? 'stored' : undefined))
-      const at = by === 'item' ? itemAt : by === 'stored' ? put?.at : by && by !== 'hand' ? p.at : undefined
-      // The copy's +N: the newer of the log's loot line and the player's own, else +0.
+      const other: CollectedBy | undefined = mark === true ? 'hand' : mark === false ? undefined : (p.by ?? (itemAt ? 'item' : put ? 'stored' : undefined))
+      const copy = !other && mark !== false ? shelf.get(k)?.shift() : undefined
+      const by: CollectedBy | undefined = other ?? (copy ? 'storage' : undefined)
+      const at = by === 'item' ? itemAt : by === 'stored' ? put?.at : by === 'storage' ? copy?.at : by && by !== 'hand' ? p.at : undefined
+      // The copy's +N: the newer of the log's loot line (or the copy seen in Storage) and the player's own, else +0.
       const set = s.levels?.[key]
+      const seen = put ? { name: put.name, at: put.at, plusBy: 'log' as const } : copy ? { name: copy.name, at: copy.at, plusBy: 'storage' as const } : null
       const level: { plus: number; plusBy: LevelBy } | null = !by
         ? null
-        : set && (!put || set.at >= put.at)
+        : set && (!seen || set.at >= seen.at)
           ? { plus: set.plus, plusBy: 'hand' }
-          : put
-            ? { plus: mergeLevel(put.name), plusBy: 'log' }
+          : seen
+            ? { plus: mergeLevel(seen.name), plusBy: seen.plusBy }
             : { plus: 0, plusBy: 'assumed' }
       const achievement = by === 'achievement' ? p.achievement : undefined
       const h = s.held[k]
@@ -366,6 +481,7 @@ export function collectionViews(s: Pick<CollectionState, 'books' | 'marks' | 'lo
         ...(achievement ? { achievement } : {}),
         marked: mark !== undefined,
         ...(level ?? {}),
+        ...(copy?.inStorage ? { inStorage: true as const } : {}),
         held: h?.count ?? 0,
         where: h?.where ?? []
       }
@@ -411,13 +527,13 @@ export interface CollectionCopy {
   plusBy: LevelBy
 }
 
-/** Every slot collected as a copy in the collections, book order, at its +N ("Deepwater Vambraces +4"). */
+/** Every slot collected as a copy in the collections, book order, at its +N ("Deepwater Vambraces +4"); not one still in Storage, which the export's own copy counts. */
 export function collectionGear(v: CollectionViews): CollectionCopy[] {
   return v.books.flatMap((b) =>
     b.chapters.flatMap((c) =>
       c.pages.flatMap((p) =>
         p.pieces
-          .filter((x) => x.status === 'collected')
+          .filter((x) => x.status === 'collected' && !x.inStorage)
           .map((x) => ({
             name: x.plus ? `${baseName(x.name)} +${x.plus}` : baseName(x.name),
             place: `${b.title} › ${c.title} › ${p.title}`,

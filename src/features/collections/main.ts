@@ -5,6 +5,7 @@ import { parseLootLine } from '../../core/loot'
 import { SELF } from '../../core/combatLines'
 import { COLLECTION_BOOKS } from '../../core/collections'
 import type { LogLine } from '../../core/logLine'
+import type { Inventory } from '../../shared/character'
 import { handle } from '../../main/ipc/handle'
 import { JsonFile, readJsonFile } from '../../main/storeCore'
 import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/sources/logHistory'
@@ -22,6 +23,7 @@ import {
   isPieceKey,
   joinCollectionTallies,
   lootCue,
+  noteStorage,
   readCollectionLine,
   sanitizeCollectionCharacter,
   withLooted,
@@ -34,7 +36,8 @@ import {
 // character's logs (a LogHistory consumer), the books read from the game's Resources folder, what is in
 // hand from the inventory export and the loot since it, the chapters' achievements from the achievements
 // export, and what the player keeps per character in collections.json: the slots ticked collected, or
-// not, by hand. While it is on, looting a piece a page still wants is said on the Live page's feed and
+// not, by hand, the +N set by hand, and the pieces each export had in Storage (kept as each new export is
+// read, so a piece that leaves Storage still counts as added). While it is on, looting a piece a page still wants is said on the Live page's feed and
 // the alert overlay.
 
 const collectionConsumer: HistoryConsumer<CollectionTally> = {
@@ -114,6 +117,21 @@ export class CollectionsTracker implements AppFeature {
       return this.state(ctx, c)
     })
     ctx.engine.use({ id: 'collections', line: (line) => this.line(ctx, line) }, () => modulesOn(ctx, 'collections'))
+    // Every new export's Storage pieces kept, the page open or not: the next export may no longer have them.
+    ctx.inventoryFiles.onEachExport((character, inv, modified) => {
+      if (!modulesOn(ctx, 'collections') || !isCharacterKey(character)) return
+      void ctx.gameTables
+        .get(COLLECTION_BOOKS)
+        .then((books) => this.noteExport(character, inv, modified, collectionKeys(books)))
+        .catch((err: unknown) => log.warn('Collections: could not keep the Storage pieces:', err))
+    })
+  }
+
+  /** The Storage pieces kept for a character, brought up to an export. */
+  private noteExport(character: string, inv: Inventory, modified: number, wanted: ReadonlySet<string>): void {
+    const kept = this.kept(character)
+    const storage = noteStorage(kept.storage, inv, wanted, modified)
+    if (storage) this.file.set({ characters: { ...this.file.get().characters, [character]: { ...kept, storage } } })
   }
 
   /** Whether a key is a slot of the game's books. */
@@ -166,6 +184,7 @@ export class CollectionsTracker implements AppFeature {
       ctx.achievementFiles.exported(character).catch(() => null)
     ])
     const wanted = collectionKeys(books)
+    if (inv) this.noteExport(character, inv.inventory, inv.modified, wanted)
     const held = inv ? withLooted(heldInExport(inv.inventory, wanted), looted?.kept ?? [], wanted) : {}
     const done = ach ? ach.sections.flatMap((sec) => sec.ach.filter((a) => a.d && a.n.startsWith('Collections: ')).map((a) => a.n)) : null
     return {
@@ -173,6 +192,7 @@ export class CollectionsTracker implements AppFeature {
       books,
       marks: this.kept(character).marks,
       levels: this.kept(character).levels,
+      storage: this.kept(character).storage,
       log: joinCollectionTallies(everyStretch(stretches)),
       held,
       exported: inv ? { file: inv.file, modified: inv.modified } : null,

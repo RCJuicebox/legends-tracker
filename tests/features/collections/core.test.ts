@@ -9,6 +9,7 @@ import {
   isPieceKey,
   joinCollectionTallies,
   lootCue,
+  noteStorage,
   readCollectionLine,
   sanitizeCollectionCharacter,
   withLooted,
@@ -55,6 +56,7 @@ const state = (over: Partial<CollectionState> = {}): CollectionState => ({
   books,
   marks: {},
   levels: {},
+  storage: {},
   log: emptyCollectionTally(),
   held: {},
   exported: null,
@@ -295,8 +297,7 @@ describe('what is in hand', () => {
   it('counts the export’s pieces, merged ones too, and where each is', () => {
     expect(heldInExport(inv, wanted)).toEqual({
       'wus fist of mastery': { count: 1, where: ['Worn (Primary)'] },
-      'apothic crown': { count: 2, where: ['Bag 3, slot 4', 'Bank 2'] },
-      'claw of the savage spirit': { count: 1, where: ['Storage'] }
+      'apothic crown': { count: 2, where: ['Bag 3, slot 4', 'Bank 2'] }
     })
   })
 
@@ -309,22 +310,87 @@ describe('what is in hand', () => {
       ],
       wanted
     )
-    expect(held['claw of the savage spirit']).toEqual({ count: 2, where: ['Storage', 'looted since the export'] })
+    expect(held['claw of the savage spirit']).toEqual({ count: 1, where: ['looted since the export'] })
     expect(held['rusty dagger']).toBeUndefined()
   })
 })
 
 describe('what the player keeps', () => {
   it('keeps slot keys and yes or no alone', () => {
-    expect(sanitizeCollectionCharacter({ marks: { '2:0': true, '64:300': false, '../x': true, '2:1': 'yes' } })).toEqual({ marks: { '2:0': true, '64:300': false }, levels: {} })
-    expect(sanitizeCollectionCharacter(null)).toEqual({ marks: {}, levels: {} })
+    expect(sanitizeCollectionCharacter({ marks: { '2:0': true, '64:300': false, '../x': true, '2:1': 'yes' } })).toEqual({
+      marks: { '2:0': true, '64:300': false },
+      levels: {},
+      storage: {}
+    })
+    expect(sanitizeCollectionCharacter(null)).toEqual({ marks: {}, levels: {}, storage: {} })
     // A +N from 0 to 11, with when it was set.
     expect(
       sanitizeCollectionCharacter({
         levels: { '2:0': { plus: 4, at: 5 }, '2:1': { plus: 12, at: 5 }, '64:300': { plus: 2 }, x: { plus: 1, at: 1 }, '55:164': { plus: 1.5, at: 1 } }
       })
-    ).toEqual({ marks: {}, levels: { '2:0': { plus: 4, at: 5 } } })
+    ).toEqual({ marks: {}, levels: { '2:0': { plus: 4, at: 5 } }, storage: {} })
+    // Storage copies under their own item's key.
+    expect(
+      sanitizeCollectionCharacter({
+        storage: {
+          'apothic crown': { copies: [{ name: 'Apothic Crown +3', inStorage: false }, { name: 'Apothic Robe', inStorage: true }, { name: 'Apothic Crown' }], elsewhere: 1, at: 9 },
+          'Apothic Robe': { copies: [{ name: 'Apothic Robe', inStorage: true }], elsewhere: 0, at: 9 },
+          'claw of the savage spirit': { copies: [], elsewhere: 0, at: 9 }
+        }
+      }).storage
+    ).toEqual({ 'apothic crown': { copies: [{ name: 'Apothic Crown +3', inStorage: false }], elsewhere: 1, at: 9 } })
     expect(isPieceKey('2:0')).toBe(true)
     expect(isPieceKey('2')).toBe(false)
+  })
+})
+
+describe('what sits in Storage', () => {
+  const wanted = new Set(['apothic crown', 'apothic robe', 'claw of the savage spirit'])
+  const inv = (stored: string[], bags: string[] = []) => ({
+    worn: [],
+    bags: bags.map((name, i) => ({ location: `General 1-Slot${i + 1}`, name, id: 1, count: 1, augs: [] })),
+    bank: [],
+    sharedBank: [],
+    depot: [],
+    keyRing: [...stored.map((name) => ({ kind: 'Equipment', name, id: 1 })), { kind: 'Activated', name: 'Apothic Robe', id: 2 }]
+  })
+
+  it('keeps each export’s Storage pieces, and takes one gone from Storage as added', () => {
+    const first = noteStorage({}, inv(['Apothic Crown +4', 'Claw of the Savage Spirit', 'Rusty Dagger']), wanted, at(1))!
+    expect(first).toEqual({
+      'apothic crown': { copies: [{ name: 'Apothic Crown +4', inStorage: true }], elsewhere: 0, at: at(1) },
+      'claw of the savage spirit': { copies: [{ name: 'Claw of the Savage Spirit', inStorage: true }], elsewhere: 0, at: at(1) }
+    })
+    // The same export again, or an older one: nothing changes.
+    expect(noteStorage(first, inv([]), wanted, at(1))).toBeNull()
+    // Added to the collections: gone from Storage, and not in the bags either.
+    const second = noteStorage(first, inv(['Claw of the Savage Spirit']), wanted, at(2))!
+    expect(second['apothic crown']).toEqual({ copies: [{ name: 'Apothic Crown +4', inStorage: false }], elsewhere: 0, at: at(2) })
+    expect(second['claw of the savage spirit'].copies).toEqual([{ name: 'Claw of the Savage Spirit', inStorage: true }])
+    // Taken out to the bags instead: not added, forgotten.
+    expect(noteStorage(first, inv([], ['Claw of the Savage Spirit']), wanted, at(2))!['claw of the savage spirit']).toBeUndefined()
+    // A second claw put in Storage later: both kept, the gone crown still added.
+    const third = noteStorage(second, inv(['Claw of the Savage Spirit', 'Claw of the Savage Spirit']), wanted, at(3))!
+    expect(third['claw of the savage spirit'].copies).toHaveLength(2)
+    expect(third['apothic crown'].copies).toEqual([{ name: 'Apothic Crown +4', inStorage: false }])
+  })
+
+  it('counts a Storage copy as collected, in book order, and leaves one still there to the export’s gear', () => {
+    const storage = noteStorage(noteStorage({}, inv(['Apothic Crown +4', 'Claw of the Savage Spirit']), wanted, at(1))!, inv(['Claw of the Savage Spirit']), wanted, at(2))!
+    const v = collectionViews(state({ storage }))
+    expect(piece(v, 'Apothic Crown')[0]).toMatchObject({ status: 'collected', by: 'storage', at: at(2), plus: 4, plusBy: 'storage' })
+    expect(piece(v, 'Apothic Crown')[0].inStorage).toBeUndefined()
+    // One claw, two slots: the first takes it, the second is still to find (not in hand: it is collected).
+    expect(piece(v, 'Claw of the Savage Spirit').map((x) => [x.status, x.inStorage])).toEqual([
+      ['collected', true],
+      ['missing', undefined]
+    ])
+    // Gear: the crown gone in is a copy in the collections; the claw still in Storage is the export's.
+    expect(collectionGear(v).map((c) => c.name)).toEqual(['Apothic Crown +4'])
+    // Another say first: the copy goes to the next open slot; the player's untick keeps it out.
+    expect(piece(collectionViews(state({ storage, marks: { '64:300': true } })), 'Claw of the Savage Spirit').map((x) => x.by)).toEqual(['hand', 'storage'])
+    expect(piece(collectionViews(state({ storage, marks: { '2:0': false } })), 'Apothic Crown')[0].status).toBe('missing')
+    // A +N set by hand later wins.
+    expect(piece(collectionViews(state({ storage, levels: { '2:0': { plus: 6, at: at(3) } } })), 'Apothic Crown')[0]).toMatchObject({ plus: 6, plusBy: 'hand' })
   })
 })
