@@ -2,6 +2,16 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.41.0 (2026-12-12)
+
+- **Pieces in Storage count as collected.** Goals › Collections counts a piece in Storage › Equipment as collected, at the +N it has there, and the gear tools still count it as yours. Adding pieces to your collections puts no names in your log, so Legends Tracker remembers what each inventory export has in Storage. A piece that a later export no longer has there, and that hasn't turned up in your bags, bank or worn instead, counts as added to your collections. Untick a piece you take back out.
+
+- **Pets with Celestial Fists hold nothing.** Gear › Pet still swung, hand by hand, the higher ratio of the fists and what the pet held, as in the Arena before the 10 December restart. A pet now follows your rule: the fists strike in each empty hand and anything held takes its hand. A pet given the fists holds nothing in Primary or Secondary, and one whose weapons out-strike the fists goes without them.
+
+- **The Spirit Wracked Cord is in game.** 2.40.0 left the Cord chain's rewards out of the gear tools as not in game yet. The Cord drops from Grand Lorekeeper Kino Shai`din in Chardok, so the optimiser, the upgrade finder and the other gear tools offer it again. The chain's quests are not in game, so their rewards, the Di'Zok Signet of Service and the Regal Band of Bathezid, stay out, and Goals › Quests no longer walks the chain: Gear Quests is empty until a gear quest comes into the game, and the chain's pieces are no longer counted, cued or kept for it.
+
+- **Essence Lens left out.** Its eqlwiki page tags it Kunark, but it is not in game, so the gear tools no longer offer it.
+
 ## 2.40.0 (2026-12-11)
 
 - **Worn regen stops at 15.** Mana and endurance regen from worn gear are capped at 15 each. The optimiser, the upgrade finder and all-gear mode now count a set's regen once, up to the cap, so regen past it is worth nothing and a piece carrying it is judged on its other stats. The upgrade finder's stat changes show the regen a piece would actually add.
