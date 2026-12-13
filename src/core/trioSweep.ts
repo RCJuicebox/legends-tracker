@@ -20,9 +20,18 @@ import type { ClassFactors } from './statValue'
 // and the app knows the casting of only the trio played. Instead the best focus owned in each line is
 // kept for each class that may wear it, so a caster's best and a warrior's best both stay.
 
-/** The role presets each trio is judged under (statValue.ts's ROLE_PRESETS, Custom aside). */
-export const SWEEP_ROLES = ['Balanced', 'Tank', 'Melee', 'Caster'] as const
+/** The role presets each trio can be judged under (statValue.ts's ROLE_PRESETS), and Custom: the weights the player set on Gear's optimiser. */
+export const SWEEP_ROLES = ['Balanced', 'Tank', 'Melee', 'Caster', 'Custom'] as const
 export type SweepRole = (typeof SWEEP_ROLES)[number]
+
+/** The roles judged until the player picks (Dan, 2026-12-12, asked for the choice): every preset, Custom off. */
+export const DEFAULT_SWEEP_ROLES: readonly SweepRole[] = ['Balanced', 'Tank', 'Melee', 'Caster']
+
+/** The roles picked, in SWEEP_ROLES' order: what is not a role dropped, the defaults when none is left. */
+export function sweepRolesOf(v: unknown): SweepRole[] {
+  const picked = Array.isArray(v) ? SWEEP_ROLES.filter((r) => v.includes(r)) : []
+  return picked.length ? picked : [...DEFAULT_SWEEP_ROLES]
+}
 
 /** The level trios are judged at. */
 export const SWEEP_LEVEL = 50
@@ -296,6 +305,8 @@ export interface SweepResult {
   trios?: Record<string, number>
   /** The trio-and-role combinations searched (each in both passes). */
   combosTotal?: number
+  /** The roles judged; missing from a check run before the choice (every preset but Custom). */
+  roles?: SweepRole[]
   /** The pets dressed, by summoning spell (none when their pages could not be read). */
   pets?: string[]
 }
@@ -349,7 +360,8 @@ export function sweepResult(
     keep,
     combos: count(combosOf),
     trios: count(triosOf),
-    combosTotal
+    combosTotal,
+    roles: SWEEP_ROLES.filter((r) => jobs.some((j) => j.role === r))
   }
 }
 

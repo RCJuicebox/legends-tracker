@@ -108,11 +108,16 @@ export function useCharacterWeights(view: InventoryView, sheet: CharacterSheet |
   // stats and melee with that trio's classes (`factors` for every class), AC as if under the soft cap.
   const weightsFor = useCallback(
     (trio: string[], preset: SweepRole, allFactors: Record<string, ClassFactors>): Weights => {
-      const r = preset === 'Melee' ? derivedMelee(ROLE_PRESETS.Melee, meleeSlopes({ monk: trio.includes('mnk'), ...slopeInputs })) : ROLE_PRESETS[preset]
+      const r =
+        preset === 'Custom'
+          ? { ...ROLE_PRESETS.Balanced, ...custom }
+          : preset === 'Melee'
+            ? derivedMelee(ROLE_PRESETS.Melee, meleeSlopes({ monk: trio.includes('mnk'), ...slopeInputs }))
+            : ROLE_PRESETS[preset]
       const w = rawWeights(r, conversions({ classes: trio, factors: allFactors, ...convInputs }))
       return { ...w, shieldAc: w.ac }
     },
-    [slopeInputs, convInputs]
+    [slopeInputs, convInputs, custom]
   )
   // Over the soft cap or not: the game's own Stats window when it has been read (mitigation above
   // the soft cap means over), else the AC calculator.

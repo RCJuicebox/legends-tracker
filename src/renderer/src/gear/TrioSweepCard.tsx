@@ -27,6 +27,8 @@ import {
   SWEEP_MERGE,
   SWEEP_PASSES,
   SWEEP_ROLES,
+  DEFAULT_SWEEP_ROLES,
+  sweepRolesOf,
   swingCapsOf,
   trioHands,
   withChosen,
@@ -34,14 +36,15 @@ import {
   type FocusCarrier,
   type SwingCaps,
   type PetSweepPet,
-  type SweepJob
+  type SweepJob,
+  type SweepRole
 } from '../../../core/trioSweep'
 import { PET_ROLE_PRESETS, type PetPiece } from '../../../core/pets'
 import type { GearInput } from '../../../core/gearWork'
 import type { GearModel } from './useGearModel'
 import { runSweep } from './sweepRunner'
 import { epicUsesOf } from '../../../features/epics/core'
-import { Disclosure } from '../components/ui'
+import { Disclosure, ToggleChip } from '../components/ui'
 import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
 
 // Gear › What can go (its own tab since 2026-12-07; under the optimiser before): what is best in slot for no trio (core/trioSweep.ts), so it can go. The sweep's verdicts
@@ -52,6 +55,17 @@ import { SkinBuildOutcome, useSkinBuild } from '../components/SkinBuild'
 export const SWEEP_KEY = 'gear.trioSweep'
 /** What the player chose to keep off the can-go list, by item name: remembered under `${CHOSEN_KEY}.${character}`. */
 export const CHOSEN_KEY = 'gear.trioSweep.chosen'
+/** The roles the check judges each trio under. */
+const ROLES_KEY = 'gear.trioSweep.roles'
+
+/** What each role's chip says it weighs. */
+const ROLE_TITLES: Record<SweepRole, string> = {
+  Balanced: 'A bit of everything',
+  Tank: 'HP, AC, avoidance and resists first',
+  Melee: 'Offense, haste and weapon ratio first',
+  Caster: 'Mana and mana regen first',
+  Custom: 'The weights you set on the Gear optimiser (Weigh stats for: Custom)'
+}
 
 /** Where the game's Collections take an item, by name: none when no page does (or before the game folder is read). */
 export function useCollections(): (name: string) => readonly string[] {
@@ -66,6 +80,13 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   const character = m.view.character
   const [saved] = useRemembered<unknown>(`${SWEEP_KEY}.${character}`, null)
   const [chosen, setChosen] = useRemembered<string[]>(`${CHOSEN_KEY}.${character}`, [])
+  const [savedRoles, setRoles] = useRemembered<string[]>(ROLES_KEY, [])
+  const roles = useMemo(() => sweepRolesOf(savedRoles), [savedRoles])
+  const toggleRole = (r: SweepRole, on: boolean) => {
+    const next = on ? [...roles, r] : roles.filter((x) => x !== r)
+    // One role at least: the last one stays on.
+    if (next.length) setRoles(sweepRolesOf(next))
+  }
   const checked = useMemo(() => readSweep(saved), [saved])
   const collections = useCollections()
   // Kept for the Collections as the list is shown, so a check run before the patch needs no rerun.
@@ -98,6 +119,8 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
   )
   const fullInput = useMemo<GearInput>(() => ({ ...input, pieces: fullPieces }), [input, fullPieces])
   const stale = !!checked && checked.fingerprint !== sweepFingerprint(input)
+  const ranRoles = checked?.roles ?? DEFAULT_SWEEP_ROLES
+  const rolesChanged = !!checked && ranRoles.join() !== roles.join()
   // What can go: owned pieces (worn aside) the sweep judged and nothing keeps.
   // A row a copy, grouped by where it is (goByPlace); `go` counts the items.
   const groups = useMemo(() => {
@@ -161,7 +184,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
     const scale = (m.weaponHands?.main ?? 1) / (m.hands?.main ?? 1)
     const base: SweepJob[] = allTrios().flatMap((trio) => {
       const hands = trioHands(trio, swing, m.hands?.ambidexterity ?? 0, scale)
-      return SWEEP_ROLES.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors), hands }))
+      return roles.map((role) => ({ trio, role, weights: m.weightsFor(trio, role, caps.factors), hands }))
     })
     const fullJobs = base.map((j) => ({ ...j, merge: SWEEP_PASSES.full }))
     const nowJobs = base.map((j) => ({ ...j, merge: SWEEP_PASSES.now }))
@@ -272,18 +295,26 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       </div>
       <span className="faint small">
         What you own (worn aside) that no trio would wear: the best use of what you own is worked out for every trio of three classes ({num(allTrios().length)}) under each of the{' '}
-        {SWEEP_ROLES.length} roles ({SWEEP_ROLES.join(', ')}), at level {SWEEP_LEVEL}, each piece as merged now and again as if merged to +{SWEEP_MERGE} (motes take anything
-        there), with your race and stats and your melee for worn effects and procs, each hand's weapon counted as often as it swings for that trio's classes (the offhand only when
-        they dual wield). A piece none of those sets wears can go (Storage exaltations are left out: what to keep of those is your call), unless a pet&apos;s best set wears it or
-        it is the best focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play shows). The pets are a
-        Magician&apos;s newest of each element, each a Warrior with a second class of its own, that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots,
-        under each pet role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best
-        two-hander stay too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic, class spell or gear quest takes
-        (Goals › Epics&apos; and Quests&apos; lists) stays, as do the best tradeskill (or other skill) modifier you own for each skill, the best bard instrument modifier for each
-        kind of instrument, and each trio&apos;s best ranged or throwing weapon by its ratio (a bow with your best arrow), and so does what your pet wears now (
+        roles picked below ({roles.join(', ')}), at level {SWEEP_LEVEL}, each piece as merged now and again as if merged to +{SWEEP_MERGE} (motes take anything there), with your
+        race and stats and your melee for worn effects and procs, each hand's weapon counted as often as it swings for that trio's classes (the offhand only when they dual wield).
+        A piece none of those sets wears can go (Storage exaltations are left out: what to keep of those is your call), unless a pet&apos;s best set wears it or it is the best
+        focus you own in its line for some class (focus effects are worth what they do to a trio&apos;s spells, which only the trio you play shows). The pets are a Magician&apos;s
+        newest of each element, each a Warrior with a second class of its own, that may wear what their classes or a Magician could, with {PET_SWEEP_SLOTS} slots, under each pet
+        role ({Object.keys(PET_ROLE_PRESETS).join(', ')}): Gear › Pet&apos;s rules, weapons by their ratio. To be safe each pet&apos;s top 3 one-handers and best two-hander stay
+        too, ranked by damage and stats against modest fists, and the pets may wear gear up to level {SWEEP_LEVEL}. What an epic, class spell or gear quest takes (Goals ›
+        Epics&apos; and Quests&apos; lists) stays, as do the best tradeskill (or other skill) modifier you own for each skill, the best bard instrument modifier for each kind of
+        instrument, and each trio&apos;s best ranged or throwing weapon by its ratio (a bow with your best arrow), and so does what your pet wears now (
         <span className="mono">/pet inventory check</span>). A spare of something you wear stays too, to merge it up. Gear&apos;s &ldquo;Where everything is&rdquo; marks each item;
         a recipe you starred still keeps what it takes.
       </span>
+      <div className="row wrap gap-8">
+        <span className="small muted">Weigh stats for:</span>
+        {SWEEP_ROLES.map((r) => (
+          <ToggleChip key={r} on={roles.includes(r)} title={ROLE_TITLES[r]} onChange={(on) => toggleRole(r, on)}>
+            {r}
+          </ToggleChip>
+        ))}
+      </div>
       {running && (
         <div className="stack gap-4">
           <span className="small">
@@ -297,6 +328,7 @@ export function TrioSweepCard({ m }: { m: GearModel }) {
       {sweep && !running && (
         <>
           {stale && <span className="notice warn">What you own has changed since this ran: check again before getting rid of anything.</span>}
+          {!stale && rolesChanged && <span className="notice info">The roles picked have changed since this ran ({ranRoles.join(', ')}): check again to judge by them.</span>}
           <span>
             <b>{num(go.length)}</b> can go; {num(kept)} kept, of {num(sweep.judged.length)} judged ({new Date(sweep.at).toLocaleString()}).
           </span>

@@ -26,6 +26,7 @@ import {
   runSweepJobs,
   sweepFingerprint,
   sweepResult,
+  sweepRolesOf,
   stayRows,
   swingCapsOf,
   trioHands,
@@ -112,6 +113,15 @@ describe('runSweepJobs and sweepResult', () => {
       ['Old Ring', 0, 0]
     ])
     expect(stayRows(r, ['Old Ring'])[0].why).toBe('a pet wears it')
+  })
+
+  it('says which roles it judged, and reads a pick of roles in their order', () => {
+    const r = sweepResult(input, jobs, runSweepJobs(input, jobs), [], 5)
+    expect(r.roles).toEqual(['Balanced', 'Tank', 'Caster'])
+    expect(sweepRolesOf(['Custom', 'Melee', 'Nonsense'])).toEqual(['Melee', 'Custom'])
+    // None picked, or not a list: every preset, Custom off.
+    expect(sweepRolesOf([])).toEqual(['Balanced', 'Tank', 'Melee', 'Caster'])
+    expect(sweepRolesOf('Melee')).toEqual(['Balanced', 'Tank', 'Melee', 'Caster'])
   })
 })
 
