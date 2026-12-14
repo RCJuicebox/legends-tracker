@@ -253,6 +253,8 @@ describe('who calls a module’s channels', () => {
     'renderer/src/pages/Achievements.tsx': ['slayer'],
     // Gear › Upgrade finder asks for drops' waypoints (Slayer's spawn tables) only while Slayer is on.
     'renderer/src/pages/GearFinder.tsx': ['slayer'],
+    // Quests › Artes asks for the mobs' waypoints the same way.
+    'features/epics/artePage.tsx': ['slayer'],
     // Other players' figures: asked for only while Community data is on (useModule), by the pages that show them.
     'renderer/src/components/Community.tsx': ['community'],
     // Live's Servers card: drawn, and its channels called, only while Server status is on (useModule).

@@ -281,26 +281,114 @@ export function arteViews(log: ArteTally, data: readonly ArteData[] = ARTES): Ar
 
 // ---- The route ----
 
-/** One stop of the route: a zone, and the steps done there, in order. */
+/**
+ * Kunark's zone lines, as the game's own map files draw them (LT's World Map, read 2026-12-14): each pair
+ * is one walk across a zone line. What the route counts as running.
+ */
+export const KUNARK_WAYS: readonly (readonly [string, string])[] = [
+  ['The Burning Woods', 'Chardok'],
+  ['The Burning Woods', 'The Dreadlands'],
+  ['The Burning Woods', 'Frontier Mountains'],
+  ['The Burning Woods', 'The Skyfire Mountains'],
+  ['Cabilis West', 'Lake of Ill Omen'],
+  ['Cabilis West', 'The Warsliks Woods'],
+  ['Cabilis', 'Cabilis West'],
+  ['Cabilis', 'The Field of Bone'],
+  ['Cabilis', 'The Swamp of No Hope'],
+  ['The City of Mist', 'The Emerald Jungle'],
+  ['The Crypt of Dalnir', 'The Warsliks Woods'],
+  ['The Dreadlands', 'Frontier Mountains'],
+  ['The Dreadlands', "Karnor's Castle"],
+  ['The Dreadlands', "Tomar's Terrorfields"],
+  ['The Emerald Jungle', 'The Field of Bone'],
+  ['The Emerald Jungle', "Trakanon's Teeth"],
+  ['The Field of Bone', 'Kaesora'],
+  ['The Field of Bone', "Kurn's Tower"],
+  ['The Field of Bone', 'The Swamp of No Hope'],
+  ['The Field of Bone', 'The Warsliks Woods'],
+  ['Frontier Mountains', 'Lake of Ill Omen'],
+  ['Frontier Mountains', 'The Mines of Nurga'],
+  ['Frontier Mountains', 'The Overthere'],
+  ['Frontier Mountains', 'The Temple of Droga'],
+  ['Howling Stones', 'The Overthere'],
+  ['Lake of Ill Omen', "Tomar's Terrorfields"],
+  ['Lake of Ill Omen', 'Veksar'],
+  ['Lake of Ill Omen', 'The Warsliks Woods'],
+  ['The Mines of Nurga', 'The Temple of Droga'],
+  ['The Overthere', 'The Skyfire Mountains'],
+  ['The Overthere', 'The Warsliks Woods'],
+  ['The Ruins of Sebilis', "Trakanon's Teeth"],
+  ['The Skyfire Mountains', "Veeshan's Peak"],
+  ['The Swamp of No Hope', "Tomar's Terrorfields"],
+  ['The Swamp of No Hope', "Trakanon's Teeth"]
+]
+
+/** Where the route begins when the page does not know where you are: the scribe's city. */
+export const ROUTE_FROM = ARTE_SCRIBE.zone
+
+/** Zone lines between two zones neither of which is in KUNARK_WAYS (a zone typed in from elsewhere): a guess. */
+const FAR = 4
+
+const WAY_NAMES = new Map(KUNARK_WAYS.flat().map((z) => [zoneKey(z), z]))
+const NEXT_TO = new Map<string, string[]>()
+for (const [a, b] of KUNARK_WAYS) {
+  NEXT_TO.set(zoneKey(a), [...(NEXT_TO.get(zoneKey(a)) ?? []), zoneKey(b)])
+  NEXT_TO.set(zoneKey(b), [...(NEXT_TO.get(zoneKey(b)) ?? []), zoneKey(a)])
+}
+
+/** Whether a zone is one of KUNARK_WAYS': where the route can begin. */
+export const onKunarkWays = (zone: string): boolean => NEXT_TO.has(zoneKey(zone))
+
+/** The fewest zone lines from one zone to another, and the zones walked through between them (zoneKeys in, names out). */
+function walk(from: string, to: string): { lines: number; through: string[] } {
+  if (from === to) return { lines: 0, through: [] }
+  if (!NEXT_TO.has(from) || !NEXT_TO.has(to)) return { lines: FAR, through: [] }
+  const back = new Map<string, string>([[from, '']])
+  const queue = [from]
+  while (queue.length) {
+    const z = queue.shift()!
+    for (const n of NEXT_TO.get(z) ?? [])
+      if (!back.has(n)) {
+        back.set(n, z)
+        queue.push(n)
+      }
+  }
+  if (!back.has(to)) return { lines: FAR, through: [] }
+  const path: string[] = []
+  for (let z = back.get(to)!; z && z !== from; z = back.get(z)!) path.unshift(WAY_NAMES.get(z) ?? z)
+  return { lines: path.length + 1, through: path }
+}
+
+/** One stop of the route: a zone, how it is reached from the stop before, and the steps done there, in order. */
 export interface RouteStop {
   zone: string
+  /** Zone lines crossed to get here from the stop before (or where the route begins). */
+  lines: number
+  /** The zones run through on the way, in order. */
+  through: string[]
   steps: { arte: ArteName; n: number; mob?: string; note?: string }[]
 }
 
 export interface ArteRoute {
+  /** Where it begins. */
+  from: string
   stops: RouteStop[]
+  /** Zone lines crossed in all. */
+  lines: number
   /** Artes the route stops short in: the step it reaches next has no known zone. */
   blocked: { arte: ArteName; n: number }[]
 }
 
 /**
- * The fewest zone visits that finish every Arte asked for, each in its own order: the shortest common
- * supersequence of their zones (a search over how far each has got, at most 7³ states). At a stop every
- * Arte whose next step is there does it, and the step after too when that is there as well. An Arte
- * stops at the first step whose zone is not known; ties go to the Arte listed first, so the route is the
- * same each time.
+ * The least running that finishes every Arte asked for, each in its own order: the fewest zone lines
+ * crossed from `from` (KUNARK_WAYS), and of those the fewest stops. A search over how far each Arte has
+ * got and where you stand (7³ × the zones). At a stop every Arte whose next step is there does it, and
+ * the step after too when that is there as well. A zone with a step that the way runs through anyway is
+ * a stop at no cost, so the search finds that too.
+ * An Arte stops at the first step whose zone is not known; ties go to the Arte listed first, so the
+ * route is the same each time.
  */
-export function arteRoute(views: readonly ArteView[], which: readonly ArteName[] = ARTE_NAMES): ArteRoute {
+export function arteRoute(views: readonly ArteView[], which: readonly ArteName[] = ARTE_NAMES, from: string = ROUTE_FROM): ArteRoute {
   const runs = views.filter((v) => which.includes(v.name) && v.status !== 'learned')
   // Each Arte's steps still to do, up to the first with no zone.
   const todo = runs.map((v) => {
@@ -308,7 +396,6 @@ export function arteRoute(views: readonly ArteView[], which: readonly ArteName[]
     const stop = left.findIndex((s) => !s.zone)
     return { v, steps: stop < 0 ? left : left.slice(0, stop), blockedAt: stop < 0 ? null : v.done + stop + 1 }
   })
-  const keyOf = (pos: number[]) => pos.join(',')
   const zoneAt = (i: number, p: number) => {
     const s = todo[i].steps[p]
     return s?.zone ? zoneKey(s.zone) : null
@@ -320,9 +407,12 @@ export function arteRoute(views: readonly ArteView[], which: readonly ArteName[]
       while (zoneAt(i, q) === zone) q++
       return q
     })
+  // Zone lines weigh far more than stops: a stop saved never costs a line.
+  const STOP = 1 / 64
   const memo = new Map<string, { cost: number; zone: string | null }>()
-  const best = (pos: number[]): number => {
-    const k = keyOf(pos)
+  const keyOf = (pos: number[], at: string) => `${pos.join(',')}@${at}`
+  const best = (pos: number[], at: string): number => {
+    const k = keyOf(pos, at)
     const had = memo.get(k)
     if (had) return had.cost
     const zones = [...new Set(pos.map((p, i) => zoneAt(i, p)).filter((z): z is string => !!z))]
@@ -330,8 +420,8 @@ export function arteRoute(views: readonly ArteView[], which: readonly ArteName[]
     if (zones.length) {
       pick = { cost: Infinity, zone: null }
       for (const z of zones) {
-        const c = 1 + best(after(pos, z))
-        if (c < pick.cost) pick = { cost: c, zone: z }
+        const c = walk(at, z).lines + STOP + best(after(pos, z), z)
+        if (c < pick.cost - 1e-9) pick = { cost: c, zone: z }
       }
     }
     memo.set(k, pick)
@@ -339,19 +429,22 @@ export function arteRoute(views: readonly ArteView[], which: readonly ArteName[]
   }
   const stops: RouteStop[] = []
   let pos = todo.map(() => 0)
-  best(pos)
+  let at = zoneKey(from)
+  best(pos, at)
   for (;;) {
-    const z = memo.get(keyOf(pos))?.zone
+    const z = memo.get(keyOf(pos, at))?.zone
     if (!z) break
     const next = after(pos, z)
     const steps = todo.flatMap((t, i) =>
       t.steps.slice(pos[i], next[i]).map((s, j) => ({ arte: t.v.name, n: t.v.done + pos[i] + j + 1, ...(s.mob ? { mob: s.mob } : {}), ...(s.note ? { note: s.note } : {}) }))
     )
     const named = todo.flatMap((t, i) => t.steps.slice(pos[i], next[i]).map((s) => s.zone ?? ''))[0] ?? z
-    stops.push({ zone: named, steps })
+    const w = walk(at, z)
+    stops.push({ zone: named, lines: w.lines, through: w.through, steps })
     pos = next
-    if (!memo.has(keyOf(pos))) best(pos)
+    at = z
+    if (!memo.has(keyOf(pos, at))) best(pos, at)
   }
   const blocked = todo.flatMap((t) => (t.blockedAt !== null ? [{ arte: t.v.name, n: t.blockedAt }] : []))
-  return { stops, blocked }
+  return { from: WAY_NAMES.get(zoneKey(from)) ?? from, stops, lines: stops.reduce((n, s) => n + s.lines, 0), blocked }
 }

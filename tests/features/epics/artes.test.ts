@@ -89,23 +89,33 @@ describe('arte views', () => {
 })
 
 describe('arte route', () => {
-  it('shares a zone two or three Artes need next, each Arte in its own order', () => {
+  it('runs the fewest zone lines from Cabilis, sharing zones the Artes need, each in its own order', () => {
     const r = arteRoute(arteViews({}))
-    const zones = r.stops.map((s) => s.zone)
-    // Droga is every Arte's second or third kill, Sebilis every one's last: one visit each.
-    expect(r.stops.find((s) => s.zone === 'The Temple of Droga')!.steps.map((x) => `${x.arte} ${x.n}`)).toEqual(['Summoner 2', 'Triumvirate 3', 'Unyielding 2'])
-    expect(zones.filter((z) => z === 'The Ruins of Sebilis')).toHaveLength(1)
-    expect(zones.at(-1)).toBe('The Ruins of Sebilis')
-    // Triumvirate wants Karnor's before the City of Mist, Unyielding after: one of the two is visited twice.
-    expect(zones.filter((z) => z === "Karnor's Castle" || z === 'The City of Mist')).toHaveLength(3)
-    // 18 kills in 12 visits.
+    expect(r.from).toBe('Cabilis')
+    // 18 kills in 12 stops and 36 zone lines (the order of fewest stops ran 47).
     expect(r.stops.reduce((n, s) => n + s.steps.length, 0)).toBe(18)
     expect(r.stops).toHaveLength(12)
+    expect(r.lines).toBe(36)
+    expect(r.stops.reduce((n, s) => n + s.lines, 0)).toBe(36)
+    // Droga, Karnor's and Sebilis do a kill of every Arte in one visit.
+    const at = (zone: string) => r.stops.filter((s) => s.zone === zone).map((s) => s.steps.map((x) => `${x.arte} ${x.n}`))
+    expect(at('The Temple of Droga')).toEqual([['Summoner 2', 'Triumvirate 3', 'Unyielding 2']])
+    expect(at("Karnor's Castle")).toEqual([['Summoner 5', 'Triumvirate 4', 'Unyielding 4']])
+    expect(r.stops.at(-1)!.zone).toBe('The Ruins of Sebilis')
+    // The way there is named: Sebilis is through the Emerald Jungle and Trakanon's Teeth from the City of Mist.
+    expect(r.stops.at(-1)).toMatchObject({ lines: 3, through: ['The Emerald Jungle', "Trakanon's Teeth"] })
     expect(r.blocked).toEqual([])
     for (const name of ['Summoner', 'Triumvirate', 'Unyielding'] as const) {
       const ns = r.stops.flatMap((s) => s.steps.filter((x) => x.arte === name).map((x) => x.n))
       expect(ns).toEqual([1, 2, 3, 4, 5, 6])
     }
+  })
+
+  it('begins where you stand', () => {
+    const r = arteRoute(arteViews({}), ['Unyielding'], 'Howling Stones')
+    // Unyielding alone, from Howling Stones: the Overthere to the Warsliks Woods is two lines.
+    expect(r.stops[0]).toMatchObject({ zone: 'The Warsliks Woods', lines: 2, through: ['The Overthere'] })
+    expect(r.from).toBe('Howling Stones')
   })
 
   it('stops an Arte at a step with no zone', () => {

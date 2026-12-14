@@ -8,7 +8,9 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
-- **Arte of the Triumvirate's six kills are all known.** Quests › Artes now lists its last four: a goblin bodyguard in The Temple of Droga, a drolvarg pawbuster in Karnor's Castle, Tzirathk in The City of Mist and the myconid spore king in The Ruins of Sebilis. The route over all three Artes now plans every kill: 18 kills in 12 zone visits, with The Temple of Droga and The Ruins of Sebilis visited once for all three.
+- **Arte of the Triumvirate's six kills are all known.** Quests › Artes now lists its last four: a goblin bodyguard in The Temple of Droga, a drolvarg pawbuster in Karnor's Castle, Tzirathk in The City of Mist and the myconid spore king in The Ruins of Sebilis. The route over all three Artes now plans every kill.
+- **The Arte route runs the least.** It used to count zone visits. Now it counts the zone lines you cross, using how the game's own maps join Kunark's zones, and breaks ties by the fewest stops. Each stop says how many zone lines it is and which zones you run through. For all three Artes from Cabilis that is 36 zone lines over 12 stops, where the old order ran 47. The route begins where you are when the character is the one being followed and is in Kunark, otherwise in Cabilis, where the Treatises are sold.
+- **Waypoints on the Arte mobs.** A mob that spawns at one spot in its zone has its `/waypoint` after its name, on the route and in each Arte's list, with a button to copy it (while the Slayer module is on).
 
 ## 2.46.0 (2026-12-14)
 

@@ -1,11 +1,24 @@
 import { useMemo, type ReactNode } from 'react'
 import { CharacterPicker } from '../../renderer/src/components/CharacterPicker'
-import { useInvoke, useVisibleInterval } from '../../renderer/src/hooks'
-import { Ago, Info, Pending, SettingsLink, ToggleChip, Tip } from '../../renderer/src/components/ui'
+import { useInvoke, useModule, useVisibleInterval } from '../../renderer/src/hooks'
+import { Ago, GameCommand, Info, Pending, SettingsLink, ToggleChip, Tip } from '../../renderer/src/components/ui'
+import { useLive, useSettled } from '../../renderer/src/state'
 import { useRemembered } from '../../renderer/src/remember'
 import { useCharacterChoice } from '../../renderer/src/character'
 import { who } from '../../core/format'
-import { ARTE_NAMES, ARTE_SCRIBE, arteRoute, KUNARK_ZONES, withTypedZones, type ArteName, type ArteStepView, type ArteView, type ArteZones } from './artes'
+import {
+  ARTE_NAMES,
+  ARTE_SCRIBE,
+  arteRoute,
+  KUNARK_ZONES,
+  onKunarkWays,
+  ROUTE_FROM,
+  withTypedZones,
+  type ArteName,
+  type ArteStepView,
+  type ArteView,
+  type ArteZones
+} from './artes'
 
 // Goals › Quests › Artes: the three Arte tasks, each a run of named kills done in order, with what the
 // character's logs show done, and one route over the zones the Artes chosen still need (artes.ts). A step
@@ -24,8 +37,12 @@ const HOW = (
       the zone and the mob your log saw. For your current step the task window shows its zone: type it in and the route goes there too.
     </div>
     <div>
-      <b>The route</b> visits the fewest zones that finish every Arte ticked, each in its own order: where two Artes’ next steps share a zone, one visit does both. It stops in an
-      Arte at a step whose zone is not known.
+      <b>The route</b> is the least running that finishes every Arte ticked, each in its own order: the fewest zone lines crossed, as the game’s own maps join Kunark’s zones, and
+      of those the fewest stops. Where two Artes’ next steps share a zone, one stop does both. It begins where you stand when the character is the one followed and is in Kunark, in{' '}
+      {ARTE_SCRIBE.zone} otherwise. It stops in an Arte at a step whose zone is not known.
+    </div>
+    <div>
+      <b>Waypoints</b> follow a mob that spawns at one spot alone in its zone, from the Slayer module’s spawn tables (while it is on): copy one into the game’s chat box.
     </div>
   </>
 )
@@ -48,14 +65,29 @@ export function Artes({ tabs }: { tabs: ReactNode }) {
   const typed = useMemo<ArteZones>(() => (character && typedAll[character]) || {}, [character, typedAll])
   const views = useMemo(() => (q.data ? withTypedZones(q.data, typed) : []), [q.data, typed])
   const which = ARTE_NAMES.filter((n) => !skipped.includes(n))
+  // The route begins where the character stands, when it is the one followed and is in Kunark; in the
+  // scribe's city otherwise.
+  const followed = useSettled((x) => x.characterKey)
+  const watching = useLive((l) => l.status.watching)
+  const here = useLive((l) => l.status.zone)
+  const from = watching && followed === character && here && onKunarkWays(here) ? here : ROUTE_FROM
   const route = useMemo(
     () =>
       arteRoute(
         views,
-        ARTE_NAMES.filter((n) => !skipped.includes(n))
+        ARTE_NAMES.filter((n) => !skipped.includes(n)),
+        from
       ),
-    [views, skipped]
+    [views, skipped, from]
   )
+  // Each mob with one spawn spot in its zone gets that spot's /waypoint: the Slayer module's spawn tables,
+  // so only while it is on.
+  const spawnsOn = useModule('slayer')
+  const asks = useMemo(() => {
+    const all = views.flatMap((v) => v.steps.flatMap((s) => (s.mob && s.zone ? [{ zone: s.zone, mob: s.mob }] : [])))
+    return [...new Map(all.map((a) => [`${a.zone}|${a.mob}`, a])).values()]
+  }, [views])
+  const waypoints = useInvoke(spawnsOn && asks.length ? 'slayer:waypoints' : null, [asks]).data ?? {}
 
   const type = (arte: ArteName, n: number, zone: string) => {
     if (!character) return
@@ -96,10 +128,10 @@ export function Artes({ tabs }: { tabs: ReactNode }) {
               <option key={z} value={z} />
             ))}
           </datalist>
-          <RouteCard views={views} route={route} which={which} onWhich={(n, on) => setSkipped(on ? skipped.filter((x) => x !== n) : [...skipped, n])} />
+          <RouteCard views={views} route={route} which={which} waypoints={waypoints} onWhich={(n, on) => setSkipped(on ? skipped.filter((x) => x !== n) : [...skipped, n])} />
           <div className="stack mb-16">
             {views.map((v) => (
-              <ArteCard key={v.name} v={v} onType={(n, z) => type(v.name, n, z)} />
+              <ArteCard key={v.name} v={v} waypoints={waypoints} onType={(n, z) => type(v.name, n, z)} />
             ))}
           </div>
           <div className="muted small">
@@ -111,15 +143,28 @@ export function Artes({ tabs }: { tabs: ReactNode }) {
   )
 }
 
+/** A mob's /waypoint to copy, after its name, where its spawn tables give it one spot in the zone. */
+function Waypoint({ waypoints, zone, mob }: { waypoints: Record<string, string>; zone?: string; mob?: string }) {
+  const at = zone && mob ? waypoints[`${zone}|${mob}`] : undefined
+  return at ? (
+    <>
+      {' '}
+      <GameCommand cmd={at} />
+    </>
+  ) : null
+}
+
 function RouteCard({
   views,
   route,
   which,
+  waypoints,
   onWhich
 }: {
   views: readonly ArteView[]
   route: ReturnType<typeof arteRoute>
   which: readonly ArteName[]
+  waypoints: Record<string, string>
   onWhich: (n: ArteName, on: boolean) => void
 }) {
   const open = views.filter((v) => v.status !== 'learned')
@@ -128,7 +173,9 @@ function RouteCard({
       <h2>
         <span>Route</span>
         <span className="muted small">
-          {route.stops.length ? `${route.stops.length} zone visit${route.stops.length === 1 ? '' : 's'}, ${route.stops.reduce((n, s) => n + s.steps.length, 0)} kills` : ''}
+          {route.stops.length
+            ? `${route.stops.reduce((n, s) => n + s.steps.length, 0)} kills, ${route.stops.length} stop${route.stops.length === 1 ? '' : 's'}, ${route.lines} zone line${route.lines === 1 ? '' : 's'} from ${route.from}`
+            : ''}
         </span>
       </h2>
       <div className="row wrap gap-8">
@@ -157,11 +204,15 @@ function RouteCard({
                   shared
                 </span>
               )}
+              <span className="faint small" style={{ marginLeft: 8 }}>
+                {s.lines === 0 ? 'where you are' : `${s.lines} zone line${s.lines === 1 ? '' : 's'}${s.through.length ? `, through ${s.through.join(', ')}` : ''}`}
+              </span>
               <div className="muted small">
                 {s.steps.map((x, j) => (
                   <span key={j}>
                     {j > 0 && ' · '}
                     {x.arte} {x.n}: {x.mob ?? 'mob not known'}
+                    <Waypoint waypoints={waypoints} zone={s.zone} mob={x.mob} />
                     {x.note ? ` (${x.note})` : ''}
                   </span>
                 ))}
@@ -179,7 +230,7 @@ function RouteCard({
   )
 }
 
-function ArteCard({ v, onType }: { v: ArteView; onType: (n: number, zone: string) => void }) {
+function ArteCard({ v, waypoints, onType }: { v: ArteView; waypoints: Record<string, string>; onType: (n: number, zone: string) => void }) {
   return (
     <div className="card epic-class">
       <h2>
@@ -210,7 +261,18 @@ function ArteCard({ v, onType }: { v: ArteView; onType: (n: number, zone: string
             return (
               <tr key={s.n} className={s.done ? 'muted' : ''}>
                 <td>{s.n}</td>
-                <td>{s.mob ?? (next ? <span className="muted">the task window shows it</span> : <span className="muted">not known yet</span>)}</td>
+                <td>
+                  {s.mob ? (
+                    <>
+                      {s.mob}
+                      {!s.done && <Waypoint waypoints={waypoints} zone={s.zone} mob={s.mob} />}
+                    </>
+                  ) : next ? (
+                    <span className="muted">the task window shows it</span>
+                  ) : (
+                    <span className="muted">not known yet</span>
+                  )}
+                </td>
                 <td>
                   {s.zone && !s.typed ? (
                     <>
