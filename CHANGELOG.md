@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.46.0 (2026-12-14)
 
 - **An exaltation keeps its item's classes and slots.** An item an exaltation goes in now keeps only the slots and classes it shares with the exaltation's item, as in game: a Primary-only exaltation in a Primary/Secondary weapon makes it Primary only, and the optimiser no longer puts a staff's focus in a Pulsating Gem worn at the neck (with it, the gem can only be held). Judging slot by slot, the Upgrade finder used to take a worn item's focus as always moving into its replacement; now it moves only where it fits, and where it cannot the swap counts the focus as lost and says so ("loses Affliction Haste III").
 
