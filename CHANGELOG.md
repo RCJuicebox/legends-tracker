@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.45.0 (2026-12-14)
 
 - **Waypoints on the Upgrade finder.** Where an upgrade drops from a mob that spawns at one spot in the zone, its `/waypoint` now follows the mob's name, with a button to copy it for the game's chat box. The spots come from the Slayer module's spawn tables (TAKP's, Legends' own and ones you found), so they show while Slayer is on.
 
