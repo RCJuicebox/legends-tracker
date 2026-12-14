@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.47.0 (2026-12-14)
+
+- **The Reincarnation plan levels your races too.** Since Kunark, every race counts as below 55 until you say otherwise, and a reincarnation now waits until its race is at 55. Each levelling trio plays a race below 55 so it levels along with the classes: the race a reincarnation just put at level 1, else the one the next reincarnation needs, else the next in your race order (one that adds no XP penalty first, and races still to be reincarnated before ones at rank 3). The plan says "as Kerran, to 55" or "from level 1". Mark races at 55 with the new race chips on Setup; Levelled on the plan marks its race too.
+
 ## 2.46.0 (2026-12-14)
 
 - **An exaltation keeps its item's classes and slots.** An item an exaltation goes in now keeps only the slots and classes it shares with the exaltation's item, as in game: a Primary-only exaltation in a Primary/Secondary weapon makes it Primary only, and the optimiser no longer puts a staff's focus in a Pulsating Gem worn at the neck (with it, the gem can only be held). Judging slot by slot, the Upgrade finder used to take a worn item's focus as always moving into its replacement; now it moves only where it fits, and where it cannot the swap counts the focus as lost and says so ("loses Affliction Haste III").
