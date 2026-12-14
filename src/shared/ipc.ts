@@ -541,6 +541,8 @@ export interface Invokes {
   'slayer:choices': (character: string, choices: SlayerPlanChoices) => void
   /** A zone's map as the game draws it, with the spots these mobs pop at (TAKP's spawn tables); no short name for a zone they lack. */
   'slayer:map': (zone: string, mobs: string[]) => SlayerMap
+  /** The /waypoint of each mob asked about that pops at one spot alone in its zone, keyed "zone|mob" (mobWaypointKey); none for the rest. */
+  'slayer:waypoints': (asks: { zone: string; mob: string }[]) => Record<string, string>
   /** Marks these spawns on the game's map, in its own map set (maps\LegendsTracker, a copy of the game's); none clears them. Each page's (`set`) are kept apart and written together. */
   'slayer:mark': (marks: SlayerMark[], set?: 'hunter', character?: string) => { folder: string; zones: number; spots: number }
   /** What Plan › Hunter shows: each Hunter achievement not done, the named it still wants, and what their spawns allow. */
@@ -878,6 +880,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'slayer:kills': true,
   'slayer:choices': true,
   'slayer:map': true,
+  'slayer:waypoints': true,
   'slayer:mark': true,
   'slayer:said': true,
   'slayer:sayRace': true,

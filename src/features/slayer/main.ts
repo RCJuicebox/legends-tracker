@@ -32,7 +32,21 @@ import {
   type SlayerPlanChoices,
   type SlayerPlanData
 } from './core'
-import { mapMarks, mobSpawns, parseMap, petCamps, raceMixer, spotsIn, zoneIndex, zoneTimings, type MobSpawn, type SlayerMap, type SlayerMark, type SpawnTables } from './spawns'
+import {
+  mapMarks,
+  mobSpawns,
+  parseMap,
+  petCamps,
+  raceMixer,
+  spotsIn,
+  waypoint,
+  zoneIndex,
+  zoneTimings,
+  type MobSpawn,
+  type SlayerMap,
+  type SlayerMark,
+  type SpawnTables
+} from './spawns'
 import type { RespawnFallback, RespawnRecord, RespawnRecords } from '../../core/respawns'
 import TAKP from '../../shared/game/takpSpawns.json'
 import { lockoutDayStart } from '../../shared/game/slayerCamps'
@@ -210,6 +224,17 @@ export class SlayerPlanner implements AppFeature {
     handle('slayer:map', async (zone, mobs) => {
       if (typeof zone !== 'string' || !Array.isArray(mobs)) throw new Error('No such zone.')
       return spawnMap(ctx.installDir(), zone, mobs.filter((m): m is string => typeof m === 'string').slice(0, 50))
+    })
+    handle('slayer:waypoints', (asks) => {
+      if (!Array.isArray(asks)) throw new Error('Nothing to look up.')
+      const fine = (asks as unknown[])
+        .filter(
+          (a): a is { zone: string; mob: string } =>
+            !!a && typeof a === 'object' && typeof (a as { zone?: unknown }).zone === 'string' && typeof (a as { mob?: unknown }).mob === 'string'
+        )
+        .slice(0, 600)
+        .map((a) => ({ zone: a.zone.slice(0, 120), mob: a.mob.slice(0, 120) }))
+      return mobWaypoints(fine)
     })
     this.installDir = () => ctx.installDir()
     this.on = () => modulesOn(ctx, 'slayer')
@@ -584,6 +609,29 @@ export function namedSpots(zone: string, names: string[]): Map<string, MapPoint[
   const z = short ? TABLES[short] : undefined
   if (!z) return out
   for (const s of spotsIn(z, names)) for (const m of s.mobs) out.set(m.name.toLowerCase(), [...(out.get(m.name.toLowerCase()) ?? []), { x: s.x, y: s.y }])
+  return out
+}
+
+/** The key mobWaypoints answers each mob under. */
+export const mobWaypointKey = (zone: string, mob: string) => `${zone}|${mob}`
+
+/**
+ * The /waypoint of each mob asked about that pops at one spot alone in its zone (TAKP's, Legends' own or
+ * one the player found), as Hunter gives its named (withWaypoints): a mob with several spots or none gets
+ * none. Keyed by mobWaypointKey; for Gear › Upgrades' drop sources.
+ */
+export function mobWaypoints(asks: { zone: string; mob: string }[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  const byZone = new Map<string, string[]>()
+  for (const a of asks) byZone.set(a.zone, [...(byZone.get(a.zone) ?? []), a.mob])
+  for (const [zone, mobs] of byZone) {
+    const spots = namedSpots(zone, mobs)
+    for (const mob of mobs) {
+      // The same point twice (TAKP's and a found one) is still one spot.
+      const at = [...new Map((spots.get(mob.toLowerCase()) ?? []).map((p) => [`${Math.round(p.x)},${Math.round(p.y)}`, p])).values()]
+      if (at.length === 1) out[mobWaypointKey(zone, mob)] = waypoint(at[0])
+    }
+  }
   return out
 }
 

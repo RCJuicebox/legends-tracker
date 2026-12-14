@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { slotLabel, type InvItem } from '../../../core/inventory'
 import type { PieceSource } from '../../../core/gearOptimizer'
 import type { CatalogItem } from '../../../core/wikiItem'
+import { GameCommand } from '../components/ui'
 
 // Small pieces the Gear tools share: item icons, where an item is.
 
@@ -23,6 +24,42 @@ export function source(item: CatalogItem): string {
   if (item.quest) parts.push('quest')
   if (item.crafted) parts.push('crafted')
   return parts.join(' · ') || 'source not listed'
+}
+
+/** The zone and mob pairs `source` names, to ask each mob's /waypoint for (Slayer's spawn tables). */
+export const sourceMobs = (item: CatalogItem): { zone: string; mob: string }[] => item.zones.slice(0, 2).flatMap((zone) => item.mobs.slice(0, 2).map((mob) => ({ zone, mob })))
+
+/**
+ * `source`, with each mob's /waypoint right after its name where it pops at one spot alone in a zone
+ * the item drops in (TAKP's spawn tables, Legends' own spots, ones you found), to copy into the game.
+ */
+export function SourceLine({ item, waypoints }: { item: CatalogItem; waypoints?: Record<string, string> | null }) {
+  const zones = item.zones.slice(0, 2)
+  const mobs = item.mobs.slice(0, 2)
+  if (!waypoints || !mobs.length) return <>{source(item)}</>
+  const wp = (mob: string) => zones.map((z) => waypoints[`${z}|${mob}`]).find(Boolean)
+  const rest = [item.quest && 'quest', item.crafted && 'crafted'].filter(Boolean).join(' · ')
+  return (
+    <>
+      {zones.length > 0 && `${zones.join(', ')} · `}
+      {mobs.map((m, i) => {
+        const at = wp(m)
+        return (
+          <span key={m}>
+            {i > 0 && ', '}
+            {m}
+            {at && (
+              <>
+                {' '}
+                <GameCommand cmd={at} />
+              </>
+            )}
+          </span>
+        )
+      })}
+      {rest && ` · ${rest}`}
+    </>
+  )
 }
 
 /** Where a piece the character owns is now. */

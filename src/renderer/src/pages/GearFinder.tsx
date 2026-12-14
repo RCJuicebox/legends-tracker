@@ -15,7 +15,8 @@ import { itemPageUrl } from '../../../core/wikiItem'
 import { TAKP_FOCUS_NOTE } from '../../../core/takpFoci'
 import { useGearModel, type GearMode } from '../gear/useGearModel'
 import { useCharacterWeights } from '../gear/useCharacterWeights'
-import { ItemIcon, source } from './gearBits'
+import { ItemIcon, SourceLine, sourceMobs } from './gearBits'
+import { useInvoke, useModule } from '../hooks'
 import { DropsFrom, useCommunityDrops } from '../components/Community'
 import { FocusTab } from './GearFocus'
 import { OptimizeTab } from './GearOptimize'
@@ -78,6 +79,14 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
   // Where other players saw each piece not owned drop (Community data): the wiki's word is often old or missing.
   const toGet = useMemo(() => (results ?? []).flatMap((r) => r.candidates.filter((c) => !c.owned).map((c) => c.item.title)), [results])
   const drops = useCommunityDrops(toGet, 3)
+  // Each drop's mob with one spot alone in its zone gets that spot's /waypoint, beside its name: from
+  // the Slayer module's spawn tables, so only while it is on.
+  const spawnsOn = useModule('slayer')
+  const asks = useMemo(() => {
+    const all = (results ?? []).flatMap((r) => r.candidates.flatMap((c) => sourceMobs(c.item)))
+    return [...new Map(all.map((a) => [`${a.zone}|${a.mob}`, a])).values()].sort((x, y) => `${x.zone}|${x.mob}`.localeCompare(`${y.zone}|${y.mob}`))
+  }, [results])
+  const waypoints = useInvoke(spawnsOn && asks.length ? 'slayer:waypoints' : null, [asks]).data
   // The settings under the first row fold to one line: they are set once and read past on every tab.
   const [unfolded, setUnfolded] = useRemembered<boolean>('gear.settings', false)
   const state = catalog.state
@@ -495,7 +504,7 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                         ))}
                       </div>
                       <div className="faint small">
-                        {source(c.item)}
+                        <SourceLine item={c.item} waypoints={waypoints} />
                         {!c.owned && drops?.[c.item.title] && (
                           <>
                             {' · '}

@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Waypoints on the Upgrade finder.** Where an upgrade drops from a mob that spawns at one spot in the zone, its `/waypoint` now follows the mob's name, with a button to copy it for the game's chat box. The spots come from the Slayer module's spawn tables (TAKP's, Legends' own and ones you found), so they show while Slayer is on.
+
 ## 2.44.0 (2026-12-13)
 
 - **Goals › Quests › Artes.** A new tab lists the six kills of Arte of the Summoner, Arte of the Triumvirate and Arte of the Unyielding in order, with each kill's zone and where it is known from. Your logs tick off the steps you have done. A step nobody has listed yet is filled in with the zone and mob your log saw. For your current step, type in the zone your task window shows. A route over the Artes you pick visits the fewest zones that finish them all, each in its own order: where two Artes need the same zone next, one visit does both. Triumvirate's last four kills are not known yet.

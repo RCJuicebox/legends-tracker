@@ -171,6 +171,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'slayer:kills': args(str),
   'slayer:choices': args(str, obj),
   'slayer:map': args(str, strs),
+  'slayer:waypoints': args(list),
   'slayer:mark': args(list, opt(oneOf('hunter')), opt(str)),
   'slayer:said': none,
   'slayer:sayRace': args(str, nullable(str)),
