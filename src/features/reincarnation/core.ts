@@ -514,16 +514,24 @@ export function classLevels(seen: ReincCharacter['levels'], reincs: readonly Pic
   return out
 }
 
+/** A race at the level cap, below it (at 50 from before Kunark, or part way), or at level 1 from a reincarnation. */
+export type RaceLevel = 'capped' | 'below' | 'one'
+
 /**
- * Whether the race played is at the level cap: what the player last said (Levelled on the plan), unless
- * a reincarnation as it came after, which sets it to level 1. Nothing said since the cap went up
- * (CAP_RAISED_AT) leaves it below, as the classes are.
+ * A race's level: what the player last said (Levelled on the plan, or the chips on Setup), unless a
+ * reincarnation as it came after, which sets it to level 1. Nothing said since the cap went up
+ * (CAP_RAISED_AT) leaves it below, as the classes are; a reincarnation from before then was levelled
+ * since, as far as anyone knows, so it is below too, not at level 1.
  */
-export function raceAtCap(race: string, said: ReincCharacter['races'], reincs: readonly Pick<ReincDone, 'at' | 'race'>[]): boolean {
+export function raceLevel(race: string, said: ReincCharacter['races'], reincs: readonly Pick<ReincDone, 'at' | 'race'>[]): RaceLevel {
   const s = said[race]
   const last = Math.max(-1, ...reincs.filter((r) => r.race === race).map((r) => r.at))
-  return !!s && s.at >= last && s.at >= CAP_RAISED_AT && s.capped
+  if (s && s.at >= last && s.at >= CAP_RAISED_AT) return s.capped ? 'capped' : 'below'
+  return last >= CAP_RAISED_AT ? 'one' : 'below'
 }
+
+/** Whether a race is at the level cap (raceLevel). */
+export const raceAtCap = (race: string, said: ReincCharacter['races'], reincs: readonly Pick<ReincDone, 'at' | 'race'>[]): boolean => raceLevel(race, said, reincs) === 'capped'
 
 // ---- The plan ----
 
@@ -546,8 +554,10 @@ export interface LevelRun {
   /** Slots left for any class reincarnated no more often than the trio's lines, when no class that needs levelling fits. */
   open: number
   race: string
-  /** Whether the race is below the cap and levels too (a reincarnation sets it to level 1). */
+  /** Whether the race is below the cap and levels too. */
   raceLevels: boolean
+  /** Whether it levels from 1 (a reincarnation set it there), not from part way. */
+  raceFromOne: boolean
   /** With the race. */
   penalty: number
   /** The classes' alone: lower when the race has been reincarnated more often than they have. */
@@ -570,9 +580,15 @@ export interface PlanInput {
   anchor: ClassId | ''
   /** The player's main classes: one below the cap is levelled before any other, and none is left at level 1 until the next reincarnation. */
   mains?: readonly ClassId[]
-  /** The race played now, and whether it is at the cap (every other race is taken as at it). */
+  /** The race played now, and whether it is at the cap (without `races`, every other race is taken as at it). */
   race: string
   raceCapped: boolean
+  /**
+   * Every race's level (a race left out is below the cap). With it, the plan levels races too: each
+   * levelling trio plays a race below the cap, the one a reincarnation set to level 1 first, then the one
+   * the next reincarnation needs, then the next in the player's order (the player, 2026-12-14).
+   */
+  races?: Partial<Record<string, RaceLevel>>
   /** The race of the last reincarnation made: it goes on to rank 3 before another race starts. */
   lastRace?: string
   /** When each class was last reincarnated (ms): of the classes below the cap now, the oldest has waited longest. */
@@ -661,6 +677,10 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * reincarnation of the most-reincarnated of the trio and race), has evasive stance rather than
  * defensive, has been reincarnated least, and comes highest in the player's order.
  *
+ * With the player's race levels (`races`), races at 50 level too (the player, 2026-12-14): every levelling
+ * trio plays a race below the cap (pickRace), a reincarnation waits for its race to reach the cap, and the
+ * plan ends when every race is at it as well as every class.
+ *
  * A trio that would still have no stance brings a class with one that is at the cap (adding no penalty) in
  * place of the class that has waited least, never of a main (the player, 2026-12-02).
  *
@@ -679,9 +699,12 @@ export function makePlan(input: PlanInput): PlanStage[] {
   const tr = (r: string) => (r ? times[raceKey(r)]! : 0)
   const atCap: Partial<Record<ClassId, boolean>> = {}
   for (const c of CLASS_ORDER) atCap[c] = input.capped[c] !== false
-  const raceAtCap: Partial<Record<string, boolean>> = {}
-  for (const r of REINC_RACES) raceAtCap[r.race] = true
-  if (input.race) raceAtCap[input.race] = input.raceCapped
+  // Races: each one's level when the player's are known, else the one played and every other at the cap.
+  const tracked = !!input.races
+  const raceLvl: Partial<Record<string, RaceLevel>> = {}
+  for (const r of REINC_RACES) raceLvl[r.race] = tracked ? (input.races![r.race] ?? 'below') : 'capped'
+  if (input.race && (!tracked || !raceLvl[input.race])) raceLvl[input.race] = input.raceCapped ? 'capped' : tracked ? 'below' : 'one'
+  const raceCapped = (r: string) => raceLvl[r] === 'capped'
   let race = input.race
   let lastRace = input.lastRace ?? ''
   const anchor = input.anchor
@@ -756,11 +779,54 @@ export function makePlan(input: PlanInput): PlanStage[] {
       if (carry && pick.length > 1) classes[classes.indexOf(out)] = carry
     }
     const levels = classes.filter((c) => !atCap[c])
-    const raceLevels = !!as && raceAtCap[as] === false
+    const raceLevels = !!as && !raceCapped(as)
+    const raceFromOne = !!as && raceLvl[as] === 'one'
     for (const c of classes) atCap[c] = true
-    if (as) raceAtCap[as] = true
+    if (as) raceLvl[as] = 'capped'
     const classPenalty = XP_PENALTY_PER_RANK * Math.max(0, ...classes.map(tc))
-    return { classes, levels, open: 3 - classes.length, race: as, raceLevels, penalty: Math.max(classPenalty, XP_PENALTY_PER_RANK * raceT), classPenalty }
+    return { classes, levels, open: 3 - classes.length, race: as, raceLevels, raceFromOne, penalty: Math.max(classPenalty, XP_PENALTY_PER_RANK * raceT), classPenalty }
+  }
+
+  /**
+   * The race the next reincarnation takes, at the cap or not: the last one's until it is at rank 3, then
+   * the first in the player's order still below rank 3, else the one reincarnated least. Without the
+   * player's race levels, only races at the cap are taken (but the last one's, which is waited for).
+   */
+  const nextRace = (): string => {
+    const going = lastRace && tr(lastRace) < REINC_RANKS ? lastRace : ''
+    if (going) return going
+    const pool = tracked ? order.races : order.races.filter(raceCapped)
+    return pool.find((x) => tr(x) < REINC_RANKS) || [...pool].sort((a, b) => tr(a) - tr(b))[0] || ''
+  }
+
+  /**
+   * The race a levelling trio plays (the player, 2026-12-14: level the races at 50 too): the one a
+   * reincarnation just set to level 1, then the one the next reincarnation needs, then the one played
+   * now while it is below the cap, then the next below it in the player's order, those adding no XP
+   * penalty over the anchor's first and those still to be reincarnated before those done. Without the
+   * player's race levels, the race played now.
+   */
+  const pickRace = (): string => {
+    if (!tracked) return race
+    if (race && raceLvl[race] === 'one') return race
+    const need = nextRace()
+    if (need && !raceCapped(need)) return need
+    if (race && !raceCapped(race)) return race
+    const floor = anchor ? tc(anchor) : 0
+    const below = order.races.filter((x) => !raceCapped(x))
+    const key = (x: string) => [raceLvl[x] === 'one' ? 0 : 1, tr(x) > floor ? tr(x) : 0, tr(x) >= REINC_RANKS ? 1 : 0, order.races.indexOf(x)]
+    const first = (a: string, b: string) => {
+      const [ka, kb] = [key(a), key(b)]
+      const i = ka.findIndex((x, j) => x !== kb[j])
+      return i < 0 ? 0 : ka[i] - kb[i]
+    }
+    return below.sort(first)[0] ?? race
+  }
+
+  /** One levelling trio as the race pickRace chooses, which is played from then on. */
+  const levelAs = (): LevelRun => {
+    race = pickRace()
+    return levelRun(race)
   }
 
   /** The next reincarnation from the classes and races at the cap; null when too few are. */
@@ -773,11 +839,8 @@ export function makePlan(input: PlanInput): PlanStage[] {
       .sort((a, b) => tc(a) - tc(b) || pos(a) - pos(b))
       .slice(0, 3)
     const extra: ReincKey[] = classes.filter((c) => !needs(c)).map(classKey)
-    const ready = order.races.filter((x) => raceAtCap[x])
-    const going = lastRace && tr(lastRace) < REINC_RANKS ? lastRace : ''
-    if (going && !raceAtCap[going]) return null
-    const r = going || ready.find((x) => tr(x) < REINC_RANKS) || [...ready].sort((a, b) => tr(a) - tr(b))[0]
-    if (classes.length < 3 || !r) return null
+    const r = nextRace()
+    if (classes.length < 3 || !r || !raceCapped(r)) return null
     if (tr(r) >= REINC_RANKS) extra.push(raceKey(r))
     return { classes, race: r, extra, times: {} }
   }
@@ -786,18 +849,18 @@ export function makePlan(input: PlanInput): PlanStage[] {
   const stages: PlanStage[] = []
   /** Levelling trios until no main class is below the cap (two at most: a trio holds at least one). */
   const levelMains = (into: LevelRun[]) => {
-    for (let n = 0; mainWaiting() && n < MAX_MAINS; n++) into.push(levelRun(race))
+    for (let n = 0; mainWaiting() && n < MAX_MAINS; n++) into.push(levelAs())
     return into
   }
   // Levelling under way now (the race played is below the cap, or a main class is): finished first.
-  let runs: LevelRun[] = levelMains(race && raceAtCap[race] === false ? [levelRun(race)] : [])
+  let runs: LevelRun[] = levelMains(race && !raceCapped(race) ? [levelAs()] : [])
   const waiting = () => CLASS_ORDER.filter((c) => c !== anchor && !atCap[c]).length
   while (stages.length < MAX_REINCS && unfinished()) {
     // Too many classes at level 1: one more levelling session before the reincarnation, never a third in a row (the player, 2026-12-01).
-    if (runs.length < 2 && waiting() >= CATCH_UP_WAITING) runs.push(levelRun(race))
+    if (runs.length < 2 && waiting() >= CATCH_UP_WAITING) runs.push(levelAs())
     let reinc = nextReinc()
     for (let n = 0; !reinc && n < CLASS_ORDER.length; n++) {
-      runs.push(levelRun(race))
+      runs.push(levelAs())
       reinc = nextReinc()
     }
     if (!reinc) break
@@ -805,13 +868,15 @@ export function makePlan(input: PlanInput): PlanStage[] {
     for (const k of keys) times[k]! += 1
     reinc.times = Object.fromEntries(keys.map((k) => [k, times[k]]))
     for (const c of reinc.classes) [atCap[c], since[c]] = [false, stages.length]
-    raceAtCap[reinc.race] = false
+    raceLvl[reinc.race] = 'one'
     race = lastRace = reinc.race
     stages.push({ runs, reinc })
-    runs = levelMains([levelRun(race)])
+    runs = levelMains([levelAs()])
   }
-  // Then every class back to the cap: the plan ends with all of them at the cap, the anchor in each trio still.
-  for (let n = 0; CLASS_ORDER.some((c) => !atCap[c]) && n < CLASS_ORDER.length; n++) runs.push(levelRun(race))
+  // Then every class back to the cap, and every race too when their levels are known: the plan ends with all
+  // of them at the cap, the anchor in each trio still.
+  const racesBelow = () => tracked && REINC_RACES.some((r) => !raceCapped(r.race))
+  for (let n = 0; (CLASS_ORDER.some((c) => !atCap[c]) || racesBelow()) && n < CLASS_ORDER.length + REINC_RACES.length; n++) runs.push(levelAs())
   if (runs.length) stages.push({ runs, reinc: null })
   return stages
 }
@@ -857,6 +922,8 @@ export interface ReincState {
   levels: Record<ClassId, ClassLevel>
   /** The race being played (the last reincarnation's, else the record's) and whether it is at the cap. */
   race: { name: string; capped: boolean }
+  /** Every race's level, as far as anything says. */
+  races: Record<string, RaceLevel>
   /** The class every levelling trio keeps; '' for none. */
   anchor: ClassId | ''
   /** The player's main classes, levelled first. */

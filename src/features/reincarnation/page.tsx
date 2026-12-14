@@ -62,15 +62,16 @@ const HOW = (
     </div>
     <div>
       <b>The plan</b> is made from your order of the classes and of the races (on Setup) each time the page draws, so a reincarnation your log shows (or you say you made) moves it
-      on by itself. Since Kunark raised the cap to {LEVEL_CAP} (2026-12-08), every class and the race you play count as below it until you say otherwise (Levelled on the plan, or
-      the chips on Setup); the races you don’t play are taken as at it. A reincarnation takes three classes and a race at {LEVEL_CAP} and sets all four to level 1; then one
-      levelling trio, as that race: your chosen class (in every levelling trio) and two of the classes at level 1. Your main classes (on Setup) go first, and a main class never
-      waits for the next reincarnation; then one class with a stance (evasive or defensive) if it adds no XP penalty; then the classes that have waited at level 1 longest, oldest
-      reincarnation first. Between classes that waited as long: those still short of rank 3 first, then the least XP penalty, then evasive stance (else defensive). When none of
-      them has a stance, a class at {LEVEL_CAP} that has one takes the place of the one that waited least (never a main’s). The third waits at level 1 for a later trio. When three
-      or more classes wait at level 1, a second levelling trio comes before the next reincarnation to catch up (never a third), and when too few classes are at {LEVEL_CAP} for the
-      next reincarnation, another levelling trio comes first. After the last reincarnation, levelling trios bring every class back to {LEVEL_CAP}. A reincarnation sets its classes
-      to level 1, and Levelled on a trio sets them back to {LEVEL_CAP}; the level chips on Setup correct a class by hand.
+      on by itself. Since Kunark raised the cap to {LEVEL_CAP} (2026-12-08), every class and race counts as below it until you say otherwise (Levelled on the plan, or the chips on
+      Setup). A reincarnation takes three classes and a race at {LEVEL_CAP} and sets all four to level 1; then one levelling trio, as that race: your chosen class (in every
+      levelling trio) and two of the classes at level 1. Your main classes (on Setup) go first, and a main class never waits for the next reincarnation; then one class with a
+      stance (evasive or defensive) if it adds no XP penalty; then the classes that have waited at level 1 longest, oldest reincarnation first. Between classes that waited as long:
+      those still short of rank 3 first, then the least XP penalty, then evasive stance (else defensive). When none of them has a stance, a class at {LEVEL_CAP} that has one takes
+      the place of the one that waited least (never a main’s). The third waits at level 1 for a later trio. When three or more classes wait at level 1, a second levelling trio
+      comes before the next reincarnation to catch up (never a third), and when too few classes are at {LEVEL_CAP} for the next reincarnation, another levelling trio comes first.
+      Every levelling trio plays a race below {LEVEL_CAP}, so races level along the way: the one a reincarnation just set to level 1, else the one the next reincarnation needs,
+      else the next in your order (those adding no XP penalty first). After the last reincarnation, levelling trios bring every class and race back to {LEVEL_CAP}. A reincarnation
+      sets its classes and race to level 1, and Levelled on a trio sets them back to {LEVEL_CAP}; the level chips on Setup correct a class or race by hand.
     </div>
     <div>
       <b>The XP penalty</b>: levels 1–{LEVEL_CAP} take {XP_PENALTY_PER_RANK}% more experience for each time a class or race was reincarnated, past rank 3 too, only while you play
@@ -384,12 +385,14 @@ function Levelling({
   s,
   onAnchor,
   onMains,
-  onCapped
+  onCapped,
+  onRaceCapped
 }: {
   s: ReincState
   onAnchor: (id: ClassId | '') => void
   onMains: (ids: ClassId[]) => void
   onCapped: (id: ClassId, capped: boolean) => void
+  onRaceCapped: (race: string, capped: boolean) => void
 }) {
   const full = s.mains.length >= MAX_MAINS
   return (
@@ -452,9 +455,27 @@ function Levelling({
           )
         })}
       </div>
+      <div className="rc-pick-head small faint">Races at level {LEVEL_CAP}? Each levelling trio plays one below it, so it levels too; click to change</div>
+      <div className="rc-pick">
+        {REINC_RACES.map(({ race }) => {
+          const l = s.races[race] ?? 'below'
+          const at = l === 'capped'
+          return (
+            <button
+              key={race}
+              className={`rc-chip${at ? ' on' : ''}`}
+              aria-pressed={at}
+              onClick={() => onRaceCapped(race, !at)}
+              title={`${race}: ${at ? `at ${LEVEL_CAP}` : l === 'one' ? 'level 1 (reincarnated)' : `below ${LEVEL_CAP}`}. Click to say it ${at ? 'is not' : 'is'}.`}
+            >
+              {race} <span className="mono faint">{at ? LEVEL_CAP : l === 'one' ? '1' : `<${LEVEL_CAP}`}</span>
+            </button>
+          )
+        })}
+      </div>
       <div className="small faint rc-gap">
-        Your log never says which class a level went to, so the plan keeps what you tell it: a reincarnation sets its classes and race to level 1, and Levelled on the plan sets a
-        trio back to {LEVEL_CAP}. Click a class here to put it right.
+        Your log never says which class or race a level went to, so the plan keeps what you tell it: a reincarnation sets its classes and race to level 1, and Levelled on the plan
+        sets a trio and its race back to {LEVEL_CAP}. Click a class or race here to put it right.
       </div>
     </div>
   )
@@ -496,7 +517,16 @@ function RunStep({ r, onLevelled }: { r: LevelRun; onLevelled?: () => void }) {
             + {r.open === 1 ? 'any class' : `any ${r.open} classes`} reincarnated {floor} {floor === 1 ? 'time' : 'times'} or fewer
           </span>
         )}
-        {r.race && (r.raceLevels ? <b>as {r.race}, from level 1</b> : <span className="faint">as {r.race}</span>)}
+        {r.race &&
+          (r.raceLevels ? (
+            <b title={`${r.race} levels too${r.raceFromOne ? ', from level 1' : ''}`}>
+              as {r.race}, {r.raceFromOne ? 'from level 1' : `to ${LEVEL_CAP}`}
+            </b>
+          ) : (
+            <span className="faint" title={`${r.race} is at ${LEVEL_CAP} already: no race below it is left to level`}>
+              as {r.race}
+            </span>
+          ))}
       </span>
       <span className="rc-tags">
         <StanceTag classes={r.classes} />
@@ -596,10 +626,11 @@ function ThePlan({
             {num(reincs)} {reincs === 1 ? 'reincarnation' : 'reincarnations'} until every class and race is at rank 3, and {num(runs)} levelling {runs === 1 ? 'trio' : 'trios'}.
             Classes go round: each reincarnation takes the classes reincarnated fewest times, so every one gets rank 1 before any gets rank 2. A race goes again until it is at rank
             3, then the next in your order. After each, one trio as its race levels two classes at level 1: your main classes before any, one class with a stance, then the longest
-            wait. A second trio follows when a main is still at level 1, or three or more classes are. <b>Bold</b> classes level; the others are at {LEVEL_CAP} already. Click
-            Reincarnated and Levelled on the next step as you do them: the plan keeps each class’s and race’s level from those. Races take far more reincarnations than classes, so
-            once every class is at rank 3 the plan goes on for the races, spreading the extra reincarnations over the classes evenly. After the last, levelling trios bring every
-            class back to {LEVEL_CAP}.
+            wait. A second trio follows when a main is still at level 1, or three or more classes are. Each trio plays a race below {LEVEL_CAP} so it levels too: the one just
+            reincarnated, else the next one needed, else the next in your order. <b>Bold</b> classes level; the others are at {LEVEL_CAP} already. Click Reincarnated and Levelled
+            on the next step as you do them: the plan keeps each class’s and race’s level from those. Races take far more reincarnations than classes, so once every class is at
+            rank 3 the plan goes on for the races, spreading the extra reincarnations over the classes evenly. After the last, levelling trios bring every class and race back to{' '}
+            {LEVEL_CAP}.
           </div>
           <ol className="rc-stages">
             {stages.map((st, i) => {
@@ -637,18 +668,20 @@ function Setup({
   onPriority,
   onAnchor,
   onMains,
-  onCapped
+  onCapped,
+  onRaceCapped
 }: {
   s: ReincState
   onPriority: (list: PriorityEntry[]) => void
   onAnchor: (id: ClassId | '') => void
   onMains: (ids: ClassId[]) => void
   onCapped: (id: ClassId, capped: boolean) => void
+  onRaceCapped: (race: string, capped: boolean) => void
 }) {
   return (
     <div className="stack gap-16">
       <PriorityLists s={s} onPriority={onPriority} />
-      <Levelling s={s} onAnchor={onAnchor} onMains={onMains} onCapped={onCapped} />
+      <Levelling s={s} onAnchor={onAnchor} onMains={onMains} onCapped={onCapped} onRaceCapped={onRaceCapped} />
     </div>
   )
 }
@@ -740,6 +773,7 @@ export function Reincarnation() {
             mains: s.mains,
             race: s.race.name,
             raceCapped: s.race.capped,
+            races: s.races,
             lastRace: s.history[0]?.race ?? '',
             waitingSince: lastReincarnated(s.history)
           })
@@ -802,6 +836,7 @@ export function Reincarnation() {
               onAnchor={(id) => void save(() => api.invoke('reincarnation:anchor', character, id))}
               onMains={(ids) => void save(() => api.invoke('reincarnation:mains', character, ids))}
               onCapped={(id, capped) => void save(() => api.invoke('reincarnation:capped', character, id, capped))}
+              onRaceCapped={(race, capped) => void save(() => api.invoke('reincarnation:raceCapped', character, race, capped))}
             />
           ) : (
             <Planner

@@ -121,6 +121,17 @@ describe('the Reincarnation page', () => {
     expect(s.levels.nec).toEqual({ capped: true, from: 'hand' })
     await expect(call('reincarnation:levelled', C, ['wiz', 'wiz'], '')).rejects.toThrow('different classes')
     await expect(call('reincarnation:levelled', C, ['wiz'], 'Race 18')).rejects.toThrow('No such race')
+    expect(s.races.Dwarf).toBe('capped')
+  })
+
+  it('keeps each race at the cap or below it, as the player says on Setup', async () => {
+    let s = await call('reincarnation:state', C)
+    expect(s.races.Troll).toBe('below')
+    s = await call('reincarnation:raceCapped', C, 'Troll', true)
+    expect(s.races.Troll).toBe('capped')
+    s = await call('reincarnation:raceCapped', C, 'Troll', false)
+    expect(s.races.Troll).toBe('below')
+    await expect(call('reincarnation:raceCapped', C, 'Race 18', true)).rejects.toThrow('No such race')
   })
 
   it('counts the tokens in the inventory export', async () => {

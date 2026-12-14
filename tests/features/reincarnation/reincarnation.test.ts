@@ -11,6 +11,7 @@ import {
   lastReincarnated,
   doneRanks,
   raceAtCap,
+  raceLevel,
   loggedRanks,
   loggedReincarnations,
   logSawIt,
@@ -205,6 +206,16 @@ describe('class levels', () => {
     expect(raceAtCap('Ogre', { Ogre: { capped: true, at: K + 2 } }, since)).toBe(true)
     expect(raceAtCap('Ogre', { Ogre: { capped: true, at: K } }, since)).toBe(false)
     expect(raceAtCap('Gnome', { Ogre: { capped: true, at: K + 2 } }, since)).toBe(false)
+  })
+
+  it('take a race as at level 1 after a reincarnation since the cap went up, else below it until the player says', () => {
+    expect(raceLevel('Ogre', {}, [])).toBe('below')
+    // Reincarnated before Kunark: levelled to 50 since, as far as anyone knows.
+    expect(raceLevel('Ogre', {}, [{ at: T, race: 'Ogre' }])).toBe('below')
+    expect(raceLevel('Ogre', {}, [{ at: K + 1, race: 'Ogre' }])).toBe('one')
+    expect(raceLevel('Ogre', { Ogre: { capped: true, at: K + 2 } }, [{ at: K + 1, race: 'Ogre' }])).toBe('capped')
+    expect(raceLevel('Ogre', { Ogre: { capped: false, at: K + 2 } }, [])).toBe('below')
+    expect(raceLevel('Ogre', { Ogre: { capped: true, at: K } }, [{ at: K + 1, race: 'Ogre' }])).toBe('one')
   })
 })
 
@@ -439,6 +450,46 @@ describe('the plan', () => {
   it('says when the race costs more than the classes', () => {
     const [stage] = makePlan(input({ times: { 'class:wiz': 1, 'race:Erudite': 3 } }))
     expect(stage.runs[0]).toMatchObject({ race: 'Erudite', penalty: 30, classPenalty: 10 })
+  })
+
+  it('levels the races at 50 too, a reincarnation waiting for its race to reach the cap (the player, 2026-12-14)', () => {
+    // Rogue, Shadow Knight, Wizard and Erudite done, every class at the cap; of the races, Iksar alone is.
+    const times = { 'class:rog': 3, 'class:shd': 3, 'class:wiz': 3, 'race:Erudite': 3 }
+    const priority = want(['race:Erudite', 3], ['race:Kerran', 3], ['race:Iksar', 3])
+    const stages = makePlan(input({ times, priority, capped: {}, race: 'Erudite', raceCapped: false, lastRace: 'Erudite', races: { Iksar: 'capped' } }))
+    // Kerran, next in the order, is levelled to the cap first rather than Iksar taken in its place.
+    expect(stages[0].runs[0]).toMatchObject({ race: 'Kerran', raceLevels: true, raceFromOne: false })
+    expect(stages[0].reinc!.race).toBe('Kerran')
+    // Then a trio as Kerran, from level 1.
+    expect(stages[1].runs[0]).toMatchObject({ race: 'Kerran', raceLevels: true, raceFromOne: true })
+    // While any race is below the cap every levelling trio levels one, and every race ends at the cap.
+    const below = new Set(REINC_RACES.map((r) => r.race).filter((r) => r !== 'Iksar'))
+    for (const st of stages) {
+      for (const r of st.runs) {
+        if (below.size) expect(r.raceLevels).toBe(true)
+        below.delete(r.race)
+      }
+      if (st.reinc) below.add(st.reinc.race)
+    }
+    expect([...below]).toEqual([])
+  })
+
+  it('plays a race below the cap that adds no XP penalty before one that does, else the next in the order', () => {
+    // Kerran, the next reincarnation's race, is at the cap; Troll (rank 2), Ogre (rank 0) and Erudite (rank 3, done) are not.
+    const races = { ...Object.fromEntries(REINC_RACES.map((r) => [r.race, 'capped' as const])), Troll: 'below' as const, Ogre: 'below' as const, Erudite: 'below' as const }
+    const base = input({
+      times: { 'race:Troll': 2, 'race:Erudite': 3 },
+      priority: want(['race:Kerran', 3], ['race:Erudite', 3], ['race:Troll', 3], ['race:Ogre', 3]),
+      capped: Object.fromEntries(REINC_CLASSES.map((c) => [c.id, false])),
+      race: 'Human',
+      raceCapped: true,
+      lastRace: '',
+      races
+    })
+    // No anchor: Troll or Erudite would raise the trio's penalty, so Ogre.
+    expect(makePlan({ ...base, anchor: '' })[0].runs[0]).toMatchObject({ race: 'Ogre', raceLevels: true })
+    // A Wizard at rank 3 in every trio: none adds to it. Troll, next in the order of the races still to be reincarnated (Erudite is done).
+    expect(makePlan({ ...base, times: { ...base.times, 'class:wiz': 3 } })[0].runs[0]).toMatchObject({ race: 'Troll', raceLevels: true, penalty: 30 })
   })
 
   it('needs nothing when every class and race is at rank 3 and the cap', () => {

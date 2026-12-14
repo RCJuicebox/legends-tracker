@@ -21,6 +21,7 @@ import {
   loggedReincarnations,
   logSawIt,
   raceAtCap,
+  raceLevel,
   rankOf,
   reincHistory,
   sanitizePriority,
@@ -113,6 +114,14 @@ export class ReincarnationTracker implements AppFeature {
       this.keep(c, { ...kept, levels: capped === null ? levels : { ...levels, [cls]: { capped, at: Date.now(), by: 'hand' } } })
       return this.state(ctx, c)
     })
+    // A race the player says is at the level cap (true) or below it (false), from the chips on Setup.
+    handle('reincarnation:raceCapped', async (character, race, capped) => {
+      const c = check(character)
+      if (!REINC_RACES.some((r) => r.race === race)) throw new Error('No such race.')
+      const kept = this.kept(c)
+      this.keep(c, { ...kept, races: { ...kept.races, [race]: { capped, at: Date.now() } } })
+      return this.state(ctx, c)
+    })
     // The class every levelling trio keeps, or '' for none.
     handle('reincarnation:anchor', async (character, id) => {
       const c = check(character)
@@ -182,6 +191,7 @@ export class ReincarnationTracker implements AppFeature {
       priority: kept.priority,
       levels: classLevels(kept.levels, reincs),
       race: { name: race, capped: raceAtCap(race, kept.races, reincs) },
+      races: Object.fromEntries(REINC_RACES.map((r) => [r.race, raceLevel(r.race, kept.races, reincs)])),
       anchor: kept.anchor,
       mains: kept.mains,
       history,
