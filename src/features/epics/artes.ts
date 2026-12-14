@@ -359,13 +359,46 @@ function walk(from: string, to: string): { lines: number; through: string[] } {
   return { lines: path.length + 1, through: path }
 }
 
+/**
+ * Where a wizard's and a druid's ports land in Kunark, as the game's spell file has them (LT's World Map,
+ * read 2026-12-14): one zone each, so one hop from anywhere (Dan: "Use wizard and druid ports to make the
+ * travel faster").
+ */
+export const KUNARK_PORTS: readonly { zone: string; druid: string; wizard: string }[] = [
+  { zone: 'The Dreadlands', druid: 'Ring of the Combines, Circle of the Combines', wizard: 'Combine Gate, Combine Portal' },
+  { zone: 'The Emerald Jungle', druid: 'Wind of the South', wizard: "Markar's Relocation" },
+  { zone: 'The Skyfire Mountains', druid: 'Wind of the North', wizard: "Tishan's Relocation" }
+]
+
+/** One way from zone to zone: a port first (into `port`), or none, and then the zones run through. */
+interface Leg {
+  lines: number
+  port?: string
+  through: string[]
+}
+
+/** The quickest way from one zone to another: walked, or a port (taken as one zone line) and walked from where it lands. Walking wins a tie. */
+function travel(from: string, to: string, ports: boolean): Leg {
+  let best: Leg = walk(from, to)
+  if (!ports) return best
+  for (const p of KUNARK_PORTS) {
+    const at = zoneKey(p.zone)
+    if (at === from) continue
+    const w = walk(at, to)
+    if (1 + w.lines < best.lines) best = { lines: 1 + w.lines, port: p.zone, through: w.through }
+  }
+  return best
+}
+
 /** One stop of the route: a zone, how it is reached from the stop before, and the steps done there, in order. */
 export interface RouteStop {
   zone: string
   /** Zone lines crossed to get here from the stop before (or where the route begins). */
   lines: number
-  /** The zones run through on the way, in order. */
+  /** The zones run through on the way, in order: after the port, when it begins with one. */
   through: string[]
+  /** The zone a port takes you to first, when porting is quicker (KUNARK_PORTS). */
+  port?: string
   steps: { arte: ArteName; n: number; mob?: string; note?: string }[]
 }
 
@@ -381,14 +414,21 @@ export interface ArteRoute {
 
 /**
  * The least running that finishes every Arte asked for, each in its own order: the fewest zone lines
- * crossed from `from` (KUNARK_WAYS), and of those the fewest stops. A search over how far each Arte has
+ * crossed from `from` (KUNARK_WAYS), a port counting as one when `ports` (KUNARK_PORTS), and of those the
+ * fewest stops. A search over how far each Arte has
  * got and where you stand (7³ × the zones). At a stop every Arte whose next step is there does it, and
  * the step after too when that is there as well. A zone with a step that the way runs through anyway is
  * a stop at no cost, so the search finds that too.
  * An Arte stops at the first step whose zone is not known; ties go to the Arte listed first, so the
  * route is the same each time.
  */
-export function arteRoute(views: readonly ArteView[], which: readonly ArteName[] = ARTE_NAMES, from: string = ROUTE_FROM): ArteRoute {
+export function arteRoute(
+  views: readonly ArteView[],
+  which: readonly ArteName[] = ARTE_NAMES,
+  from: string = ROUTE_FROM,
+  /** Whether wizard and druid ports may be taken (KUNARK_PORTS), each as one zone line. */
+  ports = false
+): ArteRoute {
   const runs = views.filter((v) => which.includes(v.name) && v.status !== 'learned')
   // Each Arte's steps still to do, up to the first with no zone.
   const todo = runs.map((v) => {
@@ -420,7 +460,7 @@ export function arteRoute(views: readonly ArteView[], which: readonly ArteName[]
     if (zones.length) {
       pick = { cost: Infinity, zone: null }
       for (const z of zones) {
-        const c = walk(at, z).lines + STOP + best(after(pos, z), z)
+        const c = travel(at, z, ports).lines + STOP + best(after(pos, z), z)
         if (c < pick.cost - 1e-9) pick = { cost: c, zone: z }
       }
     }
@@ -439,8 +479,8 @@ export function arteRoute(views: readonly ArteView[], which: readonly ArteName[]
       t.steps.slice(pos[i], next[i]).map((s, j) => ({ arte: t.v.name, n: t.v.done + pos[i] + j + 1, ...(s.mob ? { mob: s.mob } : {}), ...(s.note ? { note: s.note } : {}) }))
     )
     const named = todo.flatMap((t, i) => t.steps.slice(pos[i], next[i]).map((s) => s.zone ?? ''))[0] ?? z
-    const w = walk(at, z)
-    stops.push({ zone: named, lines: w.lines, through: w.through, steps })
+    const w = travel(at, z, ports)
+    stops.push({ zone: named, lines: w.lines, through: w.through, ...(w.port ? { port: w.port } : {}), steps })
     pos = next
     at = z
     if (!memo.has(keyOf(pos, at))) best(pos, at)

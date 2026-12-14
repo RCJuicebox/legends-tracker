@@ -111,6 +111,22 @@ describe('arte route', () => {
     }
   })
 
+  it('takes a wizard or druid port where it is quicker, as one zone line', () => {
+    const r = arteRoute(arteViews({}), undefined, 'Cabilis', true)
+    // 25 against 36 walked, the same 12 stops.
+    expect(r.lines).toBe(25)
+    expect(r.stops).toHaveLength(12)
+    // Dan: Kaesora "is really just Port to EJ": the Emerald Jungle, the Field of Bone, Kaesora.
+    expect(r.stops.find((s) => s.zone === 'Kaesora')).toMatchObject({ port: 'The Emerald Jungle', lines: 3, through: ['The Field of Bone'] })
+    // A zone next door is walked: a port is no quicker than one line.
+    expect(r.stops[0]).toMatchObject({ zone: 'The Field of Bone', lines: 1 })
+    expect(r.stops[0].port).toBeUndefined()
+    for (const name of ['Summoner', 'Triumvirate', 'Unyielding'] as const) {
+      const ns = r.stops.flatMap((s) => s.steps.filter((x) => x.arte === name).map((x) => x.n))
+      expect(ns).toEqual([1, 2, 3, 4, 5, 6])
+    }
+  })
+
   it('begins where you stand', () => {
     const r = arteRoute(arteViews({}), ['Unyielding'], 'Howling Stones')
     // Unyielding alone, from Howling Stones: the Overthere to the Warsliks Woods is two lines.

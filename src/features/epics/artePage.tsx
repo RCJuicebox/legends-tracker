@@ -10,6 +10,7 @@ import {
   ARTE_NAMES,
   ARTE_SCRIBE,
   arteRoute,
+  KUNARK_PORTS,
   KUNARK_ZONES,
   onKunarkWays,
   ROUTE_FROM,
@@ -38,7 +39,8 @@ const HOW = (
     </div>
     <div>
       <b>The route</b> is the least running that finishes every Arte ticked, each in its own order: the fewest zone lines crossed, as the game’s own maps join Kunark’s zones, and
-      of those the fewest stops. Where two Artes’ next steps share a zone, one stop does both. It begins where you stand when the character is the one followed and is in Kunark, in{' '}
+      of those the fewest stops. With wizard and druid ports on, a port to The Dreadlands, The Emerald Jungle or The Skyfire Mountains counts as one zone line, taken where it is
+      quicker. Where two Artes’ next steps share a zone, one stop does both. It begins where you stand when the character is the one followed and is in Kunark, in{' '}
       {ARTE_SCRIBE.zone} otherwise. It stops in an Arte at a step whose zone is not known.
     </div>
     <div>
@@ -62,6 +64,8 @@ export function Artes({ tabs }: { tabs: ReactNode }) {
   useVisibleInterval(q.reload, 30_000)
   const [typedAll, setTypedAll] = useRemembered<Record<string, ArteZones>>('quests.arteZones', {})
   const [skipped, setSkipped] = useRemembered<ArteName[]>('quests.arteRouteOff', [])
+  // Wizard and druid ports, each one hop (Dan: on by default).
+  const [ports, setPorts] = useRemembered<boolean>('quests.artePorts', true)
   const typed = useMemo<ArteZones>(() => (character && typedAll[character]) || {}, [character, typedAll])
   const views = useMemo(() => (q.data ? withTypedZones(q.data, typed) : []), [q.data, typed])
   const which = ARTE_NAMES.filter((n) => !skipped.includes(n))
@@ -76,9 +80,10 @@ export function Artes({ tabs }: { tabs: ReactNode }) {
       arteRoute(
         views,
         ARTE_NAMES.filter((n) => !skipped.includes(n)),
-        from
+        from,
+        ports
       ),
-    [views, skipped, from]
+    [views, skipped, from, ports]
   )
   // Each mob with one spawn spot in its zone gets that spot's /waypoint: the Slayer module's spawn tables,
   // so only while it is on.
@@ -128,7 +133,15 @@ export function Artes({ tabs }: { tabs: ReactNode }) {
               <option key={z} value={z} />
             ))}
           </datalist>
-          <RouteCard views={views} route={route} which={which} waypoints={waypoints} onWhich={(n, on) => setSkipped(on ? skipped.filter((x) => x !== n) : [...skipped, n])} />
+          <RouteCard
+            views={views}
+            route={route}
+            which={which}
+            waypoints={waypoints}
+            ports={ports}
+            onPorts={setPorts}
+            onWhich={(n, on) => setSkipped(on ? skipped.filter((x) => x !== n) : [...skipped, n])}
+          />
           <div className="stack mb-16">
             {views.map((v) => (
               <ArteCard key={v.name} v={v} waypoints={waypoints} onType={(n, z) => type(v.name, n, z)} />
@@ -159,22 +172,32 @@ function RouteCard({
   route,
   which,
   waypoints,
+  ports,
+  onPorts,
   onWhich
 }: {
   views: readonly ArteView[]
   route: ReturnType<typeof arteRoute>
   which: readonly ArteName[]
   waypoints: Record<string, string>
+  ports: boolean
+  onPorts: (on: boolean) => void
   onWhich: (n: ArteName, on: boolean) => void
 }) {
   const open = views.filter((v) => v.status !== 'learned')
+  const portsTaken = route.stops.filter((s) => s.port).length
+  const lines = route.lines - portsTaken
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   return (
     <div className="card stack gap-12 mb-16">
       <h2>
         <span>Route</span>
         <span className="muted small">
           {route.stops.length
-            ? `${route.stops.reduce((n, s) => n + s.steps.length, 0)} kills, ${route.stops.length} stop${route.stops.length === 1 ? '' : 's'}, ${route.lines} zone line${route.lines === 1 ? '' : 's'} from ${route.from}`
+            ? `${plural(
+                route.stops.reduce((n, s) => n + s.steps.length, 0),
+                'kill'
+              )}, ${plural(route.stops.length, 'stop')}, ${plural(lines, 'zone line')}${portsTaken ? ` and ${plural(portsTaken, 'port')}` : ''} from ${route.from}`
             : ''}
         </span>
       </h2>
@@ -189,6 +212,13 @@ function RouteCard({
             </ToggleChip>
           )
         })}
+        <ToggleChip
+          on={ports}
+          title={`Take a wizard's or druid's port where it is quicker, as one zone line: ${KUNARK_PORTS.map((p) => `${p.zone} (${p.druid}; ${p.wizard})`).join(', ')}`}
+          onChange={onPorts}
+        >
+          Wizard and druid ports
+        </ToggleChip>
       </div>
       {!open.length ? (
         <div className="muted">Every Arte is learned.</div>
@@ -205,7 +235,11 @@ function RouteCard({
                 </span>
               )}
               <span className="faint small" style={{ marginLeft: 8 }}>
-                {s.lines === 0 ? 'where you are' : `${s.lines} zone line${s.lines === 1 ? '' : 's'}${s.through.length ? `, through ${s.through.join(', ')}` : ''}`}
+                {s.lines === 0
+                  ? 'where you are'
+                  : s.port
+                    ? `port to ${s.port}${s.lines > 1 ? `, then ${plural(s.lines - 1, 'zone line')}${s.through.length ? ` through ${s.through.join(', ')}` : ''}` : ''}`
+                    : `${plural(s.lines, 'zone line')}${s.through.length ? `, through ${s.through.join(', ')}` : ''}`}
               </span>
               <div className="muted small">
                 {s.steps.map((x, j) => (

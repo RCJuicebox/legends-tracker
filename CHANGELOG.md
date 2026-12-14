@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **The Arte route takes wizard and druid ports.** A port to The Dreadlands, The Emerald Jungle or The Skyfire Mountains counts as one zone line, and the route takes one wherever it is quicker: Kaesora is a port to The Emerald Jungle, then The Field of Bone. All three Artes from Cabilis drop from 36 zone lines to 25 moves. A "Wizard and druid ports" chip on the route turns them off.
+
 ## 2.48.0 (2026-12-14)
 
 - **Arte of the Triumvirate's six kills are all known.** Quests › Artes now lists its last four: a goblin bodyguard in The Temple of Droga, a drolvarg pawbuster in Karnor's Castle, Tzirathk in The City of Mist and the myconid spore king in The Ruins of Sebilis. The route over all three Artes now plans every kill.
