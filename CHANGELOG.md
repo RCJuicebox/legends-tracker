@@ -2,15 +2,15 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## 2.47.0 (2026-12-14)
-
-- **The Reincarnation plan levels your races too.** Since Kunark, every race counts as below 55 until you say otherwise, and a reincarnation now waits until its race is at 55. Each levelling trio plays a race below 55 so it levels along with the classes: the race a reincarnation just put at level 1, else the one the next reincarnation needs, else the next in your race order (one that adds no XP penalty first, and races still to be reincarnated before ones at rank 3). The plan says "as Kerran, to 55" or "from level 1". Mark races at 55 with the new race chips on Setup; Levelled on the plan marks its race too.
-
 ## Unreleased
 
 - **Arte of the Triumvirate's six kills are all known.** Quests › Artes now lists its last four: a goblin bodyguard in The Temple of Droga, a drolvarg pawbuster in Karnor's Castle, Tzirathk in The City of Mist and the myconid spore king in The Ruins of Sebilis. The route over all three Artes now plans every kill.
 - **The Arte route runs the least.** It used to count zone visits. Now it counts the zone lines you cross, using how the game's own maps join Kunark's zones, and breaks ties by the fewest stops. Each stop says how many zone lines it is and which zones you run through. For all three Artes from Cabilis that is 36 zone lines over 12 stops, where the old order ran 47. The route begins where you are when the character is the one being followed and is in Kunark, otherwise in Cabilis, where the Treatises are sold.
 - **Waypoints on the Arte mobs.** A mob that spawns at one spot in its zone has its `/waypoint` after its name, on the route and in each Arte's list, with a button to copy it (while the Slayer module is on).
+
+## 2.47.0 (2026-12-14)
+
+- **The Reincarnation plan levels your races too.** Since Kunark, every race counts as below 55 until you say otherwise, and a reincarnation now waits until its race is at 55. Each levelling trio plays a race below 55 so it levels along with the classes: the race a reincarnation just put at level 1, else the one the next reincarnation needs, else the next in your race order (one that adds no XP penalty first, and races still to be reincarnated before ones at rank 3). The plan says "as Kerran, to 55" or "from level 1". Mark races at 55 with the new race chips on Setup; Levelled on the plan marks its race too.
 
 ## 2.46.0 (2026-12-14)
 
