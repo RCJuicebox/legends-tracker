@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Spell, SpellEffect } from '../../src/core/spells'
 import { castableSpells, effectivePct, familyName, focusApplies, focusReport, focusSpec, focusValue, type FocusSpec } from '../../src/core/itemFocus'
 import { parseItemPage } from '../../src/core/wikiItem'
-import { findUpgrades, type Weights } from '../../src/core/gearFinder'
+import { exaltationFits, findUpgrades, type Weights } from '../../src/core/gearFinder'
 import { parseInventory, parseStatsBlock } from '../../src/core/inventory'
 import { optimizeGear, ownedPieces } from '../../src/core/gearOptimizer'
 import { restrictions, isLore } from '../../src/core/gearFinder'
@@ -229,6 +229,16 @@ describe('Any slots and focus effects in the finder and the optimiser', () => {
     // No class may wear the staff's exaltation in monk wraps: the focus goes with the staff.
     expect(of('Monk Wraps').delta).toBeCloseTo(15 - 450)
     expect(of('Monk Wraps').focusLost).toEqual({ names: ['Extended Enhancement III'], loss: expect.closeTo(450) })
+  })
+
+  it("puts a staff's exaltation in no neck item, though the gem may be held too", () => {
+    const staff = restrictions('Slot: PRIMARY SECONDARY<br>\nClass: CLR DRU SHM<br>\nRace: ALL<br>')
+    const gem = restrictions('Slot: NECK PRIMARY SECONDARY<br>\nClass: ALL<br>\nRace: ALL<br>')
+    const club = restrictions('Slot: PRIMARY<br>\nClass: SHM<br>\nRace: ALL<br>')
+    const shm = { classes: ['shm'], race: '', level: 50 }
+    expect(exaltationFits(staff, gem, shm)).toBe(false)
+    expect(exaltationFits(staff, club, shm)).toBe(true)
+    expect(exaltationFits(staff, club, { ...shm, classes: ['mnk'] })).toBe(false)
   })
 
   it('moves owned pieces into the Any slots when the stats and foci are worth it', () => {

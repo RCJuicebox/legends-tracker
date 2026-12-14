@@ -4,7 +4,7 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
-- **An exaltation keeps its item's classes and slots.** Judging slot by slot, the Upgrade finder used to take a worn item's focus as always moving into its replacement as an exaltation. Now it moves only into a piece of one of that item's slots that one of your classes can wear with it. Where it cannot, the swap counts the focus as lost and says so ("loses Affliction Haste III"). The optimiser already worked this way.
+- **An exaltation keeps its item's classes and slots.** Judging slot by slot, the Upgrade finder used to take a worn item's focus as always moving into its replacement as an exaltation. Now it moves only into a piece whose every slot is one of that item's slots, and that one of your classes can wear with it. Where it cannot, the swap counts the focus as lost and says so ("loses Affliction Haste III"). The optimiser no longer puts an exaltation in a piece that only shares one of its slots: a staff's focus goes in no Pulsating Gem (Neck, Primary and Secondary).
 
 ## 2.45.0 (2026-12-14)
 

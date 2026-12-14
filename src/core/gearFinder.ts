@@ -234,11 +234,13 @@ export function canWear(r: Restrictions, who: Wearer, slot: string): boolean {
 /**
  * Whether an exaltation made from an item (`from`) goes in another (`into`): an exaltation carries its
  * item's classes and slots (Dan, 2026-12-14: the Staff of the Plaguecaller's is CLR DRU SHM, Primary
- * Secondary), so it goes only in a piece of one of those slots, and the piece it is in may be worn only
- * by a class both allow: one of the character's own, or it is no use to anyone.
+ * Secondary), so it goes only in a piece every slot of which is one of those: the staff's not in the
+ * Pulsating Gem (Neck Primary Secondary), Dan: "I cannot make an exaltation from a staff and put it in
+ * a neck item". Sharing a slot is not enough. And the piece it is in may be worn only by a class both
+ * allow: one of the character's own, or it is no use to anyone.
  */
 export function exaltationFits(from: Restrictions, into: Restrictions, who: Wearer): boolean {
-  if (!from.slots.some((s) => into.slots.includes(s))) return false
+  if (!into.slots.length || !into.slots.every((s) => from.slots.includes(s))) return false
   return who.classes.some((c) => {
     const one = { ...who, classes: [c] }
     return canWear(into, one, ANY_SLOT) && canWear(from, one, ANY_SLOT)

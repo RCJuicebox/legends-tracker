@@ -342,7 +342,8 @@ describe('the optimiser and effects', () => {
     // together no class may wear them. An all-class blade takes it instead.
     const trio = { classes: ['shd', 'mnk', 'shm'], race: '', level: 50 }
     const fist = piece("Wu's Fist", 'Primary', 'Slot: PRIMARY SECONDARY<br>\nSkill: Hand to Hand Atk Delay: 22<br>\nDMG: 16<br>\nClass: MNK<br>\nRace: ALL<br>')
-    const blade = piece('Plain Blade', 'Secondary', 'Slot: PRIMARY SECONDARY<br>\nSkill: 1H Slashing Atk Delay: 22<br>\nDMG: 16<br>\nClass: ALL<br>\nRace: ALL<br>')
+    // Primary alone, as the exaltation is: one goes only in a piece every slot of which is its own.
+    const blade = piece('Plain Blade', 'Primary', 'Slot: PRIMARY<br>\nSkill: 1H Slashing Atk Delay: 22<br>\nDMG: 16<br>\nClass: ALL<br>\nRace: ALL<br>')
     const khyldorn = {
       item: { location: 'Storage', name: 'Khyldorn the Blood Drinker (Exaltation)', id: 1, count: 1, augs: [] },
       from: 'storage' as const,
