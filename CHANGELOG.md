@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.48.0 (2026-12-14)
 
 - **Arte of the Triumvirate's six kills are all known.** Quests › Artes now lists its last four: a goblin bodyguard in The Temple of Droga, a drolvarg pawbuster in Karnor's Castle, Tzirathk in The City of Mist and the myconid spore king in The Ruins of Sebilis. The route over all three Artes now plans every kill.
 - **The Arte route runs the least.** It used to count zone visits. Now it counts the zone lines you cross, using how the game's own maps join Kunark's zones, and breaks ties by the fewest stops. Each stop says how many zone lines it is and which zones you run through. For all three Artes from Cabilis that is 36 zone lines over 12 stops, where the old order ran 47. The route begins where you are when the character is the one being followed and is in Kunark, otherwise in Cabilis, where the Treatises are sold.
