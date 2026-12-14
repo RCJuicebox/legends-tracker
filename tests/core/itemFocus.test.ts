@@ -197,6 +197,40 @@ describe('Any slots and focus effects in the finder and the optimiser', () => {
     expect(titles).not.toContain('Plain Belt')
   })
 
+  it("moves a worn focus into what replaces it only where its exaltation fits: the item's classes and slots", () => {
+    // Dan, 2026-12-14: the Staff of the Plaguecaller's exaltation is CLR DRU SHM, Primary Secondary.
+    const staves = [
+      item('Plague Staff', 'Slot: PRIMARY SECONDARY<br>\nAC: 5<br>\nClass: CLR DRU SHM<br>\nRace: ALL<br>', 'Extended Enhancement III'),
+      item('Shaman Club', 'Slot: PRIMARY<br>\nAC: 20<br>\nClass: SHM<br>\nRace: ALL<br>'),
+      item('Monk Wraps', 'Slot: PRIMARY<br>\nAC: 20<br>\nClass: MNK<br>\nRace: ALL<br>')
+    ]
+    const byName = new Map(staves.map((c) => [c.title.toLowerCase(), c]))
+    const inv = parseInventory(['Location\tName\tID\tCount\tSlots', 'Primary\tPlague Staff\t1\t1\t10'].join('\n'))
+    const primary = findUpgrades({
+      worn: inv.worn,
+      statsOf: (it) => parseStatsBlock(byName.get(it.name.toLowerCase())!.statsblock),
+      catalog: staves,
+      wearer: { classes: ['shm', 'mnk'], race: '', level: 50 },
+      weights: acOnly,
+      compare: 'drop',
+      hiddenEras: [],
+      owned: new Set(),
+      keepStatWinners: true,
+      focus: {
+        worn: (it) => [byName.get(it.name.toLowerCase())?.focus ?? ''].filter(Boolean),
+        value: (names) => focusValue(worth, names),
+        sources: (it) => [restrictions(byName.get(it.name.toLowerCase())!.statsblock)]
+      }
+    }).find((s) => s.slot === 'Primary')!
+    const of = (title: string) => primary.candidates.find((c) => c.item.title === title)!
+    // A shaman's club takes the staff's focus as an exaltation: nothing lost.
+    expect(of('Shaman Club').delta).toBeCloseTo(15)
+    expect(of('Shaman Club').focusLost).toBeUndefined()
+    // No class may wear the staff's exaltation in monk wraps: the focus goes with the staff.
+    expect(of('Monk Wraps').delta).toBeCloseTo(15 - 450)
+    expect(of('Monk Wraps').focusLost).toEqual({ names: ['Extended Enhancement III'], loss: expect.closeTo(450) })
+  })
+
   it('moves owned pieces into the Any slots when the stats and foci are worth it', () => {
     const inv = parseInventory(
       ['Location\tName\tID\tCount\tSlots', 'Any Slot\tTiny Charm\t4\t1\t10', 'Waist\tPlain Belt\t1\t1\t10', 'Bank1\tDrakescale Belt\t2\t1\t10', 'Bank2\tBig Shield\t3\t1\t10'].join(

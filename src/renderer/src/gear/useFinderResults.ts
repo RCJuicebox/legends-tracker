@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { statsFor } from '../../../core/wornGear'
-import type { InvItem } from '../../../core/inventory'
-import { findUpgrades, type HandWeights, type Wearer, type Weights } from '../../../core/gearFinder'
+import { itemKey, type InvItem } from '../../../core/inventory'
+import { findUpgrades, restrictions, type HandWeights, type Wearer, type Weights } from '../../../core/gearFinder'
 import type { FocusWorth } from '../../../core/itemFocus'
 import type { Exaltation, Piece } from '../../../core/gearOptimizer'
 import { itemEffects, type OwnEffects } from '../../../core/itemEffects'
@@ -111,6 +111,14 @@ export function useFinderResults({
     const d = deferred
     if (!d.items || !classes.length || mode !== 'finder') return null
     const round = d.judge === 'round'
+    // Where each worn focus comes from, as that item may be worn: an exaltation keeps its item's classes
+    // and slots, so it moves only into a piece they fit. An ordinary augment's is left out (taken to move).
+    const byKey = new Map(d.items.map((c) => [itemKey(c.title), c]))
+    const sourceOf = (it: InvItem, via: string) => {
+      if (via && !/\(Exaltation\)$/i.test(via)) return null
+      const c = byKey.get(itemKey(via || it.name))
+      return c ? restrictions(c.statsblock) : null
+    }
     const slots = findUpgrades({
       worn: d.inv.worn,
       statsOf: (it) => statsFor(d.viewItems, it),
@@ -124,7 +132,13 @@ export function useFinderResults({
       owned: d.owned,
       ownedStats: (key) => bestOwned(d.pieces, key)?.stats ?? null,
       hands: d.hands,
-      focus: d.worth ? { worn: (it) => d.fociOf(it).map((f) => f.name), value: d.valueOf } : undefined,
+      focus: d.worth
+        ? {
+            worn: (it) => d.fociOf(it).map((f) => f.name),
+            value: d.valueOf,
+            sources: (it) => d.fociOf(it).flatMap((f) => sourceOf(it, f.via) ?? [])
+          }
+        : undefined,
       effects: d.effects.value
         ? {
             of: (it) => {

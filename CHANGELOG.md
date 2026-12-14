@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **An exaltation keeps its item's classes and slots.** Judging slot by slot, the Upgrade finder used to take a worn item's focus as always moving into its replacement as an exaltation. Now it moves only into a piece of one of that item's slots that one of your classes can wear with it. Where it cannot, the swap counts the focus as lost and says so ("loses Affliction Haste III"). The optimiser already worked this way.
+
 ## 2.45.0 (2026-12-14)
 
 - **Waypoints on the Upgrade finder.** Where an upgrade drops from a mob that spawns at one spot in the zone, its `/waypoint` now follows the mob's name, with a button to copy it for the game's chat box. The spots come from the Slayer module's spawn tables (TAKP's, Legends' own and ones you found), so they show while Slayer is on.

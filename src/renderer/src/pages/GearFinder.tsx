@@ -480,6 +480,14 @@ function Finder({ view, sheet, mode }: { view: InventoryView; sheet: CharacterSh
                             {c.item.focusFrom === 'takp' ? ' · TAKP, unconfirmed' : ''}
                           </span>
                         )}
+                        {c.focusLost && (
+                          <span
+                            className="chip pill warn"
+                            title={`An exaltation keeps its item's classes and slots, so ${r.current?.item.name ?? 'the worn item'}'s focus cannot go in this one: losing it costs ${num(c.focusLost.loss)}`}
+                          >
+                            loses {c.focusLost.names.join(', ')}
+                          </span>
+                        )}
                         {c.effects &&
                           [
                             ['worn', c.effects.worn],

@@ -27,6 +27,7 @@ import { itemKey, storedEquipment, type Inventory, type InvItem, type ItemStats 
 import {
   ANY_SLOT,
   canWear,
+  exaltationFits,
   handsWeaponRatio,
   isArchery,
   isTwoHanded,
@@ -189,17 +190,6 @@ export const pieceName = (p: Piece): string =>
   p.exalt ? `${p.item.name} with ${p.exalt.item.name}${p.exalt.fromItem ? '’s focus' : p.exaltSlot && p.exaltSlot !== 'focus' ? ` (${p.exaltSlot} slot)` : ''}` : p.item.name
 
 /**
- * Whether a piece and an exaltation are both for one of the character's classes: an exalted piece
- * may be worn only by a class both allow, so an SK exaltation in a monk weapon is no use to anyone.
- */
-function sharedClass(host: Restrictions, exalt: Restrictions, wearer: Wearer): boolean {
-  return wearer.classes.some((c) => {
-    const one = { ...wearer, classes: [c] }
-    return canWear(host, one, ANY_SLOT) && canWear(exalt, one, ANY_SLOT)
-  })
-}
-
-/**
  * Every piece, and an exalted copy of each for every exaltation of its slot kind and every slot that
  * exaltation brings something worth having to, other than what the piece has there now. Exaltations
  * bringing the same thing to the same kind are one: a second copy of it is worth nothing more.
@@ -225,7 +215,7 @@ function withExalted(pieces: Piece[], exaltations: Exaltation[], o: Pick<Optimiz
   for (const h of pieces) {
     if (!h.r || !h.stats) continue
     for (const { e, slot, what } of kinds.values()) {
-      if (!e.r.slots.some((s) => h.r!.slots.includes(s)) || !sharedClass(h.r, e.r, o.wearer)) continue
+      if (!exaltationFits(e.r, h.r, o.wearer)) continue
       const now = slot === 'focus' ? h.foci : slot === 'worn' ? (h.worn ?? []) : (h.procs ?? [])
       if (now.length === 1 && now[0] === what) continue
       out.push(exaltedCopy(h, e, slot))

@@ -231,6 +231,20 @@ export function canWear(r: Restrictions, who: Wearer, slot: string): boolean {
   return !(r.reqLevel && r.reqLevel > who.level)
 }
 
+/**
+ * Whether an exaltation made from an item (`from`) goes in another (`into`): an exaltation carries its
+ * item's classes and slots (Dan, 2026-12-14: the Staff of the Plaguecaller's is CLR DRU SHM, Primary
+ * Secondary), so it goes only in a piece of one of those slots, and the piece it is in may be worn only
+ * by a class both allow: one of the character's own, or it is no use to anyone.
+ */
+export function exaltationFits(from: Restrictions, into: Restrictions, who: Wearer): boolean {
+  if (!from.slots.some((s) => into.slots.includes(s))) return false
+  return who.classes.some((c) => {
+    const one = { ...who, classes: [c] }
+    return canWear(into, one, ANY_SLOT) && canWear(from, one, ANY_SLOT)
+  })
+}
+
 /** Two-handed: it takes the secondary hand too. */
 export const isTwoHanded = (r: Restrictions) => /^2H\b/i.test(r.skill)
 
@@ -417,6 +431,11 @@ interface Candidate {
   eraBy?: 'zone' | 'recipe'
   /** Its focus effect, and what swapping it in does to the worth of the foci worn (in score points). */
   focus: { name: string; gain: number } | null
+  /**
+   * The foci of the item it replaces that cannot move into it as exaltations (another class's or
+   * slot's), and what losing them costs (score points); absent when they move or are worth nothing.
+   */
+  focusLost?: { names: string[]; loss: number }
   /** Its worn effect and proc, and what swapping it in does to the worth of those worn (in score points). */
   effects?: { worn: string; proc: string; gain: number }
   /**
@@ -456,6 +475,12 @@ interface FinderEffects {
 interface FinderFocus {
   worn: (item: InvItem) => string[]
   value: (names: string[]) => number
+  /**
+   * What a worn item's foci come from, each as its item may be worn (an exaltation's, the item it was
+   * made from): they move into what replaces it as exaltations only where they fit (exaltationFits).
+   * One not known is taken to fit; absent, every focus moves.
+   */
+  sources?: (item: InvItem) => Restrictions[]
 }
 
 export interface FinderOptions {
@@ -611,7 +636,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     })
     // The one to replace is the one worth least, its worn effects and procs counted. Not its focus: any
     // item's focus can be made into an exaltation, the item kept, and put in what replaces it (Dan,
-    // 2026-12-10), so a focus is never lost with an item. Its skill modifiers are: they are no focus and
+    // 2026-12-10), so a focus is lost with an item only where its exaltation will not fit what replaces it
+    // (below, candidate by candidate). Its skill modifiers are: they are no focus and
     // do not come out as exaltations (Dan, 2026-12-14), so they count in its stats score, lost with it.
     const current = scored.sort((a, b) => a.score + a.effectLoss - (b.score + b.effectLoss))[0] ?? null
     const level = current ? mergeLevel(current.item.name) : 0
@@ -644,8 +670,13 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
               ? -fistsIn(wornFists, false, true)
               : 0
       const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + regenGain(regenLeft, stats, o.weights) + handsSwing
-      // Its own focus in place of the worn one's, or the worn one's moved into it as an exaltation: the better.
-      const focusGain = o.focus && p.item.focus ? Math.max(0, focusWithout(current?.item, [p.item.focus]) - focusNow) : 0
+      // Its own focus in place of the worn one's, or the worn one's moved into it as an exaltation: the
+      // better. One that cannot go in it (another class's, another slot's) is lost with the worn item.
+      const moves = !current || !o.focus?.sources || o.focus.sources(current.item).every((r) => exaltationFits(r, p.r, o.wearer))
+      const ownFocus = o.focus ? focusWithout(current?.item, p.item.focus ? [p.item.focus] : []) - focusNow : 0
+      const focusGain = !o.focus ? 0 : moves ? (p.item.focus ? Math.max(0, ownFocus) : 0) : ownFocus
+      const lostNames = !moves && current ? (o.focus?.worn(current.item) ?? []) : []
+      const loss = lostNames.length ? focusNow - focusWithout(current?.item) : 0
       const worn = o.effects ? p.worn : ''
       const proc = o.effects ? p.proc : ''
       const effectGain = o.effects ? effectsWith(current?.item, { worn: worn ? [worn] : [], procs: proc ? [proc] : [], procRate: p.procRate }, slot) - effectsNow : 0
@@ -675,6 +706,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
         eraInferred: p.inferred,
         eraBy: p.by,
         focus: p.item.focus ? { name: p.item.focus, gain: focusGain } : null,
+        ...(loss > 0 ? { focusLost: { names: lostNames, loss } } : {}),
         ...(worn || proc || effectGain ? { effects: { worn, proc, gain: effectGain } } : {})
       })
     }
