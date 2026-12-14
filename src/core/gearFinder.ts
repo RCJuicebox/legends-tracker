@@ -232,19 +232,34 @@ export function canWear(r: Restrictions, who: Wearer, slot: string): boolean {
 }
 
 /**
- * Whether an exaltation made from an item (`from`) goes in another (`into`): an exaltation carries its
- * item's classes and slots (Dan, 2026-12-14: the Staff of the Plaguecaller's is CLR DRU SHM, Primary
- * Secondary), so it goes only in a piece every slot of which is one of those: the staff's not in the
- * Pulsating Gem (Neck Primary Secondary), Dan: "I cannot make an exaltation from a staff and put it in
- * a neck item". Sharing a slot is not enough. And the piece it is in may be worn only by a class both
- * allow: one of the character's own, or it is no use to anyone.
+ * An item with an exaltation in it, as it may then be worn: an exaltation carries its item's classes
+ * and slots (Dan, 2026-12-14: the Staff of the Plaguecaller's is CLR DRU SHM, Primary Secondary), and
+ * the item it goes in keeps only the slots and classes both allow ("Yes but it becomes primary only",
+ * of a Primary-only exaltation in a Primary/Secondary weapon). So the staff's focus may go in a Pulsating
+ * Gem (Neck Primary Secondary), but the gem is then held, never worn at the neck. Null when they share
+ * no slot or no class: it cannot go in.
  */
-export function exaltationFits(from: Restrictions, into: Restrictions, who: Wearer): boolean {
-  if (!into.slots.length || !into.slots.every((s) => from.slots.includes(s))) return false
-  return who.classes.some((c) => {
-    const one = { ...who, classes: [c] }
-    return canWear(into, one, ANY_SLOT) && canWear(from, one, ANY_SLOT)
-  })
+export function exaltedRestrictions(host: Restrictions, exalt: Restrictions): Restrictions | null {
+  const slots = host.slots.filter((s) => exalt.slots.includes(s))
+  const both = (a: string[], b: string[]) => (a.includes('ALL') ? b : b.includes('ALL') ? a : a.filter((x) => b.includes(x)))
+  const classes = both(host.classes, exalt.classes)
+  if (!slots.length || !classes.length) return null
+  return {
+    ...host,
+    slots,
+    classes,
+    races: both(host.races.length ? host.races : ['ALL'], exalt.races.length ? exalt.races : ['ALL']),
+    reqLevel: Math.max(host.reqLevel, exalt.reqLevel)
+  }
+}
+
+/**
+ * Whether an exaltation made from an item (`from`) goes in another (`into`) to any use: they share a
+ * slot, and the character may wear the two together (exaltedRestrictions), in `slot` when given.
+ */
+export function exaltationFits(from: Restrictions, into: Restrictions, who: Wearer, slot = ANY_SLOT): boolean {
+  const r = exaltedRestrictions(into, from)
+  return !!r && canWear(r, who, slot)
 }
 
 /** Two-handed: it takes the secondary hand too. */
@@ -674,7 +689,7 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
       const sc = score(stats, weights) + (Math.max(hasteLeft, stats.haste) - hasteLeft) * o.weights.haste + regenGain(regenLeft, stats, o.weights) + handsSwing
       // Its own focus in place of the worn one's, or the worn one's moved into it as an exaltation: the
       // better. One that cannot go in it (another class's, another slot's) is lost with the worn item.
-      const moves = !current || !o.focus?.sources || o.focus.sources(current.item).every((r) => exaltationFits(r, p.r, o.wearer))
+      const moves = !current || !o.focus?.sources || o.focus.sources(current.item).every((r) => exaltationFits(r, p.r, o.wearer, slot))
       const ownFocus = o.focus ? focusWithout(current?.item, p.item.focus ? [p.item.focus] : []) - focusNow : 0
       const focusGain = !o.focus ? 0 : moves ? (p.item.focus ? Math.max(0, ownFocus) : 0) : ownFocus
       const lostNames = !moves && current ? (o.focus?.worn(current.item) ?? []) : []

@@ -28,6 +28,7 @@ import {
   ANY_SLOT,
   canWear,
   exaltationFits,
+  exaltedRestrictions,
   handsWeaponRatio,
   isArchery,
   isTwoHanded,
@@ -182,7 +183,10 @@ export function exaltedCopy(h: Piece, e: Exaltation, slot: ExaltSlot): Piece {
   let bySlot = byExalt.get(e)
   if (!bySlot) byExalt.set(e, (bySlot = {}))
   const put: Partial<Piece> = slot === 'focus' ? { foci: [e.focus] } : slot === 'worn' ? { worn: [e.worn!] } : { procs: [e.proc!], procRate: e.procRate }
-  return (bySlot[slot] ??= { ...h, ...put, exalt: e, exaltSlot: slot, host: h })
+  // The item keeps only the slots and classes it shares with the exaltation: the staff's focus in a gem
+  // makes a gem to hold, not one for the neck.
+  const r = h.r ? (exaltedRestrictions(h.r, e.r) ?? h.r) : h.r
+  return (bySlot[slot] ??= { ...h, ...put, r, exalt: e, exaltSlot: slot, host: h })
 }
 
 /** A piece by name, with the exaltation to put in it when it is an exalted copy (one to make from an item: its focus). */

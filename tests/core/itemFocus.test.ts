@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Spell, SpellEffect } from '../../src/core/spells'
 import { castableSpells, effectivePct, familyName, focusApplies, focusReport, focusSpec, focusValue, type FocusSpec } from '../../src/core/itemFocus'
 import { parseItemPage } from '../../src/core/wikiItem'
-import { exaltationFits, findUpgrades, type Weights } from '../../src/core/gearFinder'
+import { exaltationFits, exaltedRestrictions, findUpgrades, type Weights } from '../../src/core/gearFinder'
 import { parseInventory, parseStatsBlock } from '../../src/core/inventory'
 import { optimizeGear, ownedPieces } from '../../src/core/gearOptimizer'
 import { restrictions, isLore } from '../../src/core/gearFinder'
@@ -231,12 +231,21 @@ describe('Any slots and focus effects in the finder and the optimiser', () => {
     expect(of('Monk Wraps').focusLost).toEqual({ names: ['Extended Enhancement III'], loss: expect.closeTo(450) })
   })
 
-  it("puts a staff's exaltation in no neck item, though the gem may be held too", () => {
+  it('leaves an exalted item only the slots and classes it shares with the exaltation', () => {
     const staff = restrictions('Slot: PRIMARY SECONDARY<br>\nClass: CLR DRU SHM<br>\nRace: ALL<br>')
     const gem = restrictions('Slot: NECK PRIMARY SECONDARY<br>\nClass: ALL<br>\nRace: ALL<br>')
     const club = restrictions('Slot: PRIMARY<br>\nClass: SHM<br>\nRace: ALL<br>')
     const shm = { classes: ['shm'], race: '', level: 50 }
-    expect(exaltationFits(staff, gem, shm)).toBe(false)
+    // The staff's focus goes in the gem, which is then held, never worn at the neck.
+    expect(exaltedRestrictions(gem, staff)).toMatchObject({ slots: ['PRIMARY', 'SECONDARY'], classes: ['CLR', 'DRU', 'SHM'] })
+    expect(exaltationFits(staff, gem, shm, 'Neck')).toBe(false)
+    expect(exaltationFits(staff, gem, shm, 'Primary')).toBe(true)
+    // Dan: a Primary-only exaltation goes in a Primary/Secondary weapon, "but it becomes primary only".
+    const twoHander = restrictions('Slot: PRIMARY<br>\nClass: SHD<br>\nRace: ALL<br>')
+    const blade = restrictions('Slot: PRIMARY SECONDARY<br>\nClass: ALL<br>\nRace: ALL<br>')
+    expect(exaltedRestrictions(blade, twoHander)?.slots).toEqual(['PRIMARY'])
+    expect(exaltationFits(twoHander, blade, { ...shm, classes: ['shd'] }, 'Secondary')).toBe(false)
+    // No class of the character's may wear the two together.
     expect(exaltationFits(staff, club, shm)).toBe(true)
     expect(exaltationFits(staff, club, { ...shm, classes: ['mnk'] })).toBe(false)
   })
