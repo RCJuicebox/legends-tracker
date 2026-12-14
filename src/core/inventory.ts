@@ -184,6 +184,13 @@ export function itemFoci(item: InvItem, focusOf: (name: string) => string | unde
   return out
 }
 
+/**
+ * Whether an item's focus is really a modifier: the wiki's item pages put a bard instrument modifier
+ * ("Wind Resonance 12") in the focus field. Modifiers, skill and instrument alike, stay with their item:
+ * they do not come out as exaltations (Dan, 2026-12-14), unlike a true focus effect.
+ */
+export const isModifierFocus = (focus: string): boolean => /\b(?:Resonance|Instruments?)\b/i.test(focus)
+
 export const STAT_KEYS = ['STR', 'STA', 'AGI', 'DEX', 'WIS', 'INT', 'CHA'] as const
 const POOL_KEYS = ['HP', 'MANA', 'END'] as const
 export const SAVE_KEYS = ['COLD', 'DISEASE', 'FIRE', 'MAGIC', 'POISON', 'CORRUPTION', 'VOID'] as const

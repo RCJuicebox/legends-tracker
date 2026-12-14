@@ -611,7 +611,8 @@ export function findUpgrades(o: FinderOptions): SlotResult[] {
     })
     // The one to replace is the one worth least, its worn effects and procs counted. Not its focus: any
     // item's focus can be made into an exaltation, the item kept, and put in what replaces it (Dan,
-    // 2026-12-10), so a focus is never lost with an item.
+    // 2026-12-10), so a focus is never lost with an item. Its skill modifiers are: they are no focus and
+    // do not come out as exaltations (Dan, 2026-12-14), so they count in its stats score, lost with it.
     const current = scored.sort((a, b) => a.score + a.effectLoss - (b.score + b.effectLoss))[0] ?? null
     const level = current ? mergeLevel(current.item.name) : 0
     const wornKeys = new Set(worn.map((w) => itemKey(w.name)))

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { statsFor } from '../../../core/wornGear'
-import { itemKey, itemStats, storedEquipment, type InvItem } from '../../../core/inventory'
+import { isModifierFocus, itemKey, itemStats, storedEquipment, type InvItem } from '../../../core/inventory'
 import { ANY_SLOT, canWear, isLore, restrictions, type Wearer } from '../../../core/gearFinder'
 import { ownedPieces, type Exaltation } from '../../../core/gearOptimizer'
 import { itemEffects, type OwnEffects } from '../../../core/itemEffects'
@@ -91,12 +91,13 @@ export function useOwnedGear({
   )
   // Any owned item's focus can be made into an exaltation, the item kept (Dan, 2026-12-10): each one's own
   // focus, as an exaltation of its slot kind and classes, after those already in Storage (the same focus
-  // for the same kind is tried once, the first found).
+  // for the same kind is tried once, the first found). A modifier the wiki files as a focus (an instrument
+  // modifier) stays with its item, as skill modifiers do: they do not come out as exaltations.
   const itemExaltations = useMemo<Exaltation[]>(() => {
     const seen = new Set<string>()
     return pieces.flatMap((p): Exaltation[] => {
       const c = byKey.get(itemKey(p.item.name))
-      if (!c?.focus || !p.r || seen.has(p.key)) return []
+      if (!c?.focus || isModifierFocus(c.focus) || !p.r || seen.has(p.key)) return []
       seen.add(p.key)
       return [{ item: p.item, from: p.from, focus: c.focus, r: p.r, fromItem: true }]
     })

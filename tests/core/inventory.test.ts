@@ -3,6 +3,7 @@ import {
   baseName,
   itemFoci,
   isAmplified,
+  isModifierFocus,
   itemKey,
   itemStats,
   mergeLevel,
@@ -130,6 +131,16 @@ describe('item stats', () => {
     expect(t.ac).toBe(38 + 32 + 14)
     expect(t.haste).toBe(40)
     expect(t.unknown).toBe(0)
+  })
+})
+
+describe('a modifier filed as a focus', () => {
+  it('stays with its item: instrument modifiers are not focus effects', () => {
+    expect(isModifierFocus('Wind Resonance 12')).toBe(true)
+    expect(isModifierFocus('Brass Resonance 13')).toBe(true)
+    expect(isModifierFocus('Stringed Instruments 9')).toBe(true)
+    expect(isModifierFocus('Spell Haste II')).toBe(false)
+    expect(isModifierFocus("Jedah's Conservation")).toBe(false)
   })
 })
 
