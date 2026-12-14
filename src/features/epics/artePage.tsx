@@ -17,7 +17,7 @@ const HOW = (
     <div>
       <b>The Artes</b> are begun by reading a Treatise bought from {ARTE_SCRIBE.npc} in {ARTE_SCRIBE.zone} ({ARTE_SCRIBE.loc}). Each is six named kills in order, and the task
       window shows only the next one, so no one list has them all: Unyielding’s six are from a player’s log, Summoner’s first two from eqlwiki and the other four from a player’s
-      walkthrough video, Triumvirate’s first two from a player’s log.
+      walkthrough video, Triumvirate’s first two from a player’s log and the rest from their task window.
     </div>
     <div>
       <b>Done</b> is read from your logs: each “Your task ‘Arte of the …’ has been updated.” is a step, and the kill said just after it names the mob. A step not known here takes
@@ -34,6 +34,7 @@ const SOURCE: Record<ArteStepView['source'], string> = {
   wiki: 'eqlwiki',
   video: 'a walkthrough video',
   log: 'a player’s log',
+  window: 'a player’s task window',
   yours: 'your log'
 }
 

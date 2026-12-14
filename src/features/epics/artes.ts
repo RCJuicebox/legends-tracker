@@ -10,7 +10,9 @@ import { baseZone, zoneKey } from '../../core/zones'
 //   - Summoner: the first two from eqlwiki's Summoner Arte Quest (revision 204097), the other four from
 //     a player's walkthrough video (its chapters and its quest journal on screen: Kaesora, Lake of Ill
 //     Omen, Karnor's Castle, The Ruins of Sebilis), the names checked against SEQO's kills there;
-//   - Triumvirate: the first two from a player's own log (2026-12-12), the rest not known yet.
+//   - Triumvirate: the first two from a player's own log (2026-12-12), all six from the same player's task
+//     window (2026-12-14: its Task Progression lists each step done with its zone), the names checked
+//     against SEQO's kills.
 // A step not known here is filled in from the character's own log as it is done: the zone it was in and
 // the kill that the update line names. The game prints no step's name, so a log reveals a step only
 // once it is done.
@@ -33,7 +35,7 @@ export interface ArteStep {
   /** Where in the zone, when a source says. */
   note?: string
   /** Where it is known from. */
-  source: 'wiki' | 'video' | 'log' | 'yours'
+  source: 'wiki' | 'video' | 'log' | 'window' | 'yours'
 }
 
 export interface ArteData {
@@ -44,7 +46,7 @@ export interface ArteData {
   classes: string
   /** The steps in order; one unknown is { source } alone. */
   steps: readonly ArteStep[]
-  /** Whether the number of steps is known (Triumvirate's is taken to be six, as the other two). */
+  /** Whether the number of steps is known. */
   countKnown: boolean
 }
 
@@ -81,9 +83,6 @@ export const KUNARK_ZONES = [
 /** Where the books are sold. */
 export const ARTE_SCRIBE = { npc: 'a forbidden scribe', zone: 'Cabilis', loc: '-101, 638' }
 
-/** A step no source has named yet: a player's own log fills it in once done. */
-const unknown = (): ArteStep => ({ source: 'log' })
-
 export const ARTES: readonly ArteData[] = [
   {
     name: 'Summoner',
@@ -103,14 +102,14 @@ export const ARTES: readonly ArteData[] = [
     name: 'Triumvirate',
     does: 'Increases accuracy by 15%, reduces damage by 15%, reduces detrimental spell resists by 35%, adds a 25% chance to resist loss of control effects; doubles HP regeneration out of combat.',
     classes: 'All classes',
-    countKnown: false,
+    countKnown: true,
     steps: [
       { mob: 'Kerosh Blackhand', zone: 'The Field of Bone', source: 'log' },
       { mob: 'the Kly Overseer', zone: 'The Crypt of Dalnir', source: 'log' },
-      unknown(),
-      unknown(),
-      unknown(),
-      unknown()
+      { mob: 'a goblin bodyguard', zone: 'The Temple of Droga', source: 'window' },
+      { mob: 'a drolvarg pawbuster', zone: "Karnor's Castle", source: 'window' },
+      { mob: 'Tzirathk', zone: 'The City of Mist', source: 'window' },
+      { mob: 'the myconid spore king', zone: 'The Ruins of Sebilis', source: 'window' }
     ]
   },
   {
@@ -255,8 +254,8 @@ export function withTypedZones(views: readonly ArteView[], typed: ArteZones): Ar
 }
 
 /** Each Arte's steps with what the log says is done; a step not known here takes the zone and kill the log saw. */
-export function arteViews(log: ArteTally): ArteView[] {
-  return ARTES.map((a) => {
+export function arteViews(log: ArteTally, data: readonly ArteData[] = ARTES): ArteView[] {
+  return data.map((a) => {
     const run = log[a.name]
     const learned = run?.learned
     const done = learned !== undefined ? a.steps.length : Math.min(run?.updates.length ?? 0, a.steps.length)

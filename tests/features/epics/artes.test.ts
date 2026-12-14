@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { parseLogLine } from '../../../src/core/logLine'
-import { arteReader, arteRoute, arteViews, emptyArteTally, joinArteTallies, withTypedZones, type ArteTally } from '../../../src/features/epics/artes'
+import { ARTES, arteReader, arteRoute, arteViews, emptyArteTally, joinArteTallies, withTypedZones, type ArteData, type ArteTally } from '../../../src/features/epics/artes'
+
+/** The Artes as they were known on 2026-12-12: Triumvirate's first two kills alone, the rest to find. */
+const EARLY: readonly ArteData[] = ARTES.map((a) =>
+  a.name === 'Triumvirate' ? { ...a, countKnown: false, steps: a.steps.map((s, i) => (i < 2 ? s : { source: 'log' as const })) } : a
+)
 
 /** Reads log text (one "[time] text" a line) as a fresh stretch. */
 function read(text: string): ArteTally {
@@ -55,16 +60,19 @@ describe('arte log reader', () => {
 
 describe('arte views', () => {
   it('counts steps done, and fills a step not known here from the log', () => {
-    const v = arteViews({
-      ...read(UNYIELDING),
-      Triumvirate: {
-        updates: [
-          { at: 1, zone: 'The Field of Bone', mob: 'Kerosh Blackhand' },
-          { at: 2, zone: 'The Crypt of Dalnir', mob: 'the Kly Overseer' },
-          { at: 3, zone: 'Kaesora', mob: 'a scaled wolf' }
-        ]
-      }
-    })
+    const v = arteViews(
+      {
+        ...read(UNYIELDING),
+        Triumvirate: {
+          updates: [
+            { at: 1, zone: 'The Field of Bone', mob: 'Kerosh Blackhand' },
+            { at: 2, zone: 'The Crypt of Dalnir', mob: 'the Kly Overseer' },
+            { at: 3, zone: 'Kaesora', mob: 'a scaled wolf' }
+          ]
+        }
+      },
+      EARLY
+    )
     const u = v.find((x) => x.name === 'Unyielding')!
     expect([u.status, u.done, u.steps[1].done, u.steps[2].done]).toEqual(['in progress', 2, true, false])
     const t = v.find((x) => x.name === 'Triumvirate')!
@@ -81,35 +89,46 @@ describe('arte views', () => {
 })
 
 describe('arte route', () => {
-  it('shares a zone two Artes need next, and stops an Arte at a step with no zone', () => {
-    const views = arteViews({})
-    const r = arteRoute(views)
-    // Unyielding and Summoner both have Droga second and Karnor's and Sebilis late: those are visited once.
+  it('shares a zone two or three Artes need next, each Arte in its own order', () => {
+    const r = arteRoute(arteViews({}))
     const zones = r.stops.map((s) => s.zone)
-    expect(zones.filter((z) => z === 'The Temple of Droga')).toHaveLength(1)
-    expect(zones.filter((z) => z === "Karnor's Castle")).toHaveLength(1)
+    // Droga is every Arte's second or third kill, Sebilis every one's last: one visit each.
+    expect(r.stops.find((s) => s.zone === 'The Temple of Droga')!.steps.map((x) => `${x.arte} ${x.n}`)).toEqual(['Summoner 2', 'Triumvirate 3', 'Unyielding 2'])
     expect(zones.filter((z) => z === 'The Ruins of Sebilis')).toHaveLength(1)
-    expect(r.stops.reduce((n, s) => n + s.steps.length, 0)).toBe(14)
-    // 6 + 6 + 2 kills in 14 − 3 shared = 11 visits.
-    expect(r.stops).toHaveLength(11)
-    expect(r.blocked).toEqual([{ arte: 'Triumvirate', n: 3 }])
-    // Each Arte keeps its own order.
-    for (const name of ['Summoner', 'Unyielding'] as const) {
+    expect(zones.at(-1)).toBe('The Ruins of Sebilis')
+    // Triumvirate wants Karnor's before the City of Mist, Unyielding after: one of the two is visited twice.
+    expect(zones.filter((z) => z === "Karnor's Castle" || z === 'The City of Mist')).toHaveLength(3)
+    // 18 kills in 12 visits.
+    expect(r.stops.reduce((n, s) => n + s.steps.length, 0)).toBe(18)
+    expect(r.stops).toHaveLength(12)
+    expect(r.blocked).toEqual([])
+    for (const name of ['Summoner', 'Triumvirate', 'Unyielding'] as const) {
       const ns = r.stops.flatMap((s) => s.steps.filter((x) => x.arte === name).map((x) => x.n))
       expect(ns).toEqual([1, 2, 3, 4, 5, 6])
     }
   })
 
+  it('stops an Arte at a step with no zone', () => {
+    const r = arteRoute(arteViews({}, EARLY))
+    // 6 + 6 + 2 kills in 14 − 3 shared = 11 visits.
+    expect(r.stops.reduce((n, s) => n + s.steps.length, 0)).toBe(14)
+    expect(r.stops).toHaveLength(11)
+    expect(r.blocked).toEqual([{ arte: 'Triumvirate', n: 3 }])
+  })
+
   it('starts each Arte where it has got to, skips learned ones, and takes typed zones', () => {
-    const views = arteViews({
-      Unyielding: { updates: [], learned: 1 },
-      Summoner: {
-        updates: [
-          { at: 1, zone: 'x' },
-          { at: 2, zone: 'y' }
-        ]
-      }
-    })
+    const views = arteViews(
+      {
+        Unyielding: { updates: [], learned: 1 },
+        Summoner: {
+          updates: [
+            { at: 1, zone: 'x' },
+            { at: 2, zone: 'y' }
+          ]
+        }
+      },
+      EARLY
+    )
     const typed = withTypedZones(views, { Triumvirate: { 3: 'Kaesora' } })
     const r = arteRoute(typed, ['Summoner', 'Triumvirate'])
     expect(r.stops.flatMap((s) => s.steps.filter((x) => x.arte === 'Summoner').map((x) => x.n))).toEqual([3, 4, 5, 6])
