@@ -1,4 +1,5 @@
 import type { Notification, TimerView } from '../shared/types'
+import { isBeneficialCategory } from './durations'
 
 export interface BoardTimer extends TimerView {
   /** Identity: the same spell on two targets is two timers; refreshing one never resets the other. */
@@ -19,6 +20,16 @@ export const CUSTOM_TIMER = 'custom:'
 export const CUSTOM_TRIGGER = 'custom-'
 /** Whether a timer is one set on Respawns › Custom timer, started by hand or by its phrase. */
 export const isCustomTimer = (key: string) => key.startsWith(CUSTOM_TIMER) || key.startsWith(`trigger:${CUSTOM_TRIGGER}`)
+
+/**
+ * What saying "Reset Timers" in game leaves running: buffs (yours, and others' on you) and recast
+ * bars. Those end on lines of your own and do not stick; a debuff or DoT on a mob that died out of
+ * sight, or a trigger's countdown, can sit on an overlay for its whole estimate.
+ */
+export function keptOnReset(t: BoardTimer): boolean {
+  if (t.key.startsWith('cooldown:')) return true
+  return t.source === 'spell' && t.category !== undefined && isBeneficialCategory(t.category)
+}
 
 /** A reschedule this much later than the old end counts as a refresh and re-arms the warning. */
 const REARM_MS = 500

@@ -316,6 +316,29 @@ describe('Engine', () => {
     expect(engine.board.list().length).toBe(0)
   })
 
+  it('clears every bar but buffs and recasts when you say "Reset Timers"', async () => {
+    const logFile = join(logs, 'eqlog_Kelwyn_neriak.txt')
+    await fs.writeFile(logFile, '')
+    const { engine, feed } = makeEngine({ logFile })
+    await engine.startWatching()
+    await tailing(engine)
+    engine.board.upsert({ ...timer('malo'), category: 'debuff' })
+    engine.board.upsert({ ...timer('trigger:respawn|x'), source: 'trigger' })
+    engine.board.upsert({ ...timer('buff:Spirit of Wolf'), category: 'buff' })
+    engine.board.upsert({ ...timer('cooldown:Malo'), category: 'debuff' })
+    // Someone else saying it, and the custom timer's singular "Reset Timer", clear nothing.
+    await fs.appendFile(logFile, "[Thu Sep 24 16:00:00 2026] Aldric says, 'Reset Timers'\r\n[Thu Sep 24 16:00:01 2026] You say, 'Reset Timer'\r\n")
+    await fs.appendFile(logFile, "[Thu Sep 24 16:00:02 2026] You tell your party, 'reset timers!'\r\n")
+    await waitFor(() => feed.some((f) => f.text.startsWith('Reset Timers')))
+    expect(
+      engine.board
+        .list()
+        .map((t) => t.key)
+        .sort()
+    ).toEqual(['buff:Spirit of Wolf', 'cooldown:Malo'])
+    expect(feed.filter((f) => f.text.startsWith('Reset Timers')).map((f) => f.text)).toEqual(['Reset Timers: 2 timers cleared'])
+  })
+
   it('reports a vanished log instead of carrying on as if watching', async () => {
     const logFile = join(logs, 'eqlog_Kelwyn_neriak.txt')
     await fs.writeFile(logFile, '')

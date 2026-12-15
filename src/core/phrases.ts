@@ -7,6 +7,13 @@ export const CAST_BY_YOU = /^You begin (?:casting|singing) (.+)\.$/
 /** "Aldric begins casting Ice Spear.": caster, spell. */
 export const CAST_BY_OTHER = /^(.+?) begins (?:casting|singing) (.+)\.$/
 
+/**
+ * "You say, 'Reset Timers'" (or the same told to your group, guild or a channel): clear the overlays'
+ * stuck bars. Only you saying it counts; the case and a closing "." or "!" do not matter. Not the
+ * custom timer's "Reset Timer" (singular), which restarts that one bar.
+ */
+export const RESET_TIMERS = /^You [^']+, 'Reset Timers[.!]?'$/i
+
 /** "You have slain a fetid fiend!": the victim. */
 export const SLAIN_BY_YOU = /^You have slain (.+)!$/
 /** "A skeleton has been slain by Aldric!": victim, killer. */

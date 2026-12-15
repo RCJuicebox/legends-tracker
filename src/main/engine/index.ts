@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import { basename } from 'node:path'
 import { parseLogLine, type LogLine } from '../../core/logLine'
 import { SpellBook, type RankedSpell, type Spell } from '../../core/spells'
-import { CUSTOM_TIMER, CUSTOM_TRIGGER, TimerBoard } from '../../core/timers'
+import { CUSTOM_TIMER, CUSTOM_TRIGGER, keptOnReset, TimerBoard } from '../../core/timers'
 import { SpellTracker } from '../../core/spellTracker'
 import type { QuickBuffLanding } from '../castHistory'
 import { TriggerEngine } from '../../core/triggers'
@@ -14,7 +14,7 @@ import { PetGearReader, petSummonName } from '../../core/pets'
 import { IllusionWatch } from '../../core/selfWho'
 import type { BuffView } from '../../core/buffs'
 import type { MyClass } from '../../core/spellMotes'
-import { CAST_BY_YOU } from '../../core/phrases'
+import { CAST_BY_YOU, RESET_TIMERS } from '../../core/phrases'
 import { characterKey, characterName } from '../storeCore'
 import { isGameFolder, lastZone, listLogs } from '../game'
 import { ArchiveManager } from '../archiveManager'
@@ -255,6 +255,8 @@ export class Engine {
           this.unread.clear()
         }
       },
+      // "Reset Timers" in /say: every bar but buffs and recasts goes, for a debuff stuck on a mob long dead.
+      { id: 'reset', line: (line) => line.text.startsWith('You ') && RESET_TIMERS.test(line.text) && this.resetTimers() },
       // The tracker is made when spell data loads, and made again when it reloads: this entry follows the current one.
       { id: 'spells', line: (line) => this.tracker?.handle(line) },
       { id: 'triggers', line: (line) => this.triggers.handle(line) },
@@ -720,6 +722,13 @@ export class Engine {
 
   listSounds(): Promise<string[]> {
     return this.notifier.listSounds()
+  }
+
+  /** Ends every timer but buffs and recasts (keptOnReset), saying how many went. */
+  resetTimers(): true {
+    const n = this.board.endWhere((t) => !keptOnReset(t), 'cleared').length
+    this.pushFeed('timer', `Reset Timers: ${n === 0 ? 'nothing to clear' : `${n} timer${n === 1 ? '' : 's'} cleared`}`)
+    return true
   }
 
   pushFeed(kind: FeedItem['kind'], text: string): void {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TimerBoard, type BoardTimer, type EndReason } from '../../src/core/timers'
+import { keptOnReset, TimerBoard, type BoardTimer, type EndReason } from '../../src/core/timers'
+import { RESET_TIMERS } from '../../src/core/phrases'
 import type { Notification } from '../../src/shared/types'
 
 const speak = (text: string): Notification => ({ kind: 'speak', text, interrupt: false })
@@ -113,5 +114,19 @@ describe('TimerBoard', () => {
     b.upsert(timer({ key: 'spell:Odium|a ratman', id: 's', source: 'spell', spell: 'Odium' }))
     b.upsert(timer({ key: 'trigger:t-42|lord nagafen', id: 't', source: 'trigger', endsAt: 99_000 }))
     expect(Object.fromEntries(b.views().map((v) => [v.id, v.rule]))).toEqual({ s: 'Odium', t: 't-42' })
+  })
+
+  it('"Reset Timers" keeps spell buffs and recasts, and ends debuffs, DoTs and trigger countdowns', () => {
+    expect(keptOnReset(timer({ source: 'spell', category: 'buff' }))).toBe(true)
+    expect(keptOnReset(timer({ key: 'cooldown:Malo', source: 'spell', category: 'debuff' }))).toBe(true)
+    expect(keptOnReset(timer({ source: 'spell', category: 'debuff' }))).toBe(false)
+    expect(keptOnReset(timer({ source: 'spell', category: 'dot' }))).toBe(false)
+    expect(keptOnReset(timer({ source: 'trigger', category: 'buff' }))).toBe(false)
+    expect(keptOnReset(timer({ source: 'trigger' }))).toBe(false)
+  })
+
+  it('reads "Reset Timers" only from you, on any channel, not the singular custom-timer phrase', () => {
+    for (const ok of ["You say, 'Reset Timers'", "You tell your party, 'reset timers.'", "You say to your guild, 'RESET TIMERS!'"]) expect(RESET_TIMERS.test(ok)).toBe(true)
+    for (const no of ["Aldric says, 'Reset Timers'", "You say, 'Reset Timer'", "You say, 'Reset Timers now'"]) expect(RESET_TIMERS.test(no)).toBe(false)
   })
 })
