@@ -66,10 +66,11 @@ for (const i of Object.values(F)) WANTED[i] = true
  * client's): the 2026-10-12 patch put a column in at 57, so its effects are at 173 and its icon at
  * 76, not 75; the 2026-11-16 patch put sixteen more in at 173, just before the effects (colours, by
  * their values: 60^140^255^110…), so its effects are at 189 and its icon still at 76; the 2026-12-01
- * patch put one more among those (every field before them where it was), so its effects are at 190.
- * A move this version does not know is refused, not misread.
+ * patch put one more among those (every field before them where it was), so its effects are at 190;
+ * the patch after it put one more just before the effects (small counts, mostly 0), so its effects are
+ * at 191 (read 2026-12-16). A move this version does not know is refused, not misread.
  */
-const ICON_BY_SHIFT: Readonly<Record<number, number>> = { 0: 75, 1: 76, 17: 76, 18: 76 }
+const ICON_BY_SHIFT: Readonly<Record<number, number>> = { 0: 75, 1: 76, 17: 76, 18: 76, 19: 76 }
 const EFFECTS_AT = 172
 /** An effect slot list: "1|116|8|0|100|0$2|0|-217|0|103|325". */
 const EFFECT_LIST = /^\d+\|-?\d+\|/
