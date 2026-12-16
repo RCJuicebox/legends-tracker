@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## 2.49.1 (2026-12-16)
+
+- **Spell data loads after the latest game patch.** The patch added a column to the game's spell file, and Legends Tracker refused the new layout, so no spells loaded: spell timers, buffs and the meter's spell lookups stopped working. It reads the new layout now.
+
 ## 2.49.0 (2026-12-16)
 
 - **The Arte route takes wizard and druid ports.** A port to The Dreadlands, The Emerald Jungle or The Skyfire Mountains counts as one zone line, and the route takes one wherever it is quicker: Kaesora is a port to The Emerald Jungle, then The Field of Bone. All three Artes from Cabilis drop from 36 zone lines to 25 moves. A "Wizard and druid ports" chip on the route turns them off.
