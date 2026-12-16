@@ -37,6 +37,7 @@ import { RecipeBook } from './recipes'
 import { AchievementHistory, completionsConsumer } from './achievementHistory'
 import { OfferHistory, PurchaseHistory, offerConsumer, purchaseConsumer } from './purchases'
 import { ChatPriceHistory, chatPriceConsumer } from './chatPrices'
+import { MobDropHistory, mobDropConsumer } from './mobDrops'
 import type { Factions } from '../features/factions/main'
 import type { SlayerPlanner } from '../features/slayer/main'
 import type { HunterPlanner } from '../features/hunter/main'
@@ -122,6 +123,7 @@ export interface AppContext {
   offers: OfferHistory
   /** What players ask and pay for items in chat, over the logs. */
   chatPrices: ChatPriceHistory
+  mobDrops: MobDropHistory
   /** The Factions page's side: faction changes and their causes over the logs, and the wiki pages behind the plan. */
   factions: Factions
   /** The faction plan followed and the Slayer counts, for the achievements overlay. */
@@ -247,6 +249,7 @@ export function createContext(): AppContext {
       purchases: purchaseConsumer,
       offers: offerConsumer,
       chatPrices: chatPriceConsumer,
+      mobDrops: mobDropConsumer,
       skills: skillConsumer,
       aas: aaConsumer,
       zones: zoneConsumer,
@@ -297,6 +300,7 @@ export function createContext(): AppContext {
     purchases: new PurchaseHistory(logHistory, 'purchases'),
     offers: new OfferHistory(logHistory, 'offers'),
     chatPrices: new ChatPriceHistory(logHistory, 'chatPrices'),
+    mobDrops: new MobDropHistory(logHistory, 'mobDrops'),
     npcPages: new NpcPages(),
     factions: features.factions,
     skills: new SkillHistory(logHistory, 'skills'),

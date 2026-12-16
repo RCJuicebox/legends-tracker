@@ -3,7 +3,7 @@ import { mobSpawns, petReach, spawnKey, zoneIndex, type MobSpawn, type PetReach,
 import type { HunterZone } from '../hunter/core'
 import type { LogLine } from '../../core/logLine'
 import { zoneEntered } from '../../core/logLine'
-import { achievementRaces, slayerLine, type SlayerCounter, type SlayerKills, type SlayerRaces } from '../../core/slayer'
+import { achievementRaces, ourSide, slayerLine, type SlayerCounter, type SlayerKills, type SlayerRaces } from '../../core/slayer'
 import type { RaceTable } from '../../core/raceNames'
 import { baseZone, isCity, zoneKey } from '../../core/zones'
 import { CONSIDERED, KILL_RUN_MS } from '../../core/phrases'
@@ -72,9 +72,6 @@ export function conLevel(text: string): { mob: string; level: number } | null {
   const m = CONSIDERED.exec(text)
   return m ? { mob: m[1].toLowerCase(), level: Number(m[2]) } : null
 }
-
-/** A kill's killer that is no mob: the player, or a player or pet named in one word ("Vonartik"). */
-const ourSide = (by: string) => by === 'You' || /^[A-Z][a-z']+$/.test(by)
 
 /**
  * Reads one stretch of log: zones entered, and kills the player's side made ("You have slain a gnoll!",

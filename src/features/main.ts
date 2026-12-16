@@ -30,6 +30,8 @@ export const FEATURE_CONSUMERS = {
  * The faction ledger and the kills are not here: Achievements, Slayer and Respawns read them whatever is off.
  */
 export const CONSUMER_MODULES: Readonly<Record<string, readonly ModuleId[]>> = Object.fromEntries([
+  // Loot › By mob's All time: the app's own count, not a feature's.
+  ['mobDrops', ['loot']] as const,
   ...Object.keys(SkyTracker.consumers).map((k) => [k, ['sky']] as const),
   ...Object.keys(EpicTracker.consumers).map((k) => [k, ['epics', 'spellquests']] as const),
   ...Object.keys(CrawlGuide.consumers).map((k) => [k, ['crawl']] as const),

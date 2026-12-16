@@ -326,6 +326,9 @@ export function slayerLine(text: string): SlayerLine {
   return null
 }
 
+/** A kill's killer that is no mob: the player, or a player or pet named in one word ("Vonartik"). */
+export const ourSide = (by: string): boolean => by === 'You' || /^[A-Z][a-z']+$/.test(by)
+
 /** A mob's kills split by the zone each was in ('' where not known), each part in log order. */
 function byZone(times: readonly number[], zones: readonly string[]): { zone: string; times: number[]; zones: string[] }[] {
   const out = new Map<string, { zone: string; times: number[]; zones: string[] }>()

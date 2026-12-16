@@ -87,6 +87,11 @@ export function registerPlayIpc(ctx: AppContext): void {
   handle('loot:get', () => engine.combat.lootView())
   // Drop rates per mob over the span the meter's kept fights cover (FEAT-037).
   handle('loot:byMob', () => dropRates(engine.combat.loot.snapshot().entries, engine.combat.meter.fights))
+  // The same over the played character's whole log and its archives.
+  handle('loot:byMobAll', async () => {
+    const key = ctx.characterKey()
+    return isCharacterKey(key) ? ctx.mobDrops.drops(ctx.historyOf(key)) : { since: 0, mobs: [] }
+  })
   // What merchants last offered the character being played, by item (LT-725): Loot prices kept items with it.
   handle('loot:offers', async () => {
     const key = ctx.characterKey()

@@ -2,6 +2,10 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Loot › By mob: all time.** A switch beside the list counts over **Recent fights** (the meter's last 300, as before) or **All time**: every kill and every drop in your log and its archives, with how often each item drops a kill ("1 in 633" for the rare ones). "+N more" on a mob opens the rest of what it dropped, and a filter that names an item always shows it.
+
 ## 2.49.1 (2026-12-16)
 
 - **Spell data loads after the latest game patch.** The patch added a column to the game's spell file, and Legends Tracker refused the new layout, so no spells loaded: spell timers, buffs and the meter's spell lookups stopped working. It reads the new layout now.

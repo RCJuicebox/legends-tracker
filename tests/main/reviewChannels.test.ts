@@ -69,6 +69,7 @@ const ctx = {
   skills: { view: async () => ({ Kick: { value: 180, at: 1 } }) },
   inventoryFiles: { exported: async () => null, lookup: async () => ({}) },
   offers: { latest: async () => ({ 'bone chips': { item: 'Bone Chips', merchant: 'Tenra', copper: 3, at: 1 } }) },
+  mobDrops: { drops: async () => ({ since: 1, mobs: [] }) },
   recipeBook: {
     stored: async () => ({ recipes: [BRACER] })
   },
@@ -94,6 +95,7 @@ describe('the 10-19 review’s channels', () => {
   it('loot:offers, loot:byMob and trade:wanted (LT-725, FEAT-037, FEAT-036)', async () => {
     expect((await call('loot:offers'))['bone chips'].copper).toBe(3)
     expect(await call('loot:byMob')).toEqual([{ mob: 'a skeleton', kills: 1, items: [{ item: 'Bone Chips', n: 2, perKill: 2 }], speed: null }])
+    expect(await call('loot:byMobAll')).toEqual({ since: 1, mobs: [] })
     expect(await call('trade:wanted')).toEqual({ 'bone chips': [{ product: 'Bone Bracer', count: 6 }] })
   })
 

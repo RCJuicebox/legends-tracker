@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
-import { clock, num, pct, timeOfDay, when } from '../../../core/format'
+import { clock, day, num, pct, timeOfDay, when } from '../../../core/format'
 import { useInvoke, useItemInfo, useLootView, useModule, useVisibleInterval } from '../hooks'
 import { useRemembered } from '../remember'
+import { useSettled } from '../state'
 import { actDone } from '../toast'
 import { wikiUrl } from '../../../core/format'
-import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, Tabs, Tip, ToggleChip } from '../components/ui'
+import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, ShowingSome, Tabs, Tip, ToggleChip } from '../components/ui'
 import { useCommunityMobs } from '../components/Community'
 import { dropDetail, type MobFacts } from '../../../core/community'
-import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type KillSpeed, type LootEntry, type LootOutcome, type WorthFrom } from '../../../core/loot'
+import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type KillSpeed, type LootEntry, type LootOutcome, type MobDrops, type WorthFrom } from '../../../core/loot'
 import { itemKey } from '../../../core/inventory'
 import { priceKey, ppText, type ItemPrice, type PriceSide } from '../../../core/chatPrices'
 import type { ItemInfo } from '../../../shared/types'
@@ -137,7 +138,7 @@ function LootRecord() {
           onChange={setBy}
           options={[
             ['sessions', 'By session', 'Everything looted, newest first, session by session'],
-            ['mobs', 'By mob', 'What each mob dropped over the fights the meter keeps, and how often a kill'],
+            ['mobs', 'By mob', 'What each mob dropped and how often a kill, over recent fights or your whole log'],
             ['prices', 'Chat prices', 'What players asked and paid for items in General, /auction, /shout and /ooc, over your log and its archives']
           ]}
         />
@@ -241,70 +242,134 @@ function LootRecord() {
   )
 }
 
+/** Mobs drawn before "Show all", and drops on a row before "+N more". */
+const MOBS_SHOWN = 150
+const DROPS_SHOWN = 6
+
 /**
- * Drop rates per mob (FEAT-037): each mob killed in the fights the meter keeps, with what dropped from
- * its corpses over the same span (anyone's loot) and how often a kill.
+ * Drop rates per mob (FEAT-037): what dropped from each mob's corpses (anyone's loot) and how often a
+ * kill, over the fights the meter keeps, or over the character's whole log and its archives.
  */
 function ByMob({ filter, entries }: { filter: string; entries: number }) {
-  const q = useInvoke('loot:byMob', [], [entries])
+  const [span, setSpan] = useRemembered<'recent' | 'all'>('loot.mobSpan', 'recent')
+  const all = span === 'all'
+  const characterKey = useSettled((s) => s.characterKey)
+  const recentQ = useInvoke(all ? null : 'loot:byMob', [], [entries])
+  const allQ = useInvoke(all ? 'loot:byMobAll' : null, [], [characterKey])
+  useVisibleInterval(allQ.reload, 60_000, all)
+  const q = all ? allQ : recentQ
+  const mobs = all ? allQ.data?.mobs : recentQ.data
   const f = filter.trim().toLowerCase()
-  const rows = (q.data ?? []).filter((m) => !f || m.mob.toLowerCase().includes(f) || m.items.some((i) => i.item.toLowerCase().includes(f)))
+  const rows = useMemo(() => (mobs ?? []).filter((m) => !f || m.mob.toLowerCase().includes(f) || m.items.some((i) => i.item.toLowerCase().includes(f))), [mobs, f])
+  const [everyRow, setEveryRow] = useState(false)
+  const shown = everyRow ? rows : rows.slice(0, MOBS_SHOWN)
   // Other players' kills of the same mobs (Community data), for their rate beside yours.
-  const names = useMemo(() => (q.data ?? []).map((m) => m.mob), [q.data])
+  const names = useMemo(() => (everyRow ? rows : rows.slice(0, MOBS_SHOWN)).map((m) => m.mob), [rows, everyRow])
   const players = useCommunityMobs(names)
-  if (!q.data) return <Pending error={q.error} retry={q.reload} what="the drops by mob" />
-  if (!rows.length) return <div className="card empty">{q.data.length ? 'Nothing matches the filter.' : 'No mob has died in the fights the meter keeps yet.'}</div>
   return (
     <div className="card">
+      <div className="row mb-8">
+        <Segmented
+          label="Count over"
+          value={span}
+          onChange={setSpan}
+          options={[
+            ['recent', 'Recent fights', 'The fights the damage meter keeps (its last 300), with how long each mob took to kill'],
+            ['all', 'All time', 'Every kill and drop in your log and its archives, and the same character’s log on your other PCs']
+          ]}
+        />
+      </div>
       <p className="faint small m-0 mb-8">
-        Over the fights the damage meter keeps (its last 300): kills from the fights, drops from the corpses in the same time, whoever looted. Time to kill is the average, first
-        blow to last, over the fights the mob had to itself, and the fastest; hover for each difficulty tier.
+        {all ? (
+          <>
+            Your whole log and its archives{allQ.data && allQ.data.since > 0 ? `, since ${day(allQ.data.since)}` : ''}: every kill by you, your pet, your group or a player near
+            enough for your log to see, and every drop from a corpse, whoever looted. A dash for kills is a mob looted whose death your log did not see. Time to kill is under
+            Recent fights.
+          </>
+        ) : (
+          <>
+            Over the fights the damage meter keeps (its last 300): kills from the fights, drops from the corpses in the same time, whoever looted. Time to kill is the average,
+            first blow to last, over the fights the mob had to itself, and the fastest; hover for each difficulty tier.
+          </>
+        )}
         {players && ' 🌐 is how often other players saw it drop (SEQO), over their kills of the mob.'}
       </p>
-      <table className="table small">
-        <thead>
-          <tr>
-            <th>Mob</th>
-            <th>Kills</th>
-            <th>Time to kill</th>
-            <th>Drops</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((m) => (
-            <tr key={m.mob}>
-              <td className="nowrap">
-                <b>{m.mob}</b>
-              </td>
-              <td className="mono nowrap">
-                {num(m.kills)} kill{m.kills === 1 ? '' : 's'}
-                {players?.get(m.mob) && <PlayersKills m={players.get(m.mob)!} />}
-              </td>
-              <td className="mono nowrap">{m.speed ? <SpeedCell s={m.speed} /> : <span className="faint">–</span>}</td>
-              <td>
-                {!m.items.length && <span className="faint">Nothing dropped</span>}
-                {m.items.slice(0, 6).map((i, k) => {
-                  const theirs = players?.get(m.mob)?.drops.find((d) => itemKey(d.item) === itemKey(i.item))
-                  return (
-                    <span key={i.item}>
-                      {k > 0 && ' · '}
-                      {i.item} ×{num(i.n)} <span className="faint">({i.perKill <= 1 ? pct(i.perKill) : `${i.perKill.toFixed(1)} a kill`})</span>
-                      {theirs?.rate != null && (
-                        <Tip className={theirs.few ? 'faint' : 'muted'} text={`Other players (SEQO): ${dropDetail(theirs)}`}>
-                          {' '}
-                          🌐 {theirs.rate <= 1 ? pct(theirs.rate) : `${theirs.rate.toFixed(1)} a kill`}
-                        </Tip>
-                      )}
-                    </span>
-                  )
-                })}
-                {m.items.length > 6 && <span className="faint"> +{m.items.length - 6} more</span>}
-              </td>
+      {!mobs ? (
+        <Pending error={q.error} retry={q.reload} what="the drops by mob" />
+      ) : !rows.length ? (
+        <div className="empty">
+          {mobs.length ? 'Nothing matches the filter.' : all ? 'No kills or drops in your logs yet.' : 'No mob has died in the fights the meter keeps yet.'}
+        </div>
+      ) : (
+        <table className="table small">
+          <thead>
+            <tr>
+              <th>Mob</th>
+              <th>Kills</th>
+              {!all && <th>Time to kill</th>}
+              <th>Drops</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.map((m) => (
+              <tr key={m.mob}>
+                <td className="nowrap">
+                  <b>{m.mob}</b>
+                </td>
+                <td className="mono nowrap">
+                  {m.kills ? `${num(m.kills)} kill${m.kills === 1 ? '' : 's'}` : <span className="faint">–</span>}
+                  {players?.get(m.mob) && <PlayersKills m={players.get(m.mob)!} />}
+                </td>
+                {!all && <td className="mono nowrap">{m.speed ? <SpeedCell s={m.speed} /> : <span className="faint">–</span>}</td>}
+                <td>
+                  <MobItems m={m} players={players?.get(m.mob)} filter={f} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <ShowingSome shown={shown.length} total={rows.length} onAll={() => setEveryRow(true)} />
     </div>
+  )
+}
+
+/** How often a kill drops one: "25%", "1.4 a kill", or "1 in 633" where a percentage would round to nothing. */
+const perKillText = (r: number) => (r > 1 ? `${r.toFixed(1)} a kill` : r > 0 && r < 0.01 ? `1 in ${num(Math.round(1 / r))}` : pct(r))
+
+/** What a mob dropped, the most first: the first few and any the filter names, the rest behind "+N more". */
+function MobItems({ m, players, filter }: { m: MobDrops; players: MobFacts | undefined; filter: string }) {
+  const [open, setOpen] = useState(false)
+  if (!m.items.length) return <span className="faint">Nothing dropped</span>
+  const few = m.items.filter((i, k) => k < DROPS_SHOWN || (filter && i.item.toLowerCase().includes(filter)))
+  const rest = m.items.length - few.length
+  return (
+    <>
+      {(open ? m.items : few).map((i, k) => {
+        const theirs = players?.drops.find((d) => itemKey(d.item) === itemKey(i.item))
+        return (
+          <span key={i.item}>
+            {k > 0 && ' · '}
+            {i.item} ×{num(i.n)}
+            {m.kills > 0 && <span className="faint"> ({perKillText(i.perKill)})</span>}
+            {theirs?.rate != null && (
+              <Tip className={theirs.few ? 'faint' : 'muted'} text={`Other players (SEQO): ${dropDetail(theirs)}`}>
+                {' '}
+                🌐 {perKillText(theirs.rate)}
+              </Tip>
+            )}
+          </span>
+        )
+      })}
+      {rest > 0 && (
+        <>
+          {' '}
+          <button type="button" className="link-button inline" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Show fewer' : `+${num(rest)} more`}
+          </button>
+        </>
+      )}
+    </>
   )
 }
 

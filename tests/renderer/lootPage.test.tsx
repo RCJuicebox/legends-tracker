@@ -6,6 +6,7 @@ import { defaultSettings } from '../../src/main/storeCore'
 import { DEFAULT_CHARACTER } from '../../src/shared/types'
 import type { AppState } from '../../src/shared/ipc'
 import type { MobDrops } from '../../src/core/loot'
+import type { AllMobDrops } from '../../src/core/mobDrops'
 import type { ItemPrice } from '../../src/core/chatPrices'
 
 // Loot › By mob's time to kill, and Loot › Chat prices.
@@ -50,6 +51,14 @@ const mobs: MobDrops[] = [
   },
   { mob: 'a rat', kills: 1, items: [{ item: 'Rat Whiskers', n: 1, perKill: 1 }], speed: null }
 ]
+const items = ['Bone Chips', 'Ghoul Skin', 'Rusty Dagger', 'Ruined Cloak', 'Cracked Skull', 'Dull Ring', 'Golden Hilt', 'Iron Key']
+const allTime: AllMobDrops = {
+  since: new Date(2026, 7, 7).getTime(),
+  mobs: [
+    { mob: 'A ghoul', kills: 200, items: items.map((item, i) => (i < 7 ? { item, n: 50 - i, perKill: (50 - i) / 200 } : { item, n: 1, perKill: 1 / 200 })), speed: null },
+    { mob: 'Trunt', kills: 0, items: [{ item: 'Short Sword', n: 1, perKill: 0 }], speed: null }
+  ]
+}
 const side = (median: number, n: number) => ({ n, median, low: median / 2, high: median, players: n, lastAt: Date.now(), lastPp: median })
 const prices: ItemPrice[] = [
   { key: 'golden hilt', item: 'Golden Hilt', sell: side(2000, 4), buy: null },
@@ -64,6 +73,8 @@ const invoke = vi.fn((channel: string) => {
       return Promise.resolve({ entries: [], coin: {}, sessions: [] })
     case 'loot:byMob':
       return Promise.resolve(mobs)
+    case 'loot:byMobAll':
+      return Promise.resolve(allTime)
     case 'loot:chatPrices':
       return Promise.resolve(prices)
     default:
@@ -103,6 +114,30 @@ it('shows each mob’s time to kill, and the chat prices', async () => {
   expect(text).toContain('a ghoul3 kills0:42 best 0:31 · 2 tiersNothing dropped')
   expect(text).toContain('a rat1 kill–Rat Whiskers ×1')
   expect(host.innerHTML).toContain('D4: 0:38 on average, fastest 0:31, over 2 kills')
+
+  // Recent fights, or the whole log.
+  expect(invoke.mock.calls.some(([c]) => c === 'loot:byMobAll')).toBe(false)
+  await act(async () => button('All time').click())
+  await settle(host, (t) => t.includes('200 kills'))
+  expect(seen(host)).toContain('A ghoul200 killsBone Chips ×50 (25%)')
+  expect(seen(host)).toContain('Trunt–Short Sword ×1')
+  expect(seen(host)).toContain('Aug 7')
+  expect(seen(host)).not.toContain('a rat')
+  // A row's later drops open, and one the filter names shows without.
+  expect(seen(host)).not.toContain('Iron Key')
+  await act(async () => button('+2 more').click())
+  expect(seen(host)).toContain('Iron Key ×1 (1 in 200)')
+  await act(async () => button('Show fewer').click())
+  const box = host.querySelector<HTMLInputElement>('input[aria-label="Filter loot"]')!
+  const type = (v: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, v)
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  await type('iron key')
+  expect(seen(host)).toContain('Iron Key ×1 (1 in 200)')
+  expect(seen(host)).not.toContain('Trunt')
+  await type('')
 
   await act(async () => button('Chat prices').click())
   await settle(host, (t) => t.includes('Golden Hilt'))
