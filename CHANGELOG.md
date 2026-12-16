@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.49.0 (2026-12-16)
 
 - **The Arte route takes wizard and druid ports.** A port to The Dreadlands, The Emerald Jungle or The Skyfire Mountains counts as one zone line, and the route takes one wherever it is quicker: Kaesora is a port to The Emerald Jungle, then The Field of Bone. All three Artes from Cabilis drop from 36 zone lines to 25 moves. A "Wizard and druid ports" chip on the route turns them off.
 - **Say "Reset Timers" to clear stuck bars.** A debuff or DoT on a mob that died out of sight could sit on the overlay for its whole estimate (a Malo for 18 minutes). Now `/say Reset Timers` (or the same in group, guild or a channel, any case) ends every debuff, DoT, mez and trigger countdown at once, custom and respawn timers included. Your buffs and recast bars stay, since they end on lines of your own. The feed says how many went. It is not the custom timer's "Reset Timer", which restarts only that one bar.
