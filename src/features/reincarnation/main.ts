@@ -17,6 +17,7 @@ import {
   raceCompletionistRank,
   doneRanks,
   emptyReincCharacter,
+  isRaceLevel,
   loggedRanks,
   loggedReincarnations,
   logSawIt,
@@ -46,6 +47,12 @@ function classOf(id: unknown): ClassId {
   const c = REINC_CLASSES.find((x) => x.id === id)
   if (!c) throw new Error('No such class.')
   return c.id
+}
+
+/** What the player said a class's or race's level is, as kept; an error for anything else. */
+function saidLevel(level: unknown): { capped: boolean; one?: boolean; at: number } {
+  if (!isRaceLevel(level)) throw new Error('No such level.')
+  return { capped: level === 'capped', ...(level === 'capped' ? {} : { one: level === 'one' }), at: Date.now() }
 }
 
 export class ReincarnationTracker implements AppFeature {
@@ -105,21 +112,21 @@ export class ReincarnationTracker implements AppFeature {
       this.keep(c, { ...this.kept(c), priority: ok })
       return this.state(ctx, c)
     })
-    // A class the player says is at the level cap (true) or below it (false), or null to forget what they said.
-    handle('reincarnation:capped', async (character, id, capped) => {
+    // A class the player says is at the level cap, part way or at level 1, or null to forget what they said.
+    handle('reincarnation:classLevel', async (character, id, level) => {
       const c = check(character)
       const cls = classOf(id)
       const kept = this.kept(c)
       const { [cls]: _, ...levels } = kept.levels
-      this.keep(c, { ...kept, levels: capped === null ? levels : { ...levels, [cls]: { capped, at: Date.now(), by: 'hand' } } })
+      this.keep(c, { ...kept, levels: level === null ? levels : { ...levels, [cls]: { ...saidLevel(level), by: 'hand' } } })
       return this.state(ctx, c)
     })
-    // A race the player says is at the level cap (true) or below it (false), from the chips on Setup.
-    handle('reincarnation:raceCapped', async (character, race, capped) => {
+    // A race the player says is at the level cap, part way or at level 1, from the chips on Setup.
+    handle('reincarnation:raceLevel', async (character, race, level) => {
       const c = check(character)
       if (!REINC_RACES.some((r) => r.race === race)) throw new Error('No such race.')
       const kept = this.kept(c)
-      this.keep(c, { ...kept, races: { ...kept.races, [race]: { capped, at: Date.now() } } })
+      this.keep(c, { ...kept, races: { ...kept.races, [race]: saidLevel(level) } })
       return this.state(ctx, c)
     })
     // The class every levelling trio keeps, or '' for none.

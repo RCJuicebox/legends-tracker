@@ -5,6 +5,7 @@ What changed in each version. The release workflow publishes a version's section
 ## Unreleased
 
 - **Loot › By mob: all time.** A switch beside the list counts over **Recent fights** (the meter's last 300, as before) or **All time**: every kill and every drop in your log and its archives, with how often each item drops a kill ("1 in 633" for the rare ones). "+N more" on a mob opens the rest of what it dropped, and a filter that names an item always shows it.
+- **The Reincarnation plan never levels a class from 1 beside one at 50.** It only knew "at 55" from "below 55", so it could ask for a Necromancer at level 1 with a Warrior and a race at 50, who gain nothing until the Necromancer catches up. Now classes at level 1 level together, with the race just reincarnated, and classes at 50 level together. Each levelling trio says which classes go from 1, and the level chips on Setup say 1, <55 or 55 for every class and race: click one to change it.
 
 ## 2.49.1 (2026-12-16)
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ClassId } from '../../../src/shared/game/classes'
 import { parseAaLine } from '../../../src/core/aaHistory'
 import {
   CAP_RAISED_AT,
@@ -182,20 +183,34 @@ describe('class levels', () => {
 
   it('are what was last seen, unless a reincarnation came after', () => {
     const got = classLevels({ mnk: { capped: true, at: K, by: 'hand' }, rog: { capped: true, at: K, by: 'who' } }, [reinc(K + 1, ['rog', 'shd', 'wiz'])])
-    expect(got.mnk).toEqual({ capped: true, from: 'hand' })
-    expect(got.rog).toEqual({ capped: false, from: 'reincarnated' })
-    expect(got.war).toEqual({ capped: false, from: 'none' })
+    expect(got.mnk).toEqual({ capped: true, one: false, from: 'hand' })
+    expect(got.rog).toEqual({ capped: false, one: true, from: 'reincarnated' })
+    expect(got.war).toEqual({ capped: false, one: false, from: 'none' })
   })
 
   it('take what was said before the cap went to 55 as level 50, below it (the player, 2026-12-08)', () => {
     const got = classLevels({ mnk: { capped: true, at: T, by: 'hand' }, shm: { capped: false, at: T, by: 'hand' }, rog: { capped: true, at: T, by: 'hand' } }, [
       reinc(T - 1, ['rog', 'shd', 'wiz'])
     ])
-    expect(got.mnk).toEqual({ capped: false, from: 'none' })
-    expect(got.shm).toEqual({ capped: false, from: 'none' })
-    expect(got.rog).toEqual({ capped: false, from: 'none' })
-    expect(got.shd).toEqual({ capped: false, from: 'reincarnated' })
+    expect(got.mnk).toEqual({ capped: false, one: false, from: 'none' })
+    // Said to be below 50: at level 1 from a reincarnation, not at 50.
+    expect(got.shm).toEqual({ capped: false, one: true, from: 'hand' })
+    expect(got.rog).toEqual({ capped: false, one: false, from: 'none' })
+    expect(got.shd).toEqual({ capped: false, one: true, from: 'reincarnated' })
     expect(raceAtCap('Ogre', { Ogre: { capped: true, at: T } }, [])).toBe(false)
+  })
+
+  it('keep what the player said of a class or race below the cap: at level 1, or part way', () => {
+    const said = { capped: false, at: K + 2, by: 'hand' as const }
+    const got = classLevels({ rog: { ...said, one: true }, shd: { ...said, one: false }, wiz: said }, [reinc(K, ['rog', 'shd', 'wiz'])])
+    expect([got.rog.one, got.shd.one, got.wiz.one]).toEqual([true, false, false])
+    expect(raceLevel('Ogre', { Ogre: { capped: false, one: true, at: K } }, [])).toBe('one')
+    const kept = sanitizeReincCharacter({
+      levels: { rog: { ...said, one: true }, shd: { ...said, capped: true, one: true }, wiz: { ...said, one: 'x' } },
+      races: { Ogre: { capped: false, one: true, at: K } }
+    })
+    expect(kept.levels).toEqual({ rog: { ...said, one: true }, shd: { ...said, capped: true }, wiz: said })
+    expect(kept.races).toEqual({ Ogre: { capped: false, one: true, at: K } })
   })
 
   it('take the race played as below the cap until the player says it is at it, after any reincarnation as it', () => {
@@ -490,6 +505,50 @@ describe('the plan', () => {
     expect(makePlan({ ...base, anchor: '' })[0].runs[0]).toMatchObject({ race: 'Ogre', raceLevels: true })
     // A Wizard at rank 3 in every trio: none adds to it. Troll, next in the order of the races still to be reincarnated (Erudite is done).
     expect(makePlan({ ...base, times: { ...base.times, 'class:wiz': 3 } })[0].runs[0]).toMatchObject({ race: 'Troll', raceLevels: true, penalty: 30 })
+  })
+
+  it('never levels a class at level 1 beside one at 50 (the player, 2026-12-16)', () => {
+    // The player's own levels: Necromancer, Cleric, Paladin and Druid at 1, six classes and Gnome at 50, Kerran next and at the cap.
+    const ones: ClassId[] = ['nec', 'clr', 'pal', 'dru']
+    const part: ClassId[] = ['war', 'rng', 'brd', 'bst', 'enc', 'mag']
+    const base = input({
+      times: { ...allAt(1), 'class:wiz': 3, 'class:rog': 3, 'class:shd': 3, 'race:Gnome': 3, 'race:Kerran': 0 },
+      priority: want(['race:Kerran', 3]),
+      capped: Object.fromEntries([...ones, ...part].map((c) => [c, false])),
+      fromOne: ones,
+      race: 'Gnome',
+      raceCapped: false,
+      lastRace: 'Gnome',
+      races: { Kerran: 'capped' },
+      mains: ['mnk', 'shd', 'shm'],
+      waitingSince: { nec: T, clr: T + 1, pal: T + 2, dru: T + 2, war: T + 3 }
+    })
+    const stages = makePlan(base)
+    // Necromancer waited longest, but Gnome is at 50: two classes at 50 go with it.
+    const first = stages[0].runs[0]
+    expect(first).toMatchObject({ race: 'Gnome', raceFromOne: false, fromOne: [] })
+    expect(first.levels).toHaveLength(2)
+    for (const c of first.levels) expect(part).toContain(c)
+    // It levels with the race the reincarnation sets to level 1.
+    expect(stages[1].runs[0]).toMatchObject({ race: 'Kerran', raceFromOne: true })
+    expect(stages[1].runs[0].levels).toContain('nec')
+    // In the whole plan every trio's classes are all from 1 or none is, and a race at level 1 never goes with classes at 50.
+    for (const r of stages.flatMap((st) => st.runs)) {
+      expect([0, r.levels.length]).toContain(r.fromOne.length)
+      if (r.raceFromOne && r.levels.length) expect(r.fromOne).toEqual(r.levels)
+    }
+    // A main class at level 1 decides: the trio levels classes from 1.
+    const main = makePlan({ ...base, mains: ['nec'] })[0].runs[0]
+    expect(main.levels).toContain('nec')
+    expect(main.fromOne).toEqual(main.levels)
+    // The anchor at level 1 does too.
+    const anchor = makePlan({ ...base, capped: { ...base.capped, wiz: false }, fromOne: [...ones, 'wiz'] })[0].runs[0]
+    expect(anchor.levels).toHaveLength(3)
+    expect(anchor.fromOne).toEqual(anchor.levels)
+    // A race at the cap leaves both open: two classes that fit together come before one alone.
+    const free = makePlan(input({ times: base.times, capped: { nec: false, war: false, mag: false, brd: false }, fromOne: ['nec'], race: 'Gnome', raceCapped: true }))[0].runs[0]
+    expect(free.fromOne).toEqual([])
+    expect(free.levels).toHaveLength(2)
   })
 
   it('needs nothing when every class and race is at rank 3 and the cap', () => {

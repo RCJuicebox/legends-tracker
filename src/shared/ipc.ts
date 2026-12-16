@@ -614,10 +614,10 @@ export interface Invokes {
   'reincarnation:rank': (character: string, key: string, rank: number | null) => ReincState
   /** Keeps the priority list, in the player's order; the state after. */
   'reincarnation:priority': (character: string, priority: PriorityEntry[]) => ReincState
-  /** Says a class is at the level cap (true) or below it (false), or null to forget it; the state after. */
-  'reincarnation:capped': (character: string, id: string, capped: boolean | null) => ReincState
-  /** Says a race is at the level cap (true) or below it (false); the state after. */
-  'reincarnation:raceCapped': (character: string, race: string, capped: boolean) => ReincState
+  /** Says a class is at the level cap ('capped'), part way ('below') or at level 1 ('one'), or null to forget it; the state after. */
+  'reincarnation:classLevel': (character: string, id: string, level: string | null) => ReincState
+  /** Says a race is at the level cap ('capped'), part way ('below') or at level 1 ('one'); the state after. */
+  'reincarnation:raceLevel': (character: string, race: string, level: string) => ReincState
   /** Sets the class every levelling trio keeps (a class id, or '' for none); the state after. */
   'reincarnation:anchor': (character: string, id: string) => ReincState
   /** Sets the main classes (up to three class ids), levelled first after a reincarnation; the state after. */
@@ -921,8 +921,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'reincarnation:state': true,
   'reincarnation:rank': true,
   'reincarnation:priority': true,
-  'reincarnation:capped': true,
-  'reincarnation:raceCapped': true,
+  'reincarnation:classLevel': true,
+  'reincarnation:raceLevel': true,
   'reincarnation:anchor': true,
   'reincarnation:mains': true,
   'reincarnation:done': true,
