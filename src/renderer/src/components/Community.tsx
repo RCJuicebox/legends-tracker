@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { api } from '../api'
 import { useInvoke, useModule } from '../hooks'
 import { Tip } from './ui'
-import { dropDetail, dropRateText, type DropSource, type FactionKill, type MobFacts } from '../../../core/community'
+import { dropDetail, dropRateText, mobKey, type DropSource, type FactionKill, type MobFacts } from '../../../core/community'
 import { num, signed } from '../../../core/format'
 
 // Other players' figures (the Community data module, from SEQO's community file) beside a page's own:
@@ -52,9 +52,19 @@ export function useCommunityMobs(mobs: readonly string[]): Map<string, MobFacts>
   return useMemo(() => {
     if (!on || !q.data) return null
     const out = new Map<string, MobFacts>()
-    q.data.forEach((m, i) => m && out.set(list[i], m))
+    // By name as well as place: until a new list is answered, the last answer is the old list's.
+    q.data.forEach((m, i) => m && mobKey(m.mob) === mobKey(list[i]?.split('|')[0] ?? '') && out.set(list[i], m))
     return out
   }, [on, q.data, list])
+}
+
+/** Every mob other players killed and what dropped, while `want` and the module is on. */
+export function useCommunityLoot(want: boolean) {
+  const on = useModule('community') && want
+  const q = useInvoke(on ? 'community:loot' : null)
+  const { reload } = q
+  useEffect(() => (on ? api.on('state:community', () => reload()) : undefined), [on, reload])
+  return q
 }
 
 /** The kills other players saw move a faction: what raises it, then what lowers it; nothing while the module is off or none were seen. */

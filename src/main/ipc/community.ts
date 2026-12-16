@@ -35,5 +35,6 @@ export function registerCommunityIpc(ctx: AppContext): void {
       return ix?.mob(mob, zone || undefined) ?? null
     })
   })
+  handle('community:loot', async () => (await index())?.loot() ?? { built: 0, players: 0, mobs: [] })
   handle('community:faction', async (faction) => (await index())?.factionKills(faction.slice(0, 120)) ?? [])
 }

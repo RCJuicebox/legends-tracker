@@ -73,3 +73,46 @@ describe('a mob, a faction, a hand-in', () => {
     expect(ix.handIns('Peerless Sapphire')[0]).toMatchObject({ npc: 'Retainer Ozval', n: 12 })
   })
 })
+
+describe('a mob the file has under two capitals', () => {
+  // As SEQO's file has them: the kills mostly under "A froglok", the drops all under "a froglok".
+  const ix = new CommunityIndex({
+    ...keepCommunity(RAW),
+    mobs: [
+      {
+        zone: 'The City of Guk',
+        mob: 'a froglok',
+        players: 5,
+        kills: 20,
+        tiers: { 0: 20 },
+        level: 3,
+        respawn: { s: 67, n: 3 },
+        drops: { 'Froglok Meat': { n: 50, players: 4 } },
+        factions: { 'Frogloks of Guk': { v: -2, n: 25 } }
+      },
+      { zone: 'The City of Guk', mob: 'A froglok', players: 9, kills: 80, tiers: { 0: 79, 4: 1 }, respawn: { s: 96, n: 216 }, factions: { 'Frogloks of Guk': { v: -2, n: 38 } } },
+      { zone: 'The Feerrott', mob: 'a froglok', players: 1, kills: 2 },
+      { zone: 'The City of Guk', mob: 'a froglok pet', players: 3, kills: 30 },
+      { zone: 'The City of Guk', mob: 'a froglok noble', players: 3, kills: 0 },
+      { zone: 'The Skyfire Mountains', mob: 'Chest', players: 3, kills: 0, drops: { 'Dragon Scales': { n: 8, players: 3 } } },
+      { zone: 'The City of Guk', mob: 'Reward Chest', players: 3, kills: 0, drops: { 'Froglok Meat': { n: 9, players: 3 } } }
+    ]
+  })
+
+  it('is one mob, its kills and drops together', () => {
+    expect(ix.mob('A froglok')).toMatchObject({ kills: 100, players: 9, tiers: { 0: 99, 4: 1 }, level: 3, respawnSec: 96, few: false })
+    expect(ix.drops('Froglok Meat')[0]).toMatchObject({ n: 50, kills: 100, rate: 0.5 })
+    expect(ix.factionKills('Frogloks of Guk')).toEqual([{ zone: 'The City of Guk', mob: 'a froglok', change: -2, kills: 63, players: 9 }])
+  })
+
+  it('lists every mob killed or looted zone by zone, without chests, pets and mobs only talked to', () => {
+    expect(ix.loot()).toEqual({
+      built: Date.parse('2026-12-07T23:52:54.247Z'),
+      players: 24,
+      mobs: [
+        { mob: 'A froglok', zone: 'The City of Guk', kills: 100, players: 9, few: false, items: [{ item: 'Froglok Meat', n: 50, perKill: 0.5 }], speed: null },
+        { mob: 'A froglok', zone: 'The Feerrott', kills: 2, players: 1, few: true, items: [], speed: null }
+      ]
+    })
+  })
+})

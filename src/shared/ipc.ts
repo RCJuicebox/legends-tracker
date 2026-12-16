@@ -45,7 +45,7 @@ import type { WhatsNew } from '../core/changelog'
 import type { Calibration } from '../core/groupHealth'
 import type { Offer, Purchase, Recipe } from '../core/tradeskills'
 import type { CatalogItem } from '../core/wikiItem'
-import type { DropSource, FactionKill, MobFacts } from '../core/community'
+import type { CommunityLoot, DropSource, FactionKill, MobFacts } from '../core/community'
 import type { ItemPrice } from '../core/chatPrices'
 import type { AllMobDrops } from '../core/mobDrops'
 import type { AchMarks, AchievementsView, CharacterSheet, GameFolderCheck, InventoryView, ItemInfo, MoteStock } from './character'
@@ -606,6 +606,8 @@ export interface Invokes {
   'community:drops': (items: string[], limit: number) => Record<string, DropSource[]>
   /** What other players saw of each mob ("mob" or "mob|zone"), in the order asked; null for one never seen. */
   'community:mobs': (mobs: string[]) => (MobFacts | null)[]
+  /** Every mob other players killed, zone by zone, with what dropped (Loot › By mob's Community); `built` 0 before the first download. */
+  'community:loot': () => CommunityLoot
   /** Every mob other players saw move a faction by its kill, the biggest change first. */
   'community:faction': (faction: string) => FactionKill[]
   /** What Goals › Reincarnation shows for a character: each class and race AA's rank, the priority list the plan is made from, which classes are at the cap, the reincarnations made and the tokens held. */
@@ -917,6 +919,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'community:status': true,
   'community:drops': true,
   'community:mobs': true,
+  'community:loot': true,
   'community:faction': true,
   'reincarnation:state': true,
   'reincarnation:rank': true,

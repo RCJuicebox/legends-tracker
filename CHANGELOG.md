@@ -2,6 +2,11 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
+## Unreleased
+
+- **Loot › By mob: community data in its own view.** **Community**, beside Recent fights and All time, lists every mob SEQO's players have killed, zone by zone: kills, how many players, and what dropped how often, including mobs you have never fought. The filter takes a mob, an item or a zone. It is kept apart from your own counts, so nothing is counted twice if you share your logs. It needs the Community data module, which is on unless you switched it off.
+- **Fix: other players' drop rates were often wrong.** SEQO's file lists many mobs twice, as "A froglok" and "a froglok", with most kills on one and the drops on the other, and the app read only one of the two. They are one mob now, so the 🌐 figures on Loot, Respawns, Epics, Quests, Collections, Gear and Factions rest on all the kills and drops seen.
+
 ## 2.50.0 (2026-12-16)
 
 - **Loot › By mob: all time.** A switch beside the list counts over **Recent fights** (the meter's last 300, as before) or **All time**: every kill and every drop in your log and its archives, with how often each item drops a kill ("1 in 633" for the rare ones). "+N more" on a mob opens the rest of what it dropped, and a filter that names an item always shows it.

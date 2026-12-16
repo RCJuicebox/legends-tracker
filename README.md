@@ -252,7 +252,9 @@ spelling is missed and says so.
 
 **By mob** lists each mob killed, with what dropped from its corpses and how often a kill, over
 **Recent fights** (the fights the meter keeps, its last 300) or **All time** (the character's whole
-log and its archives, and its logs on your other PCs). Recent fights also says how fast each died:
+log and its archives, and its logs on your other PCs), or lists **Community**: what SEQO's players
+shared, zone by zone, on its own and never added to your counts (if you share your logs, your kills
+are in there already). Recent fights also says how fast each died:
 the average and the fastest, first blow to last, over the fights it had to itself, by difficulty
 tier in the hover. **Chat prices** lists what players
 offered to sell (WTS) and buy (WTB) items for in General, /auction, /shout and /ooc, over your log

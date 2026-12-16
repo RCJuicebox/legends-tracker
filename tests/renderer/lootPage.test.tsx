@@ -6,6 +6,7 @@ import { defaultSettings } from '../../src/main/storeCore'
 import { DEFAULT_CHARACTER } from '../../src/shared/types'
 import type { AppState } from '../../src/shared/ipc'
 import type { MobDrops } from '../../src/core/loot'
+import type { CommunityLoot } from '../../src/core/community'
 import type { AllMobDrops } from '../../src/core/mobDrops'
 import type { ItemPrice } from '../../src/core/chatPrices'
 
@@ -65,6 +66,15 @@ const prices: ItemPrice[] = [
   { key: 'lion skin', item: 'Lion Skin', sell: null, buy: side(500, 1) }
 ]
 
+const community: CommunityLoot = {
+  built: Date.now(),
+  players: 28,
+  mobs: [
+    { mob: 'A ghoul', zone: 'Befallen', kills: 900, players: 12, few: false, items: [{ item: 'Bone Chips', n: 450, perKill: 0.5 }], speed: null },
+    { mob: 'Gynok Moltor', zone: 'Befallen', kills: 4, players: 1, few: true, items: [], speed: null }
+  ]
+}
+
 const invoke = vi.fn((channel: string) => {
   switch (channel) {
     case 'app:state':
@@ -75,6 +85,8 @@ const invoke = vi.fn((channel: string) => {
       return Promise.resolve(mobs)
     case 'loot:byMobAll':
       return Promise.resolve(allTime)
+    case 'community:loot':
+      return Promise.resolve(community)
     case 'loot:chatPrices':
       return Promise.resolve(prices)
     default:
@@ -137,6 +149,18 @@ it('shows each mob’s time to kill, and the chat prices', async () => {
   await type('iron key')
   expect(seen(host)).toContain('Iron Key ×1 (1 in 200)')
   expect(seen(host)).not.toContain('Trunt')
+  await type('')
+
+  // SEQO's players' counts, by themselves.
+  expect(invoke.mock.calls.some(([c]) => c === 'community:loot')).toBe(false)
+  await act(async () => button('Community').click())
+  await settle(host, (t) => t.includes('900 kills'))
+  expect(seen(host)).toContain('A ghoulBefallen900 kills12 playersBone Chips ×450 (50%)')
+  expect(seen(host)).toContain('28 players')
+  expect(seen(host)).not.toContain('200 kills')
+  await type('moltor')
+  expect(seen(host)).toContain('Gynok MoltorBefallen4 kills1 playerNothing dropped')
+  expect(seen(host)).not.toContain('900 kills')
   await type('')
 
   await act(async () => button('Chat prices').click())

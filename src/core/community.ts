@@ -1,5 +1,8 @@
+import { displayName } from './combatRoster'
 import { num, num1, pct } from './format'
 import { itemKey } from './inventory'
+import type { MobDrops } from './loot'
+import { isNpcPet } from './slayer'
 import { zoneKey } from './zones'
 
 // What other players' logs have seen, as SEQO's community file adds it up (https://github.com/RealMaeel/seqo,
@@ -131,6 +134,20 @@ export interface MobFacts {
   few: boolean
 }
 
+/** A mob in a zone as other players saw it: their kills and what dropped, as Loot › By mob draws the player's own. */
+export interface CommunityMobDrops extends MobDrops {
+  zone: string
+  players: number
+  few: boolean
+}
+
+/** Loot › By mob's Community: when the file was built (0 with none here yet), how many players share, and every mob. */
+export interface CommunityLoot {
+  built: number
+  players: number
+  mobs: CommunityMobDrops[]
+}
+
 /** A mob seen moving a faction by its kill. */
 export interface FactionKill {
   zone: string
@@ -155,7 +172,8 @@ export const mobKey = (name: string) => itemKey(name)
 
 const placeKey = (zone: string, mob: string) => `${zoneKey(zone)}|${mobKey(mob)}`
 
-const CHEST = /^reward chest$/i
+/** Opened, not killed: a Dungeon Crawl's reward chest, and the plain "Chest" of other rewards. */
+const CHEST = /^(?:reward )?chest$/i
 
 function dropOf(m: CommunityMob, d: { n: number; players: number }): DropSource {
   const chest = CHEST.test(m.mob)
@@ -179,6 +197,50 @@ export function bySureRate(a: DropSource, b: DropSource): number {
   return Number(a.rate === null) - Number(b.rate === null) || Number(a.few) - Number(b.few) || (b.rate ?? 0) - (a.rate ?? 0) || b.n - a.n || a.mob.localeCompare(b.mob)
 }
 
+/** The one seen more often: which of two rows' respawn gaps or faction hits stands. */
+const seenMore = <T extends { n: number }>(a: T | undefined, b: T | undefined): T | undefined => (!a || (b && b.n > a.n) ? b : a)
+const higher = (a: number | undefined, b: number | undefined): number | undefined => (a === undefined ? b : b === undefined ? a : Math.max(a, b))
+
+/**
+ * One row for each mob in a zone. The file has many of them twice, "A froglok" from the lines that start
+ * with it and "a froglok" from the rest, and the corpse's line is always of the rest: 8,190 of its kills
+ * on one row, and every drop on the other (2026-12-16; 2,009 of 8,507 rows had a twin). Kills and drops
+ * add up; players are the larger row's, since the two may be the same people.
+ */
+function oneRowEach(mobs: readonly CommunityMob[]): CommunityMob[] {
+  const out = new Map<string, CommunityMob>()
+  for (const m of mobs) {
+    const k = placeKey(m.zone, m.mob)
+    const had = out.get(k)
+    if (!had) {
+      out.set(k, m)
+      continue
+    }
+    const tiers = { ...had.tiers }
+    for (const [t, n] of Object.entries(m.tiers ?? {})) tiers[t] = (tiers[t] ?? 0) + n
+    const drops = { ...had.drops }
+    for (const [item, d] of Object.entries(m.drops ?? {})) drops[item] = { n: (drops[item]?.n ?? 0) + d.n, players: Math.max(drops[item]?.players ?? 0, d.players) }
+    const factions = { ...had.factions }
+    for (const [name, f] of Object.entries(m.factions ?? {})) {
+      const g = factions[name]
+      factions[name] = g?.v === f.v ? { v: f.v, n: g.n + f.n } : seenMore(g, f)!
+    }
+    out.set(k, {
+      ...m,
+      ...had,
+      kills: (had.kills || 0) + (m.kills || 0),
+      players: Math.max(had.players || 0, m.players || 0),
+      tiers,
+      drops,
+      factions,
+      respawn: seenMore(had.respawn, m.respawn),
+      level: higher(had.level, m.level),
+      maxHit: higher(had.maxHit, m.maxHit)
+    })
+  }
+  return [...out.values()]
+}
+
 /** The kept file, indexed by item, by mob and by what is handed in. */
 export class CommunityIndex {
   private readonly byItem = new Map<string, DropSource[]>()
@@ -187,8 +249,11 @@ export class CommunityIndex {
   private readonly byMob = new Map<string, CommunityMob[]>()
   private readonly byHandIn = new Map<string, TurnIn[]>()
 
-  constructor(readonly kept: CommunityKept) {
-    for (const m of kept.mobs) {
+  private readonly mobs: readonly CommunityMob[]
+
+  constructor(private readonly kept: CommunityKept) {
+    this.mobs = oneRowEach(kept.mobs)
+    for (const m of this.mobs) {
       this.byPlace.set(placeKey(m.zone, m.mob), m)
       const k = mobKey(m.mob)
       const list = this.byMob.get(k)
@@ -229,6 +294,33 @@ export class CommunityIndex {
     return m ? facts(m) : null
   }
 
+  /**
+   * Every mob seen killed or looted, zone by zone, the most killed first: other players' counts alone,
+   * never added to the player's own, which are in the file already when they share their logs. Reward
+   * chests and mobs' pets are left out, as from the player's own.
+   */
+  loot(): CommunityLoot {
+    const mobs = this.mobs.flatMap((m): CommunityMobDrops[] => {
+      const kills = m.kills || 0
+      const items = Object.entries(m.drops ?? {}).map(([item, d]) => ({ item, n: d.n, perKill: kills ? d.n / kills : 0 }))
+      if (CHEST.test(m.mob) || isNpcPet(m.mob) || (!kills && !items.length)) return []
+      const players = m.players || 0
+      return [
+        {
+          mob: displayName(m.mob),
+          zone: m.zone,
+          kills,
+          players,
+          few: kills < FEW_KILLS || players < FEW_PLAYERS,
+          items: items.sort((a, b) => b.n - a.n || a.item.localeCompare(b.item)),
+          speed: null
+        }
+      ]
+    })
+    mobs.sort((a, b) => b.kills - a.kills || a.mob.localeCompare(b.mob) || a.zone.localeCompare(b.zone))
+    return { built: this.kept.built, players: this.kept.installs, mobs }
+  }
+
   /** NPCs players handed this item to, and with what. */
   handIns(item: string): TurnIn[] {
     return this.byHandIn.get(itemKey(item)) ?? []
@@ -237,7 +329,7 @@ export class CommunityIndex {
   /** Every mob seen giving or taking a faction by its kill, the biggest change first. */
   factionKills(faction: string): FactionKill[] {
     const out: FactionKill[] = []
-    for (const m of this.kept.mobs) {
+    for (const m of this.mobs) {
       const f = m.factions?.[faction]
       if (f) out.push({ zone: m.zone, mob: m.mob, change: f.v, kills: f.n, players: m.players })
     }

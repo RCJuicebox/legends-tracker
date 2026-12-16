@@ -6,8 +6,8 @@ import { useSettled } from '../state'
 import { actDone } from '../toast'
 import { wikiUrl } from '../../../core/format'
 import { Ago, Disclosure, FilterBox, Icon, Info, Pending, Segmented, ShowingSome, Tabs, Tip, ToggleChip } from '../components/ui'
-import { useCommunityMobs } from '../components/Community'
-import { dropDetail, type MobFacts } from '../../../core/community'
+import { useCommunityLoot, useCommunityMobs } from '../components/Community'
+import { dropDetail, type CommunityMobDrops, type MobFacts } from '../../../core/community'
 import { describeItem, fmtCoin, itemWorth, lastSales, sessionWorth, type KillSpeed, type LootEntry, type LootOutcome, type MobDrops, type WorthFrom } from '../../../core/loot'
 import { itemKey } from '../../../core/inventory'
 import { priceKey, ppText, type ItemPrice, type PriceSide } from '../../../core/chatPrices'
@@ -248,24 +248,33 @@ const DROPS_SHOWN = 6
 
 /**
  * Drop rates per mob (FEAT-037): what dropped from each mob's corpses (anyone's loot) and how often a
- * kill, over the fights the meter keeps, or over the character's whole log and its archives.
+ * kill, over the fights the meter keeps, or over the character's whole log and its archives. Community
+ * is SEQO's players' counts by themselves, never added to the player's: one who shares is in them.
  */
 function ByMob({ filter, entries }: { filter: string; entries: number }) {
-  const [span, setSpan] = useRemembered<'recent' | 'all'>('loot.mobSpan', 'recent')
+  const [saved, setSpan] = useRemembered<'recent' | 'all' | 'community'>('loot.mobSpan', 'recent')
+  const community = useModule('community')
+  const span = saved === 'community' && !community ? 'all' : saved
   const all = span === 'all'
+  const others = span === 'community'
   const characterKey = useSettled((s) => s.characterKey)
-  const recentQ = useInvoke(all ? null : 'loot:byMob', [], [entries])
+  const recentQ = useInvoke(span === 'recent' ? 'loot:byMob' : null, [], [entries])
   const allQ = useInvoke(all ? 'loot:byMobAll' : null, [], [characterKey])
   useVisibleInterval(allQ.reload, 60_000, all)
-  const q = all ? allQ : recentQ
-  const mobs = all ? allQ.data?.mobs : recentQ.data
+  const othersQ = useCommunityLoot(others)
+  const q = others ? othersQ : all ? allQ : recentQ
+  const mobs: readonly (MobDrops & Partial<CommunityMobDrops>)[] | null | undefined = others ? othersQ.data?.mobs : all ? allQ.data?.mobs : recentQ.data
   const f = filter.trim().toLowerCase()
-  const rows = useMemo(() => (mobs ?? []).filter((m) => !f || m.mob.toLowerCase().includes(f) || m.items.some((i) => i.item.toLowerCase().includes(f))), [mobs, f])
+  const rows = useMemo(
+    () => (mobs ?? []).filter((m) => !f || m.mob.toLowerCase().includes(f) || m.zone?.toLowerCase().includes(f) || m.items.some((i) => i.item.toLowerCase().includes(f))),
+    [mobs, f]
+  )
   const [everyRow, setEveryRow] = useState(false)
   const shown = everyRow ? rows : rows.slice(0, MOBS_SHOWN)
   // Other players' kills of the same mobs (Community data), for their rate beside yours.
-  const names = useMemo(() => (everyRow ? rows : rows.slice(0, MOBS_SHOWN)).map((m) => m.mob), [rows, everyRow])
-  const players = useCommunityMobs(names)
+  const names = useMemo(() => (others ? [] : everyRow ? rows : rows.slice(0, MOBS_SHOWN)).map((m) => m.mob), [rows, everyRow, others])
+  const beside = useCommunityMobs(names)
+  const players = others ? null : beside
   return (
     <div className="card">
       <div className="row mb-8">
@@ -275,12 +284,19 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
           onChange={setSpan}
           options={[
             ['recent', 'Recent fights', 'The fights the damage meter keeps (its last 300), with how long each mob took to kill'],
-            ['all', 'All time', 'Every kill and drop in your log and its archives, and the same character’s log on your other PCs']
+            ['all', 'All time', 'Every kill and drop in your log and its archives, and the same character’s log on your other PCs'],
+            ...(community ? ([['community', 'Community', 'What SEQO’s players killed and looted, from the logs they share, apart from your own counts']] as const) : [])
           ]}
         />
       </div>
       <p className="faint small m-0 mb-8">
-        {all ? (
+        {others ? (
+          <>
+            What SEQO’s players saw in the logs they share{othersQ.data?.built ? ` (${num(othersQ.data.players)} players, as of ${when(othersQ.data.built)})` : ''}, zone by zone,
+            on its own: none of it is added to your counts. If you share your logs with SEQO, your kills are among these. Only the looter’s log sees a drop, so group kills make the
+            rates read low; mobs with few kills or players are greyed.
+          </>
+        ) : all ? (
           <>
             Your whole log and its archives{allQ.data && allQ.data.since > 0 ? `, since ${day(allQ.data.since)}` : ''}: every kill by you, your pet, your group or a player near
             enough for your log to see, and every drop from a corpse, whoever looted. A dash for kills is a mob looted whose death your log did not see. Time to kill is under
@@ -294,11 +310,19 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
         )}
         {players && ' 🌐 is how often other players saw it drop (SEQO), over their kills of the mob.'}
       </p>
-      {!mobs ? (
+      {others && othersQ.data?.built === 0 ? (
+        <div className="empty">SEQO’s file has not been downloaded yet. It comes on its own in a moment; Settings › Data and support says how it went.</div>
+      ) : !mobs ? (
         <Pending error={q.error} retry={q.reload} what="the drops by mob" />
       ) : !rows.length ? (
         <div className="empty">
-          {mobs.length ? 'Nothing matches the filter.' : all ? 'No kills or drops in your logs yet.' : 'No mob has died in the fights the meter keeps yet.'}
+          {mobs.length
+            ? 'Nothing matches the filter.'
+            : others
+              ? 'No kills in SEQO’s file.'
+              : all
+                ? 'No kills or drops in your logs yet.'
+                : 'No mob has died in the fights the meter keeps yet.'}
         </div>
       ) : (
         <table className="table small">
@@ -306,21 +330,27 @@ function ByMob({ filter, entries }: { filter: string; entries: number }) {
             <tr>
               <th>Mob</th>
               <th>Kills</th>
-              {!all && <th>Time to kill</th>}
+              {span === 'recent' && <th>Time to kill</th>}
               <th>Drops</th>
             </tr>
           </thead>
           <tbody>
             {shown.map((m) => (
-              <tr key={m.mob}>
+              <tr key={`${m.mob}|${m.zone ?? ''}`} className={m.few ? 'faint' : undefined}>
                 <td className="nowrap">
                   <b>{m.mob}</b>
+                  {m.zone && <div className="faint small">{m.zone}</div>}
                 </td>
                 <td className="mono nowrap">
                   {m.kills ? `${num(m.kills)} kill${m.kills === 1 ? '' : 's'}` : <span className="faint">–</span>}
+                  {m.players !== undefined && (
+                    <div className="faint small">
+                      {num(m.players)} player{m.players === 1 ? '' : 's'}
+                    </div>
+                  )}
                   {players?.get(m.mob) && <PlayersKills m={players.get(m.mob)!} />}
                 </td>
-                {!all && <td className="mono nowrap">{m.speed ? <SpeedCell s={m.speed} /> : <span className="faint">–</span>}</td>}
+                {span === 'recent' && <td className="mono nowrap">{m.speed ? <SpeedCell s={m.speed} /> : <span className="faint">–</span>}</td>}
                 <td>
                   <MobItems m={m} players={players?.get(m.mob)} filter={f} />
                 </td>
