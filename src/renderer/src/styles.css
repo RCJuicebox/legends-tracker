@@ -4848,6 +4848,19 @@ input[aria-invalid='true'] {
   fill: var(--accent-2);
   font-weight: 700;
 }
+.sl-map-route path {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 2.5;
+  stroke-dasharray: 8 5;
+  stroke-linejoin: round;
+}
+.sl-map-route circle {
+  fill: var(--accent-2);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
 .sl-map-stand {
   fill: none;
   stroke: var(--accent);
@@ -5945,6 +5958,68 @@ button.rc-part:hover {
 .wm-npc {
   font-size: 12.5px;
   padding: 2px 3px;
+}
+/* The player's camps: a mark on the zone's block, rows on its card, the chosen one's map under the world. */
+.wm-cp {
+  position: absolute;
+  left: -6px;
+  top: -10px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-2);
+  background: var(--panel);
+  color: var(--accent-2);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  line-height: 1;
+}
+.wm-camp-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 3px;
+  cursor: pointer;
+}
+.wm-camp-row:hover,
+.wm-camp-row:focus-visible {
+  background: var(--well);
+}
+.wm-camp-ic {
+  color: var(--accent-2);
+}
+.wm-camp-form {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
+}
+.wm-camp {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+.wm-camp h3 {
+  margin: 0;
+  font: 600 14px var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wm-camp-note {
+  white-space: pre-wrap;
+}
+.wm-camp-steps {
+  margin: 4px 0 0;
+  padding-left: 22px;
+  columns: 3 220px;
+  font-size: 11.5px;
 }
 .wm-at {
   display: block;

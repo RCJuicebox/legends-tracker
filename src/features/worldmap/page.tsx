@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { useInvoke } from '../../renderer/src/hooks'
+import { useInvoke, useVisibleInterval } from '../../renderer/src/hooks'
 import { Info, Pending, SettingsLink, ToggleChip } from '../../renderer/src/components/ui'
 import { useRemembered } from '../../renderer/src/remember'
 import { useLive, useSettled } from '../../renderer/src/state'
@@ -7,6 +7,9 @@ import { num } from '../../core/format'
 import { zoneKey } from '../../core/zones'
 import { npcsIn, pathOf, portsIn, type BlockKind, type Continent, type MapBlock, type MapPort, type PortClass, type Translocator, type WorldMapData } from './core'
 import type { Point } from './board'
+import type { Camp } from './camps'
+import { CampForm, CampPanel, CampRows } from './campsView'
+import type { PlayerLocation } from '../../shared/tracking'
 
 // Play › World Map (an optional module, Settings › Modules): the world as blocks and lines, as the
 // Project 1999 zone connection maps draw it. A block is a zone; a solid line a zone line; a dashed one
@@ -29,6 +32,10 @@ const HOW = (
     </div>
     <div>
       <b>One-way portals</b> out of a dungeon (the Hole, Veeshan’s Peak) are not drawn: they are listed on the zone’s card.
+    </div>
+    <div>
+      <b>Your camps</b> (⌂ on a zone) are the spots you marked from your /loc on a zone’s card: one chosen shows under the world on the zone’s own map, with its mobs’ spawn spots
+      and, where one was worked out, the way there from the zone-in.
     </div>
   </>
 )
@@ -82,6 +89,10 @@ export function WorldMap() {
   const q = useInvoke('worldmap:map', character ? [character] : [])
   const zone = useLive((l) => l.status.zone)
   const map = q.data
+  const camps = useInvoke('worldmap:camps')
+  // Where the player last typed /loc, for marking a camp there.
+  const where = useInvoke('game:location')
+  useVisibleInterval(where.reload, 15_000)
   const here = useMemo(() => (map && zone ? (map.blocks.find((b) => zoneKey(b.full) === zoneKey(zone))?.id ?? null) : null), [map, zone])
   return (
     <>
@@ -101,7 +112,7 @@ export function WorldMap() {
           The game’s zone list has no zone in play. Check the game folder on <SettingsLink tab="logs">Settings › Game and logs</SettingsLink>.
         </div>
       ) : (
-        <Atlas map={map} here={here} />
+        <Atlas map={map} here={here} camps={camps.data ?? []} setCamps={camps.setData} you={where.data} />
       )}
     </>
   )
@@ -114,7 +125,10 @@ interface Tip {
   key: string
 }
 
-function Atlas({ map, here }: { map: WorldMapData; here: string | null }) {
+function Atlas({ map, here, camps, setCamps, you }: { map: WorldMapData; here: string | null; camps: Camp[]; setCamps: (c: Camp[]) => void; you: PlayerLocation | null }) {
+  const [campSel, setCampSel] = useState<string | null>(null)
+  const campZones = useMemo(() => new Set(camps.map((c) => c.zone)), [camps])
+  const shownCamp = camps.find((c) => c.id === campSel) ?? null
   const [showKept, setShow] = useRemembered<Partial<Show>>('worldmap.show', SHOW_ALL)
   const show = useMemo<Show>(() => ({ ...SHOW_ALL, ...showKept }), [showKept])
   // The lists beside the map: open on a wide window until the player says otherwise.
@@ -374,8 +388,22 @@ function Atlas({ map, here }: { map: WorldMapData; here: string | null }) {
           onMouseMove={onMouseMove}
           onMouseLeave={onMouseLeave}
         >
-          <Board map={map} world={world} here={here} sel={sel} hot={hot} show={show} onPick={setSel} />
-          {sel && byId.has(sel) && <ZoneCard map={map} block={byId.get(sel)!} onGo={goZone} onClose={() => setSel(null)} />}
+          <Board map={map} world={world} here={here} sel={sel} hot={hot} show={show} camps={campZones} onPick={setSel} />
+          {sel && byId.has(sel) && (
+            <ZoneCard
+              map={map}
+              block={byId.get(sel)!}
+              onGo={goZone}
+              onClose={() => setSel(null)}
+              camps={camps.filter((c) => c.zone === sel)}
+              you={you && zoneKey(you.zone) === zoneKey(byId.get(sel)!.full) ? you : null}
+              onOpenCamp={setCampSel}
+              onCampsSaved={(c, id) => {
+                setCamps(c)
+                setCampSel(id)
+              }}
+            />
+          )}
           <div className="wm-zoom">
             <button className="btn" title="Zoom in" aria-label="Zoom in" onClick={() => zoomAt(...mid(), 1.4)}>
               +
@@ -429,6 +457,7 @@ function Atlas({ map, here }: { map: WorldMapData; here: string | null }) {
         </div>
         {lists && <Lists map={map} show={show} onGo={goZone} />}
       </div>
+      {shownCamp && <CampPanel key={shownCamp.id} camp={shownCamp} zoneName={nameOf(shownCamp.zone)} onClose={() => setCampSel(null)} onChanged={setCamps} />}
       {tip && <TipBox at={tip}>{tipCard(tip.key)}</TipBox>}
     </>
   )
@@ -442,6 +471,7 @@ const Board = memo(function Board({
   sel,
   hot,
   show,
+  camps,
   onPick
 }: {
   map: WorldMapData
@@ -450,6 +480,8 @@ const Board = memo(function Board({
   sel: string | null
   hot: number | null
   show: Show
+  /** The zones the player has a camp in. */
+  camps: ReadonlySet<string>
   onPick: (id: string) => void
 }) {
   const byId = useMemo(() => new Map(map.blocks.map((b) => [b.id, b])), [map])
@@ -494,6 +526,11 @@ const Board = memo(function Board({
           }}
         >
           <span>{b.name}</span>
+          {camps.has(b.id) && (
+            <span className="wm-cp" title="You have a camp here: choose the zone to see it">
+              ⌂
+            </span>
+          )}
           {(badges.get(b.id)?.length ?? 0) > 0 && (
             <span className="wm-bd">
               {badges.get(b.id)!.map((c) => (
@@ -622,7 +659,25 @@ function ZoneLinks({ zones, onGo }: { zones: { id: string; name: string }[]; onG
 }
 
 /** The chosen zone, over the map's corner: where it leads, who stands there, what lands there. */
-function ZoneCard({ map, block, onGo, onClose }: { map: WorldMapData; block: MapBlock; onGo: (id: string) => void; onClose: () => void }) {
+function ZoneCard({
+  map,
+  block,
+  onGo,
+  onClose,
+  camps,
+  you,
+  onOpenCamp,
+  onCampsSaved
+}: {
+  map: WorldMapData
+  block: MapBlock
+  onGo: (id: string) => void
+  onClose: () => void
+  camps: Camp[]
+  you: PlayerLocation | null
+  onOpenCamp: (id: string) => void
+  onCampsSaved: (camps: Camp[], id: string) => void
+}) {
   const exits = map.exits[block.id] ?? []
   const out = map.oneWay.filter((o) => o.a === block.id).map((o) => ({ id: o.b, name: o.name }))
   const npcs = npcsIn(map, block.id)
@@ -656,6 +711,13 @@ function ZoneCard({ map, block, onGo, onClose }: { map: WorldMapData; block: Map
               <span className="wm-at">stands at /loc {loc(n.loc)}</span>
             </div>
           ))}
+        </>
+      )}
+      {(camps.length > 0 || you) && (
+        <>
+          <div className="wm-lbl">Your camps</div>
+          <CampRows camps={camps} onOpen={onOpenCamp} />
+          <CampForm zone={block.id} you={you} onSaved={onCampsSaved} />
         </>
       )}
       <div className="wm-lbl">Ports that land here</div>

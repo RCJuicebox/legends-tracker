@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { zoneEntered } from '../../core/logLine'
 import { zoneKey } from '../../core/zones'
 import { handle } from '../../main/ipc/handle'
@@ -9,7 +9,7 @@ import type { AppContext } from '../../main/context'
 import { modulesOn, type AppFeature, type FeatureDeps, type TrackContext } from '../../main/appFeature'
 import type { AchievementTrack } from '../../shared/tracking'
 import ROUTES from '../../shared/game/crawlRoutes.json'
-import { mapSet } from '../../main/mapSet'
+import { markLayer } from '../../main/mapSet'
 import { everyStretch, type HistoryConsumer, type LogHistory } from '../../main/sources/logHistory'
 import { isCharacterKey } from '../../core/validate'
 import { aaGained, emptyXpTally, joinXp, readXpLine, type AaReading, type CrawlXpData, type XpRun, type XpTally } from './xp'
@@ -319,18 +319,7 @@ export class CrawlGuide implements AppFeature {
  * old one off). The layer can be switched off in the game's map window on its own.
  */
 export async function markRoute(installDir: string, short: string, lines: string[], layer = LAYER): Promise<{ folder: string; lines: number }> {
-  const { maps, set } = await mapSet(installDir)
-  const file = `${short}_${layer}.txt`
-  const base = await readText(join(maps, file))
-  if (!lines.length) {
-    if (base === null) await rm(join(set, file), { force: true })
-    else await writeFile(join(set, file), base, 'latin1')
-    return { folder: set, lines: 0 }
-  }
-  // A label far below the zone, in black: it marks the layer as the app's without showing on the map.
-  const mark = `P 0.0000, 0.0000, -9000.0000, 0, 0, 0, 1, ${MARK}`
-  await writeFile(join(set, file), (base && !base.endsWith('\n') ? base + '\r\n' : (base ?? '')) + [mark, ...lines].join('\r\n') + '\r\n', 'latin1')
-  return { folder: set, lines: lines.length }
+  return markLayer(installDir, short, layer, MARK, lines)
 }
 
 /** crawl.json's run as read back: an instance, its start, and times by name. */

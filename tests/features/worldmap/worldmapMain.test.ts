@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppContext } from '../../../src/main/context'
 import type { WorldFiles, WorldMapData } from '../../../src/features/worldmap/core'
@@ -117,5 +117,47 @@ describe('the World Map’s main side', () => {
     await expect(call()).rejects.toThrow(/spells_us\.txt/)
     installDir = ''
     await expect(call()).rejects.toThrow(/Choose the game folder/)
+  })
+})
+
+describe('the player’s camps', () => {
+  const save = (c: unknown) => Promise.resolve(h.handlers.get('worldmap:camp-save')!(OWN, c)) as Promise<{ id: string; name: string; route?: unknown }[]>
+  it('are kept, changed and taken off', async () => {
+    expect(await h.handlers.get('worldmap:camps')!(OWN)).toEqual([])
+    const [a] = await save({ zone: 'chardok', name: 'Miners', loc: [1, 2, 3], mobs: [], note: '', route: { from: 'zone-in', pts: [0, 0, 0, 1, 1, 1] } })
+    expect(a.route).toBeTruthy()
+    // Saved again from the page (no route), at the same spot: the route stays with it.
+    const [b] = await save({ id: a.id, zone: 'chardok', name: 'Renamed', loc: [1, 2, 3], mobs: [], note: '' })
+    expect(b).toMatchObject({ id: a.id, name: 'Renamed' })
+    expect(b.route).toBeTruthy()
+    // Moved: the old route no longer leads there.
+    const [c] = await save({ id: a.id, zone: 'chardok', name: 'Renamed', loc: [9, 2, 3], mobs: [], note: '' })
+    expect(c.route).toBeUndefined()
+    await expect(save({ zone: 'chardok', name: '', loc: [1, 2, 3] })).rejects.toThrow(/needs a zone/)
+    expect(await h.handlers.get('worldmap:camp-remove')!(OWN, a.id)).toEqual([])
+    await feature.flush()
+    expect(JSON.parse(readFileSync(join(h.dir, 'camps.json'), 'utf8'))).toEqual({ camps: [] })
+  })
+})
+
+describe('a camp drawn on the game’s map', () => {
+  const layer = join(maps, 'LegendsTracker', 'chardok_3.txt')
+  it('writes its zone’s layer 3 in the app’s map set, and takes it off again', async () => {
+    installDir = game
+    const [a] = (await h.handlers.get('worldmap:camp-save')!(OWN, { zone: 'chardok', name: 'Miners', loc: [514, -367, -285], mobs: [], note: '' })) as { id: string }[]
+    const on = (await h.handlers.get('worldmap:camp-mark')!(OWN, a.id, true)) as { camps: { onMap?: true }[]; lines: number }
+    expect(on.camps[0].onMap).toBe(true)
+    expect(on.lines).toBe(1)
+    expect(readFileSync(layer, 'latin1')).toContain('LegendsTracker_camps')
+    expect(readFileSync(layer, 'latin1')).toContain('Camp_Miners')
+    // Saved again from the page: it stays on the map.
+    const [b] = (await h.handlers.get('worldmap:camp-save')!(OWN, { id: a.id, zone: 'chardok', name: 'Miners 2', loc: [514, -367, -285], mobs: [], note: '' })) as {
+      onMap?: true
+    }[]
+    expect(b.onMap).toBe(true)
+    expect(readFileSync(layer, 'latin1')).toContain('Camp_Miners_2')
+    await h.handlers.get('worldmap:camp-remove')!(OWN, a.id)
+    expect(existsSync(layer)).toBe(false)
+    await expect(Promise.resolve(h.handlers.get('worldmap:camp-mark')!(OWN, 'nope', true))).rejects.toThrow(/No such camp/)
   })
 })

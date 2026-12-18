@@ -50,8 +50,15 @@ const campText = (c: PetCamp, best: boolean) =>
 const spotText = (s: SlayerMap['spots'][number]) =>
   `${s.mobs.map((m) => `${m.name}${m.chance < 100 ? ` ${m.chance}%` : ''}`).join(' or ')} · ${s.timer ? `${duration(s.timer)} classic` : (s.where ?? 'Legends')} · ${waypoint(s)}`
 
-function SpawnMapView({ map, stand, you, camps = [] }: { map: SlayerMap; stand?: Stand; you?: PlayerLocation | null; camps?: PetCamp[] }) {
+function SpawnMapView({ map, stand, you, camps = [], route }: { map: SlayerMap; stand?: Stand; you?: PlayerLocation | null; camps?: PetCamp[]; route?: number[] }) {
   const whole = useMemo<View>(() => box(stand ? { ...map, spots: [...map.spots, { x: -stand.at[1], y: -stand.at[0], z: 0, mobs: [], timer: 0 }] } : map), [map, stand])
+  // A route's points are map points with their heights: x, y, z flattened.
+  const way = useMemo(() => {
+    if (!route || route.length < 6) return ''
+    let d = ''
+    for (let i = 0; i + 2 < route.length; i += 3) d += `${i ? 'L' : 'M'}${route[i]} ${route[i + 1]}`
+    return d
+  }, [route])
   const { view, svg, zoomed, reset, on } = useMapView(whole)
   const [x, y, w, h] = view
   const [hot, setHot] = useState<number | null>(null)
@@ -82,6 +89,14 @@ function SpawnMapView({ map, stand, you, camps = [] }: { map: SlayerMap; stand?:
               {l.text}
             </text>
           ))}
+        {way && (
+          <g className="sl-map-route">
+            <path d={way} vectorEffect="non-scaling-stroke" />
+            <circle cx={route![0]} cy={route![1]} r={r * 1.3}>
+              <title>The zone-in: the route starts here</title>
+            </circle>
+          </g>
+        )}
         {/* Under the spots, so each still says what pops there. */}
         {camps.map((c, i) => (
           <g key={`camp${i}`} className={`sl-map-camp${i ? ' next' : ''}`}>
@@ -138,8 +153,8 @@ function SpawnMapView({ map, stand, you, camps = [] }: { map: SlayerMap; stand?:
   )
 }
 
-/** A step's map, asked of main when shown; `pet` rings where to stand with a pet (a Slayer step's, not a Hunter named's). */
-export function SpawnMap({ zone, mobs, stand, pet = false }: { zone: string; mobs: string[]; stand?: Stand; pet?: boolean }) {
+/** A step's map, asked of main when shown; `pet` rings where to stand with a pet (a Slayer step's, not a Hunter named's); `route` draws a way there (map points, x, y, z flattened). */
+export function SpawnMap({ zone, mobs, stand, pet = false, route }: { zone: string; mobs: string[]; stand?: Stand; pet?: boolean; route?: number[] }) {
   const q = useInvoke('slayer:map', [zone, mobs], [zone, mobs.join('|')])
   // Where the player last typed /loc, asked again every half minute while the map shows (FEAT-023).
   const where = useInvoke('game:location')
@@ -151,7 +166,7 @@ export function SpawnMap({ zone, mobs, stand, pet = false }: { zone: string; mob
   const camps = pet ? map.camps : []
   return (
     <div className="sl-map-wrap">
-      <SpawnMapView map={map} stand={stand} you={you} camps={camps} />
+      <SpawnMapView map={map} stand={stand} you={you} camps={camps} route={route} />
       {camps.length > 0 && (
         <div className="small sl-map-camps">
           {camps.map((c, i) => (

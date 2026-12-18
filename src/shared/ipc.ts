@@ -23,6 +23,7 @@ import type { EpicState } from '../features/epics/core'
 import type { ArteView } from '../features/epics/artes'
 import type { CollectionState } from '../features/collections/core'
 import type { WorldMapData } from '../features/worldmap/core'
+import type { Camp } from '../features/worldmap/camps'
 import type { CrawlData } from '../features/crawl/core'
 import type { CrawlXpData } from '../features/crawl/xp'
 import type { ZoneXpData } from '../features/crawl/zoneXp'
@@ -595,6 +596,14 @@ export interface Invokes {
   /** What Goals › Collections shows for a character: the books, the Collections lines its logs hold, what is in hand from its inventory export and loot since, the chapters' achievements done, and the slots ticked by hand. */
   /** Play › World Map: every zone in play as a block, the zone lines, translocator routes and ports, read from the game folder; with a character, the ports their logs show them casting are marked. */
   'worldmap:map': (character?: string) => WorldMapData
+  /** The player's own camps (World Map): each a zone, a name, a /loc, the mobs that come to it, a note and maybe a route from the zone-in. */
+  'worldmap:camps': () => Camp[]
+  /** Marks a camp or changes one (by its id); the camps after. */
+  'worldmap:camp-save': (camp: Omit<Camp, 'id' | 'at' | 'route' | 'onMap'> & { id?: string }) => Camp[]
+  /** Takes a camp off; the camps after. */
+  'worldmap:camp-remove': (id: string) => Camp[]
+  /** Draws a camp (and its route) on the game's map in the LegendsTracker map set, layer 3, or takes it off; the camps after and the lines drawn in its zone. */
+  'worldmap:camp-mark': (id: string, on: boolean) => { camps: Camp[]; lines: number }
   'collections:state': (character: string) => CollectionState
   /** Ticks a slot ("page:slot") collected or not by hand, or null to go back to what the log and the exports say; the state after. */
   'collections:mark': (character: string, key: string, on: boolean | null) => CollectionState
@@ -913,6 +922,10 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'epics:have': true,
   'epics:zoneAlert': true,
   'worldmap:map': true,
+  'worldmap:camps': true,
+  'worldmap:camp-save': true,
+  'worldmap:camp-remove': true,
+  'worldmap:camp-mark': true,
   'collections:state': true,
   'collections:mark': true,
   'collections:level': true,
