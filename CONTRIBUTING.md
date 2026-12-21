@@ -35,10 +35,11 @@ Release workflow does the rest.
 A feature module (`src/features/<name>/`) keeps one feature whole; its files follow their layer's
 rules by name: every `.tsx`, the page's hooks (`use*.ts`) and its Web Workers and their clients
 (`*Worker.ts`, `*Runner.ts`) the renderer's, `main.ts` and any `*Source.ts` main's, every other `.ts` core's. One feature imports
-no other: what two share goes in core (Hunter, built on Slayer's spawns and map, is the one
-exception). `tests/layers.test.ts` checks every import against this table, whatever folder it is in;
-the lint (`.oxlintrc.json`) catches the usual slips as you type. Core code runs in tests and workers, so it
-takes what it needs as arguments rather than reaching for Electron or the disk.
+no other: what two share goes in core, or in `src/renderer/src/components` when it is drawn
+(`SpawnMap.tsx`); Hunter, built on Slayer's spawns, is the one exception. `tests/layers.test.ts`
+checks every import against this table, whatever folder it is in; the lint (`.oxlintrc.json`) catches
+the usual slips as you type. Core code runs in tests and workers, so it takes what it needs as
+arguments rather than reaching for Electron or the disk.
 
 A new feature module, and every file outside its folder it touches (LT-632):
 

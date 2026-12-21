@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../../renderer/src/api'
 import { showToast } from '../../renderer/src/toast'
 import { num } from '../../core/format'
-import { SpawnMap } from '../slayer/SpawnMap'
+import { SpawnMap } from '../../renderer/src/components/SpawnMap'
 import type { PlayerLocation } from '../../shared/tracking'
 import { routeLength, routeWaypoints, type Camp } from './camps'
 

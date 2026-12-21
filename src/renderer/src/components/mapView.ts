@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 
-// How a zone's map is moved about (the Slayer and Hunter steps' SpawnMap, and the crawl route's map):
+// How a zone's map is moved about (SpawnMap: the Slayer and Hunter steps' and the World Map's camps; and the crawl route's map):
 // the wheel zooms where the pointer is, a drag moves the map, a double click shows it whole again (LT-675).
 
 /** An SVG viewBox: x, y, width, height. */

@@ -112,8 +112,8 @@ describe('the layers', () => {
   })
 
   it('keeps each feature module to itself: one feature imports no other but those it is built on (LT-635)', () => {
-    // Hunter is the Slayer plan's other page: its named, spawns and map are Slayer's, and Slayer's
-    // steps show the Hunter named of their zone. Anything else two features share goes in core.
+    // Hunter is the Slayer plan's other page: its named and spawns are Slayer's, and Slayer's
+    // steps show the Hunter named of their zone. Anything else two features share goes in core, or in the renderer's components.
     const BUILT_ON: Record<string, string[]> = { hunter: ['slayer'], slayer: ['hunter'] }
     const wrong: string[] = []
     for (const f of ALL) {

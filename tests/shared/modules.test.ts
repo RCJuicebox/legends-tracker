@@ -184,7 +184,7 @@ describe('what goes with a module', () => {
 
   it('but not the channels other pages call too', () => {
     const allOff = Object.fromEntries(ids.map((id) => [id, false]))
-    for (const c of ['slayer:kills', 'slayer:said', 'slayer:sayRace']) expect(channelOff(c, allOff)).toBeNull()
+    for (const c of ['slayer:kills', 'slayer:map', 'slayer:said', 'slayer:sayRace']) expect(channelOff(c, allOff)).toBeNull()
     expect(channelOff('slayer:plan', allOff)?.id).toBe('slayer')
   })
 })

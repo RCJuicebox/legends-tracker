@@ -29,7 +29,7 @@ import {
 } from './core'
 import { zoneKey } from '../../core/zones'
 import { takeRequestedSlayerStep } from './jump'
-import { SpawnMap } from './SpawnMap'
+import { SpawnMap } from '../../renderer/src/components/SpawnMap'
 import type { MobSpawn } from './spawns'
 import type { HunterZone } from '../hunter/core'
 import { RaceSayer } from './RaceSayer'

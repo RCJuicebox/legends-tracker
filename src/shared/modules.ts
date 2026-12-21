@@ -392,6 +392,8 @@ export const pagesOff = (switches: ModuleSwitches): readonly ModuleDef[] => MODU
 const SHARED_CHANNELS: ReadonlySet<string> = new Set([
   // Respawns › Kill counts reads the same kills Slayer counts.
   'slayer:kills',
+  // The World Map draws a camp on the same zone map as a Slayer step's (SpawnMap).
+  'slayer:map',
   // Achievements › Slayer says what race a kill was: the counts are the achievements' own.
   'slayer:said',
   'slayer:sayRace'

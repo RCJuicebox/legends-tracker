@@ -10,7 +10,7 @@ import { showToast } from '../../renderer/src/toast'
 import { duration, num, who } from '../../core/format'
 import { useCharacterChoice } from '../../renderer/src/character'
 import { clock } from '../slayer/core'
-import { SpawnMap } from '../slayer/SpawnMap'
+import { SpawnMap } from '../../renderer/src/components/SpawnMap'
 import { hunterHere, hunterMatch, type HunterNamed } from './core'
 import { FoundHere } from './FoundHere'
 

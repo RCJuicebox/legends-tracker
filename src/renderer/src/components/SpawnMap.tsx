@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { useInvoke, useVisibleInterval } from '../../renderer/src/hooks'
-import { Pending } from '../../renderer/src/components/ui'
-import { duration } from '../../core/format'
-import { waypoint, type PetCamp, type SlayerMap } from './spawns'
-import { useMapView, type View } from '../../renderer/src/components/mapView'
-import { zoneKey } from '../../core/zones'
-import type { PlayerLocation } from '../../shared/tracking'
+import { useInvoke, useVisibleInterval } from '../hooks'
+import { Pending } from './ui'
+import { duration } from '../../../core/format'
+import { waypoint, type PetCamp, type SlayerMap } from '../../../features/slayer/spawns'
+import { useMapView, type View } from './mapView'
+import { zoneKey } from '../../../core/zones'
+import type { PlayerLocation } from '../../../shared/tracking'
 
+// Shared by the Slayer and Hunter steps and the World Map's camps.
+//
 // A step's zone as the game's own map files draw it, with a dot at every spot its mobs pop at (TAKP's
 // spawn tables, and Legends' own spawns the player found). The game's maps put x to the right and y
 // down, as drawn here. The wheel zooms where the pointer is and a drag moves the map; a spot hovered or
