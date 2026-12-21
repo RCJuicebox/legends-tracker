@@ -350,4 +350,12 @@ describe('where to farm what you are short of (FEAT-035)', () => {
       ['Befallen 2 (Adaptive)', 1]
     ])
   })
+
+  it("knows when each place's latest run ended", () => {
+    const places = farmPlaces([run('Hate', 2, {}), run('Hate', 1, {}), run('Fear', 3, {}), run('Fear', 9, {}, false)], 10 * 3_600_000)
+    expect(places.map((p) => [p.name, p.lastAt])).toEqual([
+      ['Hate', 2 * 3_600_000],
+      ['Fear', 3 * 3_600_000]
+    ])
+  })
 })

@@ -462,6 +462,8 @@ export interface FarmPlace {
   hours: number
   motes: MoteCounts
   fragments: MoteCounts
+  /** When its latest run ended. */
+  lastAt: number
 }
 
 /** Every place the runs were in, by name ("The Plane of Hate 4 (Refined)"), runs still open left out. */
@@ -469,8 +471,9 @@ export function farmPlaces(sessions: readonly MoteSession[], now: number): FarmP
   const by = new Map<string, FarmPlace>()
   for (const s of sessions) {
     if (s.endedAt === null || s.kind === 'manual') continue
-    const p = by.get(s.name) ?? { name: s.name, runs: 0, hours: 0, motes: {}, fragments: {} }
+    const p = by.get(s.name) ?? { name: s.name, runs: 0, hours: 0, motes: {}, fragments: {}, lastAt: 0 }
     p.runs++
+    p.lastAt = Math.max(p.lastAt, s.endedAt)
     p.hours += sessionHours(s, now)
     addCounts(p.motes, s.motes)
     addCounts(p.fragments, s.fragments ?? {})

@@ -19,6 +19,7 @@ import {
   sumDays,
   timeOnDay,
   totalMotes,
+  type FarmPlace,
   type MoteCounts,
   type MoteSession
 } from '../../../core/motes'
@@ -317,12 +318,35 @@ function VoidWeekCard({ now }: { now: number }) {
   )
 }
 
+type PlaceKey = 'where' | 'last' | 'runs' | 'time' | 'perHour' | 'value' | 'top'
+
+/** Places drawn before "Show all". */
+const PLACES_SHOWN = 12
+
 /** Each place's runs together (FEAT-035): what it drops an hour, so you know where to farm what you are short of. */
 function ByPlace({ sessions, now }: { sessions: MoteSession[]; now: number }) {
-  const places = farmPlaces(sessions, now)
-    .filter((p) => p.hours > 0)
-    .sort((a, b) => haulValue(b.motes, b.fragments) / b.hours - haulValue(a.motes, a.fragments) / a.hours)
+  const [sort, setSort] = useRemembered<Sort<PlaceKey>>('motes.places.sort', { key: 'value', dir: -1 })
+  const [all, setAll] = useState(false)
+  const top = (p: FarmPlace) => MOTE_RANKS.map((r) => ({ r, n: p.motes[r.key] ?? 0 })).sort((a, b) => b.n - a.n)[0]
+  const places = sortRows(
+    farmPlaces(sessions, now).filter((p) => p.hours > 0),
+    sort,
+    {
+      where: (p) => p.name,
+      last: (p) => p.lastAt,
+      runs: (p) => p.runs,
+      time: (p) => p.hours,
+      perHour: (p) => looted(p.motes, p.fragments) / p.hours,
+      value: (p) => haulValue(p.motes, p.fragments) / p.hours,
+      top: (p) => (top(p)?.n ?? 0) / p.hours
+    }
+  )
   if (places.length < 2) return null
+  const th = (k: PlaceKey, label: string, title?: string) => (
+    <SortTh k={k} sort={sort} onSort={setSort} title={title}>
+      {label}
+    </SortTh>
+  )
   return (
     <div className="card mb-16">
       <h2>
@@ -332,31 +356,34 @@ function ByPlace({ sessions, now }: { sessions: MoteSession[]; now: number }) {
         <table className="table small">
           <thead>
             <tr>
-              <th>Place</th>
-              <th>Runs</th>
-              <th>Time</th>
-              <th>Motes an hour</th>
-              <th>Value an hour</th>
-              <th>Most dropped</th>
+              {th('where', 'Place')}
+              {th('last', 'Last run')}
+              {th('runs', 'Runs')}
+              {th('time', 'Time')}
+              {th('perHour', 'Motes an hour')}
+              {th('value', 'Value an hour', VALUE_HINT)}
+              {th('top', 'Most dropped')}
             </tr>
           </thead>
           <tbody>
-            {places.slice(0, 12).map((p) => {
-              const top = MOTE_RANKS.map((r) => ({ r, n: p.motes[r.key] ?? 0 })).sort((a, b) => b.n - a.n)[0]
+            {places.slice(0, all ? places.length : PLACES_SHOWN).map((p) => {
+              const t = top(p)
               return (
                 <tr key={p.name}>
                   <td>{p.name}</td>
+                  <td className="nowrap small">{when(p.lastAt, now)}</td>
                   <td className="mono">{p.runs}</td>
                   <td className="mono nowrap">{duration(p.hours * 3600)}</td>
                   <td className="mono">{perHour(looted(p.motes, p.fragments), p.hours)}</td>
                   <td className="mono">{perHour(haulValue(p.motes, p.fragments), p.hours)}</td>
-                  <td className="nowrap">{top && top.n > 0 ? `${top.r.name || 'Potential'} ${perHour(top.n, p.hours)}/h` : '—'}</td>
+                  <td className="nowrap">{t && t.n > 0 ? `${t.r.name || 'Potential'} ${perHour(t.n, p.hours)}/h` : '—'}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
+      <ShowingSome shown={all ? places.length : Math.min(places.length, PLACES_SHOWN)} total={places.length} onAll={() => setAll(true)} />
     </div>
   )
 }
