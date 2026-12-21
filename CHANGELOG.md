@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.52.0 (2026-12-20)
 
 - **World Map: mark your camps.** Type /loc where you camp, and that zone's card on Play › World Map offers to mark the spot, with a name and the mobs that come to it. The zone gets a ⌂, and picking the camp shows it on the zone's own map with those mobs' spawn spots. **Draw it on the game's map** puts the camp on layer 3 of the LegendsTracker map set in the game's map window.
 - **Motes › Runs: sort By place, and see where you ran last.** Every column of the table sorts with a click, and a new **Last run** column says when you last finished a run there. **Show all** opens the places past the first 12.
