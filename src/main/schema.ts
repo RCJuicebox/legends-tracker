@@ -28,6 +28,7 @@ export const SCHEMAS: Readonly<Record<string, number>> = {
   'tradeskills.json': 1,
   'pets.json': 1,
   'skin-commands.json': 1,
+  'loadout-names.json': 1,
   'hunter-broken.json': 1,
   'hunter-spots.json': 1,
   'sky.json': 1,
@@ -36,6 +37,7 @@ export const SCHEMAS: Readonly<Record<string, number>> = {
   'reincarnation.json': 1,
   'collections.json': 1,
   'slayer-races.json': 1,
+  'camps.json': 1,
   'achievements-history.json': 1,
   'best-dps.json': 1,
   'best-dps-past.json': 1

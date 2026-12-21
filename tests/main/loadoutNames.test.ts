@@ -116,3 +116,18 @@ describe('saving and showing the names', () => {
     expect(await loadoutNamesView(dir, 'Kelwyn_test', store)).toMatchObject({ skin: 'Drawn', playing: 'Drawn', names: { '1': 'Old' } })
   })
 })
+
+describe('loadoutNamesStore', () => {
+  it('shows names a newer version kept and never writes over them', async () => {
+    const dir = tempDir('lt-names-newer-')
+    const path = join(dir, 'loadout-names.json')
+    const kept = JSON.stringify({ skin: 'default', names: { '1': 'Main' }, added: 'by a newer version' })
+    writeFileSync(path, kept)
+    writeFileSync(join(dir, 'schema.json'), JSON.stringify({ 'loadout-names.json': 99 }))
+    const store = loadoutNamesStore(path)
+    expect(store.get().names).toEqual({ '1': 'Main' })
+    store.set({ skin: 'default', names: { '1': 'Trash' } })
+    await store.flush()
+    expect(readFileSync(path, 'utf8')).toBe(kept)
+  })
+})

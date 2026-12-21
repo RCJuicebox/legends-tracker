@@ -161,3 +161,18 @@ describe('a camp drawn on the game’s map', () => {
     await expect(Promise.resolve(h.handlers.get('worldmap:camp-mark')!(OWN, 'nope', true))).rejects.toThrow(/No such camp/)
   })
 })
+
+describe('camps a newer version kept', () => {
+  it('are shown and never written over', async () => {
+    const dir = tempDir('lt-worldmap-newer-')
+    const kept = JSON.stringify({ camps: [{ id: 'c1', zone: 'chardok', name: 'Miners', loc: [1, 2, 3], mobs: [], note: '', at: 1 }], added: 'by a newer version' })
+    writeFileSync(join(dir, 'camps.json'), kept)
+    writeFileSync(join(dir, 'schema.json'), JSON.stringify({ 'camps.json': 99 }))
+    const newer = WorldMap.create()
+    newer.register({ ...ctx, store: { ...ctx.store, dir } } as unknown as AppContext)
+    expect(await h.handlers.get('worldmap:camps')!(OWN)).toMatchObject([{ id: 'c1', name: 'Miners' }])
+    await h.handlers.get('worldmap:camp-remove')!(OWN, 'c1')
+    await newer.flush()
+    expect(readFileSync(join(dir, 'camps.json'), 'utf8')).toBe(kept)
+  })
+})

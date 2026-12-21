@@ -1330,6 +1330,7 @@ The settings folder, `%APPDATA%\Legends Tracker` (or the `EQL_USER_DATA` folder)
 | `settings.json` | Everything set on the pages: game folder, character log, other PCs' Logs folders, tracking, audio, overlays, damage meter and archive settings, the faction plan's Assumptions, the Live page's setup checklist, and per character the classes, levels, race and duration focus sources and the faction plan's locks, rule-outs and paces |
 | `settings.bak.json`, `triggers.bak.json` | The two files you make by hand, as each run found them, copied before the run first saves over them |
 | `skin-commands.json` | The UI skin rebuild commands you have agreed to run (Settings › Game UI) |
+| `loadout-names.json` | Your names for the rows of the Loadouts tab (Settings › UI), one set for every character, and the skin they were last written to |
 | `triggers.json` | Your triggers, respawn timers included; the first run copies them from `defaults/triggers.json` |
 | `spell-rules.json` | Per-spell settings from the Spell Timers page: tracking, cues, speech, colour, overlay, a fixed duration |
 | `casts.json` | Each ranked spell you have cast, when last and how often, for the Spell Timers page's list |
@@ -1349,6 +1350,8 @@ The settings folder, `%APPDATA%\Legends Tracker` (or the `EQL_USER_DATA` folder)
 | `sky.json` | Per character, the Plane of Sky wish list (each reward wanted, how many times, since when, and hand-ins you added), the Tests starred and ignored, hand-ins you added or took away, and what you said you hold where the log's count was wrong |
 | `epics.json` | Per character, the epic steps you ticked off by hand, and what you said you hold of an epic piece where the log's count was wrong |
 | `reincarnation.json` | Per character, the Reincarnation AA ranks you set by hand, your plan of trios and races, and the reincarnations you said you made |
+| `camps.json` | The camps you marked on the World Map: each one's zone, name, /loc and mobs, the way there where one was worked out, and whether it is drawn on the game's map |
+| `crawl.json` | The dungeon crawl you are on: its instance, when it began, what you killed and what was seen up since; and whether its spoken cues are on |
 | `collections.json` | Per character, the Collections pieces you ticked collected, or not, by hand |
 | `achievements-history.json` | Each achievements export kept small, for Achievements › Progress over time: how many achievements were done, by section, and each Slayer achievement's count, one entry an export |
 | `hunter-spots.json` | The spots you found Hunter named at in play (Found it here on the Hunter page), drawn on its maps and marked on the game's map with the built-in ones |
