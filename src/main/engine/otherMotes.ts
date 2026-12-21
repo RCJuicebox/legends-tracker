@@ -156,7 +156,7 @@ export class OtherMotes {
     }
     const state = t.tracker.state
     // Quiet a long while: its game is most likely closed, and the run it was in ended at its last line.
-    if (quiet && state.active && state.active.kind !== 'manual' && mark.lastTime) {
+    if (quiet && state.active && mark.lastTime) {
       t.tracker.gameClosed(mark.lastTime)
       changed = true
     }

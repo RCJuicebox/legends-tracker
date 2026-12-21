@@ -82,9 +82,9 @@ export function mergeRebuilt(current: MoteState, rebuilt: RebuiltMotes): MoteSta
   const daily = days(current.daily, rebuilt.daily)
   const dailyFragments = days(current.dailyFragments, rebuilt.dailyFragments)
 
-  // A manual session is the player's own doing; it keeps running over the rebuilt history.
+  // A manual session is the player's own doing: it keeps running over the rebuilt history (it is in `manual`, carried as kept).
   const a = current.active
-  const active = a?.kind === 'manual' ? a : (rebuilt.active ?? (a && !known(a) ? a : null))
+  const active = rebuilt.active ?? (a && !known(a) ? a : null)
   return applyMarks({ ...current, active, sessions, daily, dailyFragments, fragmentsByDay: true })
 }
 

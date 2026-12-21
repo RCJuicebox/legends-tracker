@@ -161,7 +161,7 @@ function StatCards({ go }: { go: Go }) {
   const followed = logFile ? who(characterKey(logFile)) : ''
   useNow(5000)
   const motes = useMotes()
-  const crawl = motes?.active
+  const crawl = motes?.manual ?? motes?.active
   const now = Date.now()
   return (
     <div className="grid four mb-16">

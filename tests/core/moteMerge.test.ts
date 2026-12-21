@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { combineScans, mergeRebuilt, type CharacterScan } from '../../src/core/moteMerge'
-import type { MoteCounts, MoteState } from '../../src/core/motes'
+import type { MoteCounts, MoteSession, MoteState } from '../../src/core/motes'
 
 const scan = (logPath: string, daily: Record<string, MoteCounts>, dailyFragments?: Record<string, MoteCounts>): CharacterScan => ({
   logPath,
@@ -30,5 +30,24 @@ describe('a rebuild of the mote history', () => {
     expect(merged.dailyFragments).toEqual({ '2026-11-11': { major: 4 }, '2026-11-12': { major: 1 } })
     // A history from before fragments were counted by day is read again once; after a rebuild it is not.
     expect(merged.fragmentsByDay).toBe(true)
+  })
+
+  it('keeps the manual session running and takes the rebuilt instance run beside it', () => {
+    const run = (id: string, kind: MoteSession['kind'], name: string): MoteSession => ({
+      id,
+      kind,
+      name,
+      startedAt: 1,
+      endedAt: null,
+      outcome: 'active',
+      motes: {},
+      outsideSince: null,
+      outsideMs: 0
+    })
+    const manual = run('m', 'manual', 'Manual session')
+    const crawl = run('c', 'instance', 'Befallen 4 (Refined)')
+    const merged = mergeRebuilt({ active: null, manual, sessions: [], daily: {} }, { sessions: [], daily: {}, dailyFragments: {}, days: [], active: crawl })
+    expect(merged.manual?.id).toBe('m')
+    expect(merged.active?.id).toBe('c')
   })
 })

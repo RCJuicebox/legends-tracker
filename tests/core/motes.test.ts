@@ -246,17 +246,57 @@ describe('MoteTracker', () => {
     expect(t.state.active).not.toBeNull()
   })
 
-  it('runs a manual session that instances do not interrupt', () => {
+  it('times instance runs and crawls beside a manual session, each loot counted in both', () => {
     const { t, feed } = tracker()
     const start = parseLogLine('[Thu Sep 24 10:00:00 2026] x')!.time
     t.startManual(start)
     feed(`
       [Thu Sep 24 10:10:00 2026] You looted a Mote of Minor Potential from a gnoll's corpse and stored it in your currency
       [Thu Sep 24 10:20:00 2026] You have entered The Plane of Fear 4 (Refined).
-      [Thu Sep 24 10:30:00 2026] You looted a Mote of Major Potential from a fetid fiend's corpse and stored it in your currency`)
-    expect(t.state.active?.kind).toBe('manual')
+      [Thu Sep 24 10:30:00 2026] You looted a Mote of Major Potential from a fetid fiend's corpse and stored it in your currency
+      [Thu Sep 24 10:40:00 2026] You have completed the Dungeon Crawl and earned reward loot!
+      [Thu Sep 24 10:40:00 2026] You looted 4 Mote of Major Potential from Reward Chest and stored it in your currency`)
+    expect(t.state.manual?.kind).toBe('manual')
+    expect(t.state.active).toBeNull()
+    expect(t.state.sessions[0]).toMatchObject({ kind: 'crawl', outcome: 'completed', name: 'The Plane of Fear 4 (Refined)', motes: { major: 5 } })
     t.stop(start + 3_600_000)
-    expect(t.state.sessions[0]).toMatchObject({ kind: 'manual', outcome: 'stopped', motes: { minor: 1, major: 1 } })
+    expect(t.state.manual).toBeNull()
+    expect(t.state.sessions[0]).toMatchObject({ kind: 'manual', outcome: 'stopped', motes: { minor: 1, major: 5 } })
+    expect(t.state.sessions[1]).toMatchObject({ kind: 'crawl' })
+  })
+
+  it('starts a new manual session without ending the instance run, and Stop ends the manual one first', () => {
+    const { t, feed } = tracker()
+    feed(`[Thu Sep 24 10:00:00 2026] You have entered The Plane of Fear 4 (Refined).`)
+    const at = parseLogLine('[Thu Sep 24 10:05:00 2026] x')!.time
+    t.startManual(at)
+    t.startManual(at + 60_000)
+    expect(t.state.active?.name).toBe('The Plane of Fear 4 (Refined)')
+    expect(t.state.sessions.map((s) => [s.kind, s.outcome])).toEqual([['manual', 'stopped']])
+    t.stop(at + 120_000)
+    expect(t.state.manual).toBeNull()
+    expect(t.state.active?.name).toBe('The Plane of Fear 4 (Refined)')
+    t.stop(at + 180_000)
+    expect(t.state.active).toBeNull()
+  })
+
+  it('pauses and resumes both runs going, and moves a pause already made', () => {
+    const { t, feed } = tracker()
+    feed(`[Thu Sep 24 10:00:00 2026] You have entered The Plane of Fear 4 (Refined).`)
+    const at = parseLogLine('[Thu Sep 24 10:05:00 2026] x')!.time
+    t.startManual(at)
+    t.pause(at + 600_000, at + 900_000)
+    t.pause(at + 300_000, at + 900_000)
+    expect([t.state.manual?.pausedSince, t.state.active?.pausedSince]).toEqual([at + 300_000, at + 300_000])
+    t.resume(at + 900_000)
+    expect([t.state.manual?.pausedMs, t.state.active?.pausedMs]).toEqual([600_000, 600_000])
+  })
+
+  it('moves a manual session kept in the old place out of the instance run', () => {
+    const manual: MoteSession = { id: 'm', kind: 'manual', name: 'Manual session', startedAt: 1, endedAt: null, outcome: 'active', motes: {}, outsideSince: null, outsideMs: 0 }
+    const t = new MoteTracker({ active: manual, sessions: [], daily: {} }, { onChange: () => {} })
+    expect(t.state.active).toBeNull()
+    expect(t.state.manual?.id).toBe('m')
   })
 })
 

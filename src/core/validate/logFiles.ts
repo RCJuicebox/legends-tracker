@@ -1,6 +1,6 @@
 import { type MoteStock, type SpellRule } from '../../shared/types'
 import { SPOT_WITHIN, type RespawnRecords, type RespawnTimerSpec, type SpawnLink, type SpawnSpot } from '../respawns'
-import { FRAGMENT_RANKS, MOTE_RANKS, type MoteSession, type MoteState } from '../motes'
+import { FRAGMENT_RANKS, MOTE_RANKS, type MoteSession, type MoteState, withManualApart } from '../motes'
 import type { ActiveBuff, BuffsFile, Person } from '../buffs'
 import { DAY } from './triggers'
 import { bool, num, numbers, oneOf, str } from './settings'
@@ -218,6 +218,8 @@ export function sanitizeMotes(v: unknown): MoteState | null {
     sessions: v.sessions.map(moteSession).filter((s): s is MoteSession => !!s),
     daily
   }
+  if (isObj(v.manual)) out.manual = moteSession(v.manual)
+  withManualApart(out)
   if (isObj(v.dailyFragments)) {
     const frags: NonNullable<MoteState['dailyFragments']> = {}
     for (const [day, counts] of Object.entries(v.dailyFragments)) if (/^\d{4}-\d{2}-\d{2}$/.test(day) && isObj(counts)) frags[day] = sanitizeFragmentCounts(counts)

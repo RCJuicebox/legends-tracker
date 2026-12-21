@@ -5,6 +5,7 @@ What changed in each version. The release workflow publishes a version's section
 ## Unreleased
 
 - **Motes › Runs: sort By place, and see where you ran last.** Every column of the table sorts with a click, and a new **Last run** column says when you last finished a run there. **Show all** opens the places past the first 12.
+- **Instance runs are recorded while you time a run yourself.** A manual timer used to hide every instance run and Dungeon Crawl until you stopped it, so one left running lost them all from the list. Both are timed now, and a mote you loot counts towards each. **Read the logs again** on Motes › Runs brings back the runs an old timer hid.
 
 ## 2.51.0 (2026-12-16)
 

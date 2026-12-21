@@ -158,7 +158,9 @@ export function MoteRuns() {
   const view = q.data
   const now = useNow(TOTALS_TICK_MS)
   if (!view) return <Pending what="your motes" error={q.error} retry={q.reload} />
-  const a = view.active
+  // The run you are timing comes first; an instance run goes on beside it.
+  const a = view.manual ?? view.active
+  const beside = view.manual ? view.active : null
   const today = view.daily[localDay(now)] ?? {}
   const todayFragments = view.dailyFragments?.[localDay(now)] ?? {}
   const crawls = view.sessions.filter((s) => s.kind === 'crawl' && s.outcome === 'completed')
@@ -177,7 +179,7 @@ export function MoteRuns() {
           <p>
             Every mote you loot, counted from the log. Every instance run is timed from when you enter; the log cannot tell a Dungeon Crawl from a normal instance, so a run becomes
             a crawl when the game says it is complete (reward chest included). Only the instance owner gets that line, so click a run's type to mark it a crawl yourself. Time a run
-            yourself for anything else. (A run times motes; the damage meter's sessions are its own.)
+            yourself for anything else; instance runs are still timed beside it. (A run times motes; the damage meter's sessions are its own.)
           </p>
         </div>
         <div className="actions">
@@ -211,7 +213,7 @@ export function MoteRuns() {
       )}
 
       <div className="grid two mb-16" style={{ alignItems: 'start' }}>
-        <ActiveSession a={a} />
+        <ActiveSession a={a} beside={beside} />
 
         <div className="card">
           <h2>
@@ -389,7 +391,7 @@ function ByPlace({ sessions, now }: { sessions: MoteSession[]; now: number }) {
 }
 
 /** The run in progress: the only part of the page that ticks every second. */
-function ActiveSession({ a }: { a: MoteSession | null | undefined }) {
+function ActiveSession({ a, beside }: { a: MoteSession | null | undefined; beside: MoteSession | null }) {
   const now = useNow(1000, !!a)
   return (
     <div className="card">
@@ -426,6 +428,12 @@ function ActiveSession({ a }: { a: MoteSession | null | undefined }) {
             </div>
           </div>
           <RankChips counts={a.motes} fragments={a.fragments} />
+          {beside && (
+            <div className="small muted">
+              Instance run beside it: <b>{beside.name}</b> · {looted(beside.motes, beside.fragments)} motes in {clock(sessionHours(beside, now) * 3600)}
+              {beside.outsideSince ? ' (outside the instance)' : ''}. It is timed and kept on its own, as By place counts it.
+            </div>
+          )}
           <PauseControl s={a} now={now} />
         </div>
       ) : (

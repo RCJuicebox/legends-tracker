@@ -278,6 +278,13 @@ describe('mote history read back from disk', () => {
     expect(sanitizeMotes(v)).toEqual(v)
   })
 
+  it('keeps the manual run apart, moving one kept in the old place out of the instance run', () => {
+    const manual = { ...run, id: 'm1', kind: 'manual', endedAt: null, outcome: 'active' }
+    const live = { ...run, endedAt: null, outcome: 'active' }
+    expect(sanitizeMotes({ active: live, manual, sessions: [], daily: {} })).toMatchObject({ active: { id: 'r1' }, manual: { id: 'm1' } })
+    expect(sanitizeMotes({ active: manual, sessions: [], daily: {} })).toMatchObject({ active: null, manual: { id: 'm1' } })
+  })
+
   it('keeps fragments by day, dropping bad days and the Infinite rank no fragment has', () => {
     const v = sanitizeMotes({ active: null, sessions: [], daily: {}, dailyFragments: { '2026-11-12': { superior: 2, infinite: 1 }, later: { minor: 1 } }, fragmentsByDay: true })
     expect(v?.dailyFragments).toEqual({ '2026-11-12': { superior: 2 } })

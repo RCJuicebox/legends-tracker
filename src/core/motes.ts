@@ -200,7 +200,10 @@ export interface MoteHooks {
 }
 
 export interface MoteState {
+  /** The instance run in progress, never a manual one. */
   active: MoteSession | null
+  /** The run you are timing yourself, beside any instance run: Start to Stop. */
+  manual?: MoteSession | null
   sessions: MoteSession[]
   /** Motes looted per local day, "2026-09-24". */
   daily: Record<string, MoteCounts>
@@ -227,7 +230,8 @@ export interface MoteState {
  * count towards it). A run also ends when you enter a different instance, when the game closes, or
  * after 30 minutes away; stepping out to bank and back into the same instance keeps it going. Runs
  * that end without completing are kept only if they produced motes. A manual session counts
- * everything between Start and Stop, and while one runs, instances do not start runs of their own.
+ * everything between Start and Stop; instance runs are timed beside it all the same, so a timer left
+ * running hides none of them, and a mote looted in both counts towards both.
  */
 export class MoteTracker {
   state: MoteState
@@ -243,7 +247,7 @@ export class MoteTracker {
     initial: MoteState,
     private readonly hooks: MoteHooks
   ) {
-    this.state = initial
+    this.state = withManualApart(initial)
   }
 
   private lastTime = 0
@@ -267,7 +271,7 @@ export class MoteTracker {
     // A fresh login: whatever crawl was open ended when the last session did.
     if (text === 'Welcome to EverQuest Legends!') {
       const a = this.state.active
-      if (a && a.kind !== 'manual' && this.lastTime) this.end('game closed', a.outsideSince ?? this.lastTime)
+      if (a && this.lastTime) this.end('game closed', a.outsideSince ?? this.lastTime)
       return true
     }
 
@@ -283,7 +287,7 @@ export class MoteTracker {
     }
     if (RE_COMPLETED.test(text)) {
       const a = this.state.active
-      if (a && a.kind !== 'manual') {
+      if (a) {
         a.kind = 'crawl'
         this.end('completed', time)
       }
@@ -298,7 +302,6 @@ export class MoteTracker {
     const a = this.state.active
     const created = this.created
     this.created = ''
-    if (a?.kind === 'manual') return
     // A base instance (difficulty 0) carries the zone's own name, "The Plane of Fear": it is the instance
     // right after the line creating one of that zone, and again on stepping back into a run of it still
     // going; otherwise it is the open zone.
@@ -328,12 +331,14 @@ export class MoteTracker {
     counts[loot.rank] = (counts[loot.rank] ?? 0) + loot.count
     // The reward chest is logged after the completion line; it belongs to the crawl just finished.
     const recent = this.lastEnded && time - this.lastEnded.at <= CHEST_GRACE_MS ? this.lastEnded.session : null
-    const target = this.state.active ?? recent
-    if (target) {
+    const run = this.state.active ?? recent
+    const manual = this.state.manual ?? null
+    for (const target of [run, manual]) {
+      if (!target) continue
       const into = loot.fragment ? (target.fragments ??= {}) : target.motes
       into[loot.rank] = (into[loot.rank] ?? 0) + loot.count
     }
-    this.hooks.onLoot?.(loot, target, time)
+    this.hooks.onLoot?.(loot, run ?? manual, time)
     this.hooks.onChange()
   }
 
@@ -351,14 +356,18 @@ export class MoteTracker {
       pausedSince: null,
       pausedMs: 0
     }
-    this.state.active = s
-    this.listChanged = false
+    if (kind === 'manual') this.state.manual = s
+    else {
+      this.state.active = s
+      this.listChanged = false
+    }
     this.hooks.onChange()
     return s
   }
 
-  private end(outcome: SessionOutcome, time: number): void {
-    const s = this.state.active
+  /** Ends the instance run in progress, or with `manual` the run you are timing. */
+  private end(outcome: SessionOutcome, time: number, manual = false): void {
+    const s = manual ? this.state.manual : this.state.active
     if (!s) return
     if (s.outsideSince !== null) {
       s.outsideMs += Math.max(0, time - s.outsideSince)
@@ -370,8 +379,11 @@ export class MoteTracker {
     }
     s.endedAt = time
     s.outcome = outcome
-    this.state.active = null
-    this.lastEnded = { session: s, at: time }
+    if (manual) this.state.manual = null
+    else {
+      this.state.active = null
+      this.lastEnded = { session: s, at: time }
+    }
     // An instance visit that never completed and found no motes is not worth a row.
     if (s.kind === 'instance' && totalMotes(s.motes) + totalMotes(s.fragments ?? {}) === 0) {
       this.hooks.onChange()
@@ -406,46 +418,64 @@ export class MoteTracker {
     return true
   }
 
+  /** Starts timing a run yourself, stopping any you were timing; an instance run carries on beside it. */
   startManual(now: number, name = 'Manual session'): void {
-    if (this.state.active) this.end(this.state.active.kind === 'manual' ? 'stopped' : 'abandoned', now)
+    if (this.state.manual) this.end('stopped', now, true)
     this.begin('manual', name, now)
   }
 
+  /** Stops the run you are timing, or with none, the instance run in progress. */
   stop(now: number): void {
-    if (this.state.active) this.end('stopped', now)
+    if (this.state.manual) this.end('stopped', now, true)
+    else if (this.state.active) this.end('stopped', now)
   }
 
   gameClosed(now: number): void {
     const a = this.state.active
-    if (a && a.kind !== 'manual') this.end('game closed', a.outsideSince ?? now)
+    if (a) this.end('game closed', a.outsideSince ?? now)
+  }
+
+  /** The runs going now: the one you are timing and the instance run, as there are. */
+  private running(): MoteSession[] {
+    return [this.state.manual, this.state.active].filter((s): s is MoteSession => !!s)
   }
 
   /**
-   * Pauses the running session: you have stepped away. `at` may be earlier than now, for when you
-   * forgot to press Pause before leaving; it cannot be before the session started.
+   * Pauses the running sessions: you have stepped away. `at` may be earlier than now, for when you
+   * forgot to press Pause before leaving; it cannot be before a session started.
    */
   pause(at: number, now: number): void {
-    const a = this.state.active
-    if (!a) return
-    a.pausedSince = Math.min(now, Math.max(a.startedAt, at))
+    const runs = this.running()
+    if (!runs.length) return
+    for (const s of runs) s.pausedSince = Math.min(now, Math.max(s.startedAt, at))
     this.hooks.onChange()
   }
 
   resume(now: number): void {
-    const a = this.state.active
-    if (!a?.pausedSince) return
-    a.pausedMs = (a.pausedMs ?? 0) + Math.max(0, now - a.pausedSince)
-    a.pausedSince = null
+    const runs = this.running().filter((s) => s.pausedSince)
+    if (!runs.length) return
+    for (const s of runs) {
+      s.pausedMs = (s.pausedMs ?? 0) + Math.max(0, now - (s.pausedSince ?? now))
+      s.pausedSince = null
+    }
     this.hooks.onChange()
   }
 
   /** Ends a run you left more than 30 minutes ago, as of when you left, unless it is paused. */
   tick(now: number): void {
     const a = this.state.active
-    if (a && a.kind !== 'manual' && !a.pausedSince && a.outsideSince !== null && now - a.outsideSince > ABANDON_AFTER_MS) {
+    if (a && !a.pausedSince && a.outsideSince !== null && now - a.outsideSince > ABANDON_AFTER_MS) {
       this.end('abandoned', a.outsideSince)
     }
   }
+}
+
+/** A history kept before the manual timer had its own place: its manual run moves out of `active`. */
+export function withManualApart(state: MoteState): MoteState {
+  if (state.active?.kind !== 'manual') return state
+  state.manual = state.active
+  state.active = null
+  return state
 }
 
 /** Active hours: from start to end (or now), less any time paused. */
