@@ -582,7 +582,7 @@ followed, and still spoken if that is on.
 
 ## Motes
 
-One page for motes coming and going, in four tabs. **Runs** is the count: every mote you loot is counted from its loot line (`You looted 4 Mote of Major Potential from Reward Chest
+One page for motes coming and going, in tabs. **Runs** is the count: every mote you loot is counted from its loot line (`You looted 4 Mote of Major Potential from Reward Chest
 and stored it in your currency`), per day and per rank, with each rank's item-XP value from the mote
 guide (Infinitesimal 1 … Infinite 10). Fragments of Potential are counted the same way, beside the
 motes, and every value on the page (today, the crawl average, by place, each run) adds them in at
@@ -662,6 +662,16 @@ EQL spell upgrade (mote) guide:
 
 The rank a spell is at is the highest numeral the log has seen you cast it with, so a spell you
 upgraded but have not cast since shows its old rank until you cast it.
+
+The **Spell plan** tab lists the spells from 51 to 60 to rank up in place of older ones, for your trio
+or any classes you pick, each with the rank where it can be cast at 55 and is no weaker than the old
+one. Shaman and Shadow Knight are checked by hand (`src/core/spellPlan.ts`, best first); the other
+classes pair spells that do the same job by rule from the spell file, only those eqlwiki puts in the
+Classic or Kunark era (`src/core/spellPairs.ts`, cheapest first), and their targets follow the rank your
+old spell is at. Warriors, monks, rogues and berserkers have disciplines, which are left out. It reads
+your ranks from every cast and mote upgrade in your logs, marks a spell at its rank done, and totals
+what the rest take in Major motes or Major fragments. Ranks 9 and 10 can be paid with Void-Touched
+Potential, one a rank, or with motes.
 
 ## Achievements
 

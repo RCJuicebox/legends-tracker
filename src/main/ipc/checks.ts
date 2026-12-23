@@ -139,6 +139,7 @@ export const CHECKS: { [K in InvokeChannel]: Check<Parameters<Invokes[K]>> } = {
   'motes:setKind': args(str, oneOf('crawl', 'instance')),
   'motes:forget': args(str),
   'motes:spellCasts': args(str, num),
+  'motes:spellPlan': args(str),
   'stock:get': none,
   'stock:counts': args(obj),
   'stock:item': args(obj),

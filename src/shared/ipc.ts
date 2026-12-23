@@ -491,6 +491,8 @@ export interface Invokes {
   'motes:setKind': (id: string, kind: 'crawl' | 'instance') => MoteView
   'motes:forget': (id: string) => MoteView
   'motes:spellCasts': (character: string, days: number) => SpellCasts | null
+  /** The rank each spell of the Spell plan is at, by the logs, its icon, and the classes of the character being played (none for another); null without the spell file. */
+  'motes:spellPlan': (character: string) => { ranks: Record<string, number>; icons: Record<string, number>; mine: MyClass[] } | null
 
   'stock:get': () => MoteStock
   'stock:counts': (counts: MoteStock['counts']) => MoteStock
@@ -864,6 +866,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'motes:setKind': true,
   'motes:forget': true,
   'motes:spellCasts': true,
+  'motes:spellPlan': true,
   'stock:get': true,
   'stock:counts': true,
   'stock:item': true,

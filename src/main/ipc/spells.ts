@@ -2,6 +2,7 @@ import { handle } from './handle'
 import { summarize } from '../../core/spells'
 import { focusFromSpell, isDurationFocus } from '../../core/focus'
 import { castRows } from '../../core/spellMotes'
+import { PLAN_NAMES, planRanks } from '../../core/spellPlan'
 import { intArg, isCharacterKey, isRecordKey, sanitizeSpellRule, textArg } from '../../core/validate'
 import type { AppContext } from '../context'
 
@@ -53,6 +54,18 @@ export function registerSpellIpc(ctx: AppContext): void {
       window: { total: recent.total, from: recent.from, to: recent.to },
       mine: engine.myClasses()
     }
+  })
+
+  // The Spell plan's ranks: the highest the logs ever saw cast or bought, so a spell upgraded and not cast yet counts.
+  handle('motes:spellPlan', async (character) => {
+    const book = engine.book
+    if (!book) return null
+    const icons = Object.fromEntries(PLAN_NAMES.flatMap((n) => (book.named(n) ? [[n, book.named(n)!.icon]] : [])))
+    const key = character || ctx.characterKey()
+    if (!isCharacterKey(key)) return { ranks: {}, icons, mine: [] }
+    const where = { ...ctx.historyOf(key), days: 0 }
+    const [casts, merges] = await Promise.all([ctx.castHistory.recent(where), ctx.spellMergeHistory.recent(where)])
+    return { ranks: planRanks([...Object.keys(casts.counts), ...Object.keys(merges.counts)]), icons, mine: key === ctx.characterKey() ? engine.myClasses() : [] }
   })
 
   // Your casts and resists of each spell over the last two weeks of play, by the spell's name, for Spell Timers' Resisted column (LT-722).
