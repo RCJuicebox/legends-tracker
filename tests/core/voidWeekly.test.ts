@@ -65,6 +65,40 @@ describe('the Void weekly rewards', () => {
     ])
   })
 
+  it('counts a Potential for each Fragment task too, from the week of Dec 15', () => {
+    // Juicebox: two on Dec 15, then Drusella on Dec 25, who gave one of each with no line for either.
+    const log = read([
+      ['2026-12-16T03:14:08Z', "Your task 'Fragment of the Void - Guardians of the Peak - Weekly' has been updated."],
+      ['2026-12-16T03:30:27Z', "Your task 'Fragment of the Void - Drusella Sathir - Weekly' has been updated."],
+      ['2026-12-23T15:36:48Z', 'Void Fragment of the Beyond has been placed in your inventory!'],
+      ['2026-12-26T01:12:52Z', "Your task 'Fragment of the Void - Drusella Sathir - Weekly' has been updated."]
+    ])
+    expect(voidWeek(log.gifts, at('2026-12-20T12:00:00Z')).items.map((i) => i.got.length)).toEqual([2, 2])
+    const drusella = [{ at: at('2026-12-26T01:12:52Z'), from: 'Drusella Sathir' }]
+    expect(voidWeek(log.gifts, at('2026-12-26T02:00:00Z')).items.map((i) => i.got)).toEqual([drusella, drusella])
+  })
+
+  it("gives a third Fragment task's Potential alone, and nothing for a fourth", () => {
+    const boss = (time: string, name: string): [string, string] => [time, `Your task 'Fragment of the Void - ${name} - Weekly' has been updated.`]
+    const log = read([
+      boss('2026-12-23T01:00:00Z', 'Drusella Sathir'),
+      boss('2026-12-23T02:00:00Z', 'Guardians of the Peak'),
+      boss('2026-12-23T03:00:00Z', 'Veeshans Guardians'),
+      boss('2026-12-23T04:00:00Z', 'Venril Sathir')
+    ])
+    const [potentials, fragments] = voidWeek(log.gifts, at('2026-12-24T00:00:00Z')).items
+    expect(potentials.got.map((g) => g.from)).toEqual(['Drusella Sathir', 'Guardians of the Peak', 'Veeshans Guardians'])
+    expect(fragments.got.map((g) => g.from)).toEqual(['Drusella Sathir', 'Guardians of the Peak'])
+  })
+
+  it('does not count a Potential twice when the log does say it was given', () => {
+    const log = read([
+      ['2026-12-26T01:12:52Z', "Your task 'Fragment of the Void - Drusella Sathir - Weekly' has been updated."],
+      ['2026-12-26T01:12:52Z', 'You have been given: Void-Touched Potential']
+    ])
+    expect(voidWeek(log.gifts, at('2026-12-26T02:00:00Z')).items[0].got).toHaveLength(1)
+  })
+
   it("starts a Fragment task's count afresh each week", () => {
     const log = read([
       ['2026-12-08T00:54:24Z', "Your task 'Fragment of the Void - Guardians of the Peak - Weekly' has been updated."],

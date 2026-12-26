@@ -283,7 +283,7 @@ function VoidWeekCard({ now }: { now: number }) {
         This week’s Void rewards{' '}
         <Info
           label="About the Void rewards"
-          text="A voidling’s weekly tasks, one a raid boss: each Potential of the Void task gives a Void-Touched Potential (three a week; three buy a Token of Reincarnation from a voidling), each Fragment of the Void task a Void Fragment of the Beyond (two a week). Ticked from your log as each is handed over (a Fragment task’s is ticked at its last step: the game never says it gave one; a task finished past the week’s limit gives nothing); the boxes clear at the weekly reset, Tuesday 11:00 Eastern."
+          text="A voidling’s weekly tasks, one a raid boss: each Potential of the Void task gives a Void-Touched Potential (three a week; three buy a Token of Reincarnation from a voidling), each Fragment of the Void task a Void Fragment of the Beyond (two a week) and, since December 15, a Void-Touched Potential as well. Ticked from your log as each is handed over (a Fragment task’s are ticked at its last step: the game never says it gave them; past an item’s weekly limit a task no longer gives that item, so a third Fragment task gives a Potential alone); the boxes clear at the weekly reset, Tuesday 11:00 Eastern."
         />
       </h2>
       <ul className="void-week">

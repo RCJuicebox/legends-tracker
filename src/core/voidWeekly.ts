@@ -12,9 +12,16 @@
 // minutes later) and 2026-12-10 (Drusella Sathir, one update; Veeshans Guardians, three, the last a
 // minute before a +11 merge). So each such task's last update this week counts as its fragment.
 //
-// A task finished past the week's limit gives nothing: that week Juicebox finished three Fragment
+// A task finished past the week's limit gives no fragment: that week Juicebox finished three Fragment
 // tasks, made two +11 merges and had no fragment left in the 16:21 export. So a week shows no more
 // than its limit, the first ones finished.
+//
+// Since the week of 2026-12-15 a Fragment task gives a Void-Touched Potential as well, just as
+// silently. The player saw both arrive for Drusella Sathir on 2026-12-25, and the exports agree: one
+// Potential held on 2026-12-10 after three Fragment tasks, four on 2026-12-19, which is that one, the
+// winter event's, and one for each of the two Fragment tasks of 2026-12-15. The quest journal lists a
+// Fragment task's rewards as "Void-Touched Potential (up to 3 a week)" and "Void Fragment of the
+// Beyond (up to 2 a week)", so a third such task gives a Potential alone.
 
 export interface VoidItem {
   name: string
@@ -140,13 +147,30 @@ function weekGifts(gifts: readonly VoidGift[]): VoidGift[] {
   return [...logged, ...last.values()]
 }
 
+const POTENTIAL = 'Void-Touched Potential'
+const FRAGMENT = 'Void Fragment of the Beyond'
+/** The first week whose Fragment tasks gave a Potential too: Tuesday 2026-12-15, 11:00 Eastern. */
+const BOTH_SINCE = Date.UTC(2026, 11, 15, 16)
+
+/**
+ * The Potentials this week's Fragment tasks gave without a word: one a boss, unless it was logged. A
+ * task past the fragments' limit still gives one, as the two limits are the game's own, one an item.
+ */
+function silentPotentials(week: readonly VoidGift[]): VoidGift[] {
+  const logged = week.filter((g) => g.item === POTENTIAL)
+  return weekGifts(week.filter((g) => g.item === FRAGMENT))
+    .filter((f) => f.inferred && f.at >= BOTH_SINCE && !logged.some((g) => Math.abs(g.at - f.at) <= TASK_SLACK_MS))
+    .map((f) => ({ ...f, item: POTENTIAL }))
+}
+
 /** This week's gifts of each Void item, oldest first, no more than the week's limit. */
 export function voidWeek(gifts: readonly VoidGift[], now: number = Date.now()): VoidWeek {
   const start = voidWeekStart(now)
+  const week = gifts.filter((g) => g.at >= start && g.at <= now)
   const items = VOID_ITEMS.map((v) => ({
     name: v.name,
     perWeek: v.perWeek,
-    got: weekGifts(gifts.filter((g) => g.item === v.name && g.at >= start && g.at <= now))
+    got: [...weekGifts(week.filter((g) => g.item === v.name)), ...(v.name === POTENTIAL ? silentPotentials(week) : [])]
       .sort((a, b) => a.at - b.at)
       .slice(0, v.perWeek)
       .map((g) => (g.from ? { at: g.at, from: g.from } : { at: g.at }))
