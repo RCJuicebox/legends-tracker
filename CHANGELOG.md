@@ -2,7 +2,7 @@
 
 What changed in each version. The release workflow publishes a version's section as its release notes, and installed copies show them when an update arrives.
 
-## Unreleased
+## 2.53.0 (2026-12-25)
 
 - **Motes › Spell plan: which new spells to rank up, and what it takes.** The spells from 51 to 60 worth ranking up in place of your old ones, for your own classes or any you pick. Each shows the rank it is at by your logs, the rank it needs to be cast at 55 and be no weaker than the old spell, and what is left in Major motes or Major fragments, with totals. The Shaman and Shadow Knight lists were checked by hand; the other classes are worked out from the game's spell file. Spells already there are marked done and cost nothing. Ranks 9 and 10 are paid with Void-Touched Potential, or with motes if you switch it.
 - **Motes › Runs: this week's Void-Touched Potentials are counted again.** Since the week of December 15 a "Fragment of the Void" weekly gives a Void-Touched Potential along with its fragment, and the log mentions neither. The card now ticks one of each for the task, and a Potential alone for a third task in the week.
