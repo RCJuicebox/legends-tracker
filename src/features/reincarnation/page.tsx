@@ -69,11 +69,13 @@ const HOW = (
       stance (evasive or defensive) if it adds no XP penalty; then the classes that have waited at level 1 longest, oldest reincarnation first. Between classes that waited as long:
       those still short of rank 3 first, then the least XP penalty, then evasive stance (else defensive). When none of them has a stance, a class at {LEVEL_CAP} that has one takes
       the place of the one that waited least (never a main’s). The third waits at level 1 for a later trio. When three or more classes wait at level 1, a second levelling trio
-      comes before the next reincarnation to catch up (never a third), and when too few classes are at {LEVEL_CAP} for the next reincarnation, another levelling trio comes first. A
-      trio never levels a class from 1 beside one that is at 50 already: classes at level 1 go together, with the race just reincarnated when there is one, and classes at 50 go
-      together. Every levelling trio plays a race below {LEVEL_CAP}, so races level along the way: the one a reincarnation just set to level 1, else the one the next reincarnation
-      needs, else the next in your order (those adding no XP penalty first). After the last reincarnation, levelling trios bring every class and race back to {LEVEL_CAP}. A
-      reincarnation sets its classes and race to level 1, and Levelled on a trio sets them back to {LEVEL_CAP}; the level chips on Setup correct a class or race by hand.
+      comes before the next reincarnation to catch up (never a third), but only when it levels two of them with a stance: one that would level a class alone waits for the next
+      reincarnation. After the last reincarnation, two classes level together without a stance. When too few classes are at {LEVEL_CAP} for the next reincarnation, another
+      levelling trio comes first. A trio never levels a class from 1 beside one that is at 50 already: classes at level 1 go together, with the race just reincarnated when there is
+      one, and classes at 50 go together. Every levelling trio plays a race below {LEVEL_CAP}, so races level along the way: the one a reincarnation just set to level 1, else the
+      one the next reincarnation needs, else the next in your order (those adding no XP penalty first). After the last reincarnation, levelling trios bring every class and race
+      back to {LEVEL_CAP}. A reincarnation sets its classes and race to level 1, and Levelled on a trio sets them back to {LEVEL_CAP}; the level chips on Setup correct a class or
+      race by hand.
     </div>
     <div>
       <b>The XP penalty</b>: levels 1–{LEVEL_CAP} take {XP_PENALTY_PER_RANK}% more experience for each time a class or race was reincarnated, past rank 3 too, only while you play
@@ -634,11 +636,11 @@ function ThePlan({
             {num(reincs)} {reincs === 1 ? 'reincarnation' : 'reincarnations'} until every class and race is at rank 3, and {num(runs)} levelling {runs === 1 ? 'trio' : 'trios'}.
             Classes go round: each reincarnation takes the classes reincarnated fewest times, so every one gets rank 1 before any gets rank 2. A race goes again until it is at rank
             3, then the next in your order. After each, one trio as its race levels two classes at level 1: your main classes before any, one class with a stance, then the longest
-            wait. Classes at level 1 and classes at 50 never level in the same trio. A second trio follows when a main is still at level 1, or three or more classes are. Each trio
-            plays a race below {LEVEL_CAP} so it levels too: the one just reincarnated, else the next one needed, else the next in your order. <b>Bold</b> classes level; the others
-            are at {LEVEL_CAP} already. Click Reincarnated and Levelled on the next step as you do them: the plan keeps each class’s and race’s level from those. Races take far
-            more reincarnations than classes, so once every class is at rank 3 the plan goes on for the races, spreading the extra reincarnations over the classes evenly. After the
-            last, levelling trios bring every class and race back to {LEVEL_CAP}.
+            wait. Classes at level 1 and classes at 50 never level in the same trio. A second trio follows when a main is still at level 1, or when three or more classes are and
+            two of them can level with a stance. Each trio plays a race below {LEVEL_CAP} so it levels too: the one just reincarnated, else the next one needed, else the next in
+            your order. <b>Bold</b> classes level; the others are at {LEVEL_CAP} already. Click Reincarnated and Levelled on the next step as you do them: the plan keeps each
+            class’s and race’s level from those. Races take far more reincarnations than classes, so once every class is at rank 3 the plan goes on for the races, spreading the
+            extra reincarnations over the classes evenly. After the last, levelling trios bring every class and race back to {LEVEL_CAP}.
           </div>
           <ol className="rc-stages">
             {stages.map((st, i) => {

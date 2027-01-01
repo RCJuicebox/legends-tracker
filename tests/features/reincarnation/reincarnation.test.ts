@@ -388,23 +388,61 @@ describe('the plan', () => {
     // Two main classes keep both places, stance or not.
     const mains = makePlan(input({ times: at, capped: { shm: false, nec: false, ber: false }, race: 'Gnome', raceCapped: false, mains: ['shm', 'nec'] }))
     expect([...mains[0].runs[0].levels].sort()).toEqual(['nec', 'shm'])
-    // Every levelling trio of a whole plan has a stance.
+    // Every levelling trio up to the last reincarnation has a stance.
     const all = makePlan(input({ times: {}, capped: {}, race: 'Ogre', raceCapped: true }))
-    const bare = all.flatMap((st) => st.runs).filter((r) => trioNotes(r.classes).evasive.length + trioNotes(r.classes).defensive.length === 0)
+    const bare = all
+      .filter((st) => st.reinc)
+      .flatMap((st) => st.runs)
+      .filter((r) => trioNotes(r.classes).evasive.length + trioNotes(r.classes).defensive.length === 0)
     expect(bare).toEqual([])
   })
 
   it('levels twice before a reincarnation when three or more classes wait at level 1, never three times (the player, 2026-12-01)', () => {
     const two = makePlan(input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false }, race: 'Gnome', raceCapped: true }))
     expect(two[0].runs).toHaveLength(0)
-    const five = makePlan(input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false, mag: false }, race: 'Gnome', raceCapped: true }))
+    // One of the five has a stance (Beastlord), so two can level together with one.
+    const five = makePlan(input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false, bst: false }, race: 'Gnome', raceCapped: true }))
     expect(five[0].runs).toHaveLength(1)
     // Levelling under way already (the race at level 1): it and one more, not a third.
     const going = makePlan(
-      input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false, mag: false, dru: false }, race: 'Gnome', raceCapped: false })
+      input({ times: { 'class:wiz': 3 }, capped: { ber: false, nec: false, clr: false, enc: false, bst: false, brd: false }, race: 'Gnome', raceCapped: false })
     )
     expect(going[0].runs).toHaveLength(2)
     for (const st of going.slice(0, -1)) expect(st.runs.length).toBeLessThanOrEqual(2)
+  })
+
+  it('makes no catch-up trio that would level one class alone, until the last reincarnation is made (the player, 2026-12-31)', () => {
+    // The player's own levels: of the five at level 1, Warrior alone has a stance, so Druid, Berserker and Necromancer are left without.
+    const ones: ClassId[] = ['war', 'clr', 'dru', 'ber', 'nec']
+    const base = input({
+      times: { ...allAt(2), 'class:wiz': 3, 'class:rog': 3, 'class:shd': 3, 'class:mag': 1, 'class:bst': 1, 'class:brd': 1, 'race:Kerran': 1 },
+      priority: want(['class:mag', 3], ['class:bst', 3], ['class:brd', 3]),
+      capped: Object.fromEntries(ones.map((c) => [c, false])),
+      fromOne: ones,
+      race: 'Kerran',
+      raceCapped: false,
+      lastRace: 'Kerran',
+      // The other races at the cap: none has to be levelled for a reincarnation, which would take a trio whoever is waiting.
+      races: { ...Object.fromEntries(REINC_RACES.map((r) => [r.race, 'capped' as const])), Kerran: 'one' }
+    })
+    const stages = makePlan(base)
+    expect(stages[0].runs).toHaveLength(1)
+    expect(stages[0].runs[0].levels).toContain('war')
+    expect(stages[0].reinc?.classes).toEqual(['mag', 'bst', 'brd'])
+    // Beastlord and Bard, at level 1 now, each level with one of the three.
+    expect(stages[1].runs.map((r) => r.levels.length)).toEqual([2, 2])
+    expect(stages[1].runs.flatMap((r) => r.levels)).toEqual(expect.arrayContaining(['bst', 'brd']))
+    // A catch-up trio (a stage's second) never levels one class alone, and every trio before the last reincarnation has a stance.
+    const bare = (r: { classes: ClassId[] }) => trioNotes(r.classes).evasive.length + trioNotes(r.classes).defensive.length === 0
+    for (const st of stages.filter((x) => x.reinc)) {
+      if (st.runs[1]) expect(st.runs[1].levels.filter((c) => c !== 'wiz').length).toBeGreaterThanOrEqual(2)
+      expect(st.runs.filter(bare)).toEqual([])
+    }
+    // With nothing left to reincarnate, two classes level together without a stance.
+    const end = makePlan(input({ times: allAt(3), capped: { nec: false, dru: false }, race: 'Kerran', raceCapped: true }))
+    expect(end).toHaveLength(1)
+    expect(end[0].runs).toHaveLength(1)
+    expect([...end[0].runs[0].levels].sort()).toEqual(['dru', 'nec'])
   })
 
   it('spends one class with a stance on a trio, keeping the other for the next (the player, 2026-11-30)', () => {

@@ -4,6 +4,7 @@ What changed in each version. The release workflow publishes a version's section
 
 ## Unreleased
 
+- **The Reincarnation plan waits for a pair instead of levelling one class alone.** When the classes left at level 1 had no stance among them, the catch-up trio before a reincarnation levelled one of them beside a stance class already at 55. Now that trio comes only when two classes can level from 1 with a stance; otherwise they wait for the next reincarnation, which brings classes with one. Your main classes still level right away. After the last reincarnation, the trios that bring everyone back to 55 may go without a stance, so there are fewer of them.
 - **Fix: no more timers or recast cues for item procs.** A damage-over-time proc no class can cast, such as Oathbreaker's Curse, started a bar and told you to recast it, with no way to switch it off. Procs like that get no timer now. Your own DoTs are timed as before, and the meter still counts the proc's damage.
 
 ## 2.53.0 (2026-12-25)

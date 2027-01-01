@@ -705,10 +705,14 @@ function combos<T>(from: readonly T[], k: number): T[][] {
  * one alone, and a main class below the cap decides unless the race is at level 1.
  *
  * A trio that would still have no stance brings a class with one that is at the cap (adding no penalty) in
- * place of the class that has waited least, never of a main (the player, 2026-12-02).
+ * place of the class that has waited least, never of a main (the player, 2026-12-02). Once the last
+ * reincarnation is made, two classes level together without one instead (the player, 2026-12-31).
  *
  * When three or more classes wait at level 1 before a reincarnation, a second levelling trio comes
- * first, one at most (the player, 2026-12-01: a double levelling session to catch up).
+ * first, one at most (the player, 2026-12-01: a double levelling session to catch up). Only when it levels
+ * two classes with a stance in the trio (the player, 2026-12-31): one that would level a class alone waits,
+ * as the next reincarnation sets a class with a stance to level 1 to go with it. (When that reincarnation
+ * needs its race or a third class levelled, a trio comes first whoever is waiting.)
  *
  * The player's main classes come before all of that (the player, 2026-11-30: a main class can't wait at
  * level 1 for a reincarnation or two): a levelling trio takes every main below the cap it has room for,
@@ -773,7 +777,9 @@ export function makePlan(input: PlanInput): PlanStage[] {
     return [ones, part].filter((g) => Math.min(places, g.length) === fits)
   }
 
-  /** One levelling trio as `as`: the anchor and the best classes below the cap; at the cap after it. */
+  const unfinished = () => order.classes.some(needs) || order.races.some((r) => tr(r) < REINC_RANKS)
+
+  /** One levelling trio as `as`: the anchor and the best classes below the cap. Nothing is levelled until `play`. */
   const levelRun = (as: string): LevelRun => {
     const fixed: ClassId[] = anchor ? [anchor] : []
     const below = order.classes.filter((c) => !fixed.includes(c) && !atCap[c])
@@ -820,8 +826,9 @@ export function makePlan(input: PlanInput): PlanStage[] {
       const carry = carryFor(classes, floor, (c) => hasStance(c, s))
       if (carry) classes.push(carry)
     }
-    // Still no stance: the class that has waited least (never a main) gives its place to one at the cap (the player, 2026-12-02).
-    if (stanceOf(classes) === 0 && pick.some((c) => !isMain(c))) {
+    // Still no stance: the class that has waited least (never a main) gives its place to one at the cap (the player,
+    // 2026-12-02). Not after the last reincarnation, where that only makes more trios (the player, 2026-12-31).
+    if (stanceOf(classes) === 0 && unfinished() && pick.some((c) => !isMain(c))) {
       const carry = carryFor(classes, floor, (c) => stanceOf([c]) > 0)
       const out = pick.filter((c) => !isMain(c)).sort((a, b) => since[b]! - since[a]! || pos(b) - pos(a))[0]
       if (carry && pick.length > 1) classes[classes.indexOf(out)] = carry
@@ -830,13 +837,19 @@ export function makePlan(input: PlanInput): PlanStage[] {
     const fromOne = levels.filter((c) => atOne.has(c))
     const raceLevels = !!as && !raceCapped(as)
     const raceFromOne = !!as && raceLvl[as] === 'one'
-    for (const c of classes) {
+    const classPenalty = XP_PENALTY_PER_RANK * Math.max(0, ...classes.map(tc))
+    return { classes, levels, fromOne, open: 3 - classes.length, race: as, raceLevels, raceFromOne, penalty: Math.max(classPenalty, XP_PENALTY_PER_RANK * raceT), classPenalty }
+  }
+
+  /** Plays a levelling trio: its classes and race are at the cap after it, and its race is the one played. */
+  const play = (run: LevelRun): LevelRun => {
+    for (const c of run.classes) {
       atCap[c] = true
       atOne.delete(c)
     }
-    if (as) raceLvl[as] = 'capped'
-    const classPenalty = XP_PENALTY_PER_RANK * Math.max(0, ...classes.map(tc))
-    return { classes, levels, fromOne, open: 3 - classes.length, race: as, raceLevels, raceFromOne, penalty: Math.max(classPenalty, XP_PENALTY_PER_RANK * raceT), classPenalty }
+    race = run.race
+    if (race) raceLvl[race] = 'capped'
+    return run
   }
 
   /**
@@ -876,10 +889,7 @@ export function makePlan(input: PlanInput): PlanStage[] {
   }
 
   /** One levelling trio as the race pickRace chooses, which is played from then on. */
-  const levelAs = (): LevelRun => {
-    race = pickRace()
-    return levelRun(race)
-  }
+  const levelAs = (): LevelRun => play(levelRun(pickRace()))
 
   /** The next reincarnation from the classes and races at the cap; null when too few are. */
   const nextReinc = (): PlannedReinc | null => {
@@ -897,7 +907,6 @@ export function makePlan(input: PlanInput): PlanStage[] {
     return { classes, race: r, extra, times: {} }
   }
 
-  const unfinished = () => order.classes.some(needs) || order.races.some((r) => tr(r) < REINC_RANKS)
   const stages: PlanStage[] = []
   /** Levelling trios until no main class is below the cap (two at most: a trio holds at least one). */
   const levelMains = (into: LevelRun[]) => {
@@ -909,7 +918,11 @@ export function makePlan(input: PlanInput): PlanStage[] {
   const waiting = () => CLASS_ORDER.filter((c) => c !== anchor && !atCap[c]).length
   while (stages.length < MAX_REINCS && unfinished()) {
     // Too many classes at level 1: one more levelling session before the reincarnation, never a third in a row (the player, 2026-12-01).
-    if (runs.length < 2 && waiting() >= CATCH_UP_WAITING) runs.push(levelAs())
+    // One that would level a single class waits for the reincarnation to bring it a partner (the player, 2026-12-31).
+    if (runs.length < 2 && waiting() >= CATCH_UP_WAITING) {
+      const run = levelRun(pickRace())
+      if (run.levels.filter((c) => c !== anchor).length >= 2) runs.push(play(run))
+    }
     let reinc = nextReinc()
     for (let n = 0; !reinc && n < CLASS_ORDER.length; n++) {
       runs.push(levelAs())
