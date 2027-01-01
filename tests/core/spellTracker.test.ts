@@ -51,6 +51,21 @@ describe('DoT tracking', () => {
     expect(t.endsAt).toBe(at('Tue Sep 01 12:16:08 2026'))
   })
 
+  it("starts no timer from the ticks of an item's proc, a spell no class casts", () => {
+    const proc = `
+      [Thu Dec 31 09:29:07 2026] An Iksar Trustee has taken 80 damage from your Oathbreaker's Curse.
+      [Thu Dec 31 09:29:13 2026] An Iksar Trustee has taken 80 damage from your Oathbreaker's Curse.`
+    const h = harness()
+    h.feed(proc)
+    h.feed("[Thu Dec 31 09:31:13 2026] Your Oathbreaker's Curse spell has worn off of An Iksar Trustee.")
+    expect(h.board.list()).toEqual([])
+    expect(h.spoken).toEqual([])
+    // Set to always track, it is timed.
+    const always = harness({ rules: { "Oathbreaker's Curse": { track: true } } })
+    always.feed(proc)
+    expect(always.board.get(timerKey("Oathbreaker's Curse", 'An Iksar Trustee'))).toBeDefined()
+  })
+
   it('ends every timer on a target when it dies, regardless of capitalisation', () => {
     const h = harness()
     h.feed(`

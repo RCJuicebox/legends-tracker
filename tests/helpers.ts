@@ -9,7 +9,7 @@ import { parseLogLine } from '../src/core/logLine'
 import { DEFAULT_TIER_DURATION_PCT, type CharacterSettings, type FocusSource, type Notification, type SpellRule, type TrackingSettings } from '../src/shared/types'
 import type { Weights } from '../src/core/gearFinder'
 
-/** Real rows from the EQL client's spell files: Plague, Envenomed Bolt, Odium, Spirit of the Puma, Slugs Healing. */
+/** Real rows from the EQL client's spell files: Plague, Envenomed Bolt, Odium, Spirit of the Puma, Slugs Healing, Oathbreaker's Curse. */
 export function fixtureBook(): SpellBook {
   const dir = join(__dirname, 'fixtures')
   return SpellBook.parse(readFileSync(join(dir, 'spells_us.txt'), 'latin1'), readFileSync(join(dir, 'spells_us_str.txt'), 'latin1'))

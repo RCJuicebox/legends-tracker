@@ -546,6 +546,8 @@ export class SpellTracker {
     const key = timerKey(r.spell.name, target)
     const t = this.board.get(key)
     if (!t) {
+      // A spell no class casts, with no cast of yours behind it, is an item's proc (Oathbreaker's Curse): not yours to recast, so no bar.
+      if (!castable(r.spell) && !this.config.ruleFor(r.spell.name).track) return
       // Landed before we were watching, or its landing text was missed.
       this.start(r, target, now, true, caster)
       this.board.ticked(key, damage)
